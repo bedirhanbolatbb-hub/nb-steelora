@@ -229,6 +229,22 @@ function onBilgilendirmeOzeti(order: OrderLike): string {
     </div>`
 }
 
+/**
+ * e-Arşiv faturasının müşteriye iletilmesi (30 Kas 2026). Yasal teslim maili:
+ * pazarlama satırı, kupon ya da bağlantı çağrısı YOK; PDF ekte.
+ */
+export function faturaMaili(orderNumber: string, belgeNo: string) {
+  return {
+    subject: `Faturanız — ${orderNumber}`,
+    html: shell(
+      'Faturanız',
+      `<p style="color: #7A5048; margin-bottom: 30px;">Siparişinizin e-Arşiv faturası ekte PDF olarak yer alıyor.</p>
+    ${orderNumberBox(orderNumber)}
+    <p style="color: #7A5048; font-size: 14px; line-height: 1.8;">Fatura numarası: ${belgeNo}</p>`
+    ),
+  }
+}
+
 export function shippingNotificationEmail(order: OrderLike, trackingNumber: string) {
   return {
     subject: `Siparişiniz Kargoya Verildi — ${order.order_number}`,

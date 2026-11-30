@@ -51,6 +51,7 @@ export async function musteriMailiGonder(params: {
   subject: string
   html: string
   label: string
+  attachments?: { filename: string; content: Buffer }[]
 }): Promise<MusteriMailSonucu> {
   const yonetici = await bildirimAdresi()
   const engel = musteriMailiEngeli(params.eposta, params.orderNumber, yonetici)
@@ -67,6 +68,7 @@ export async function musteriMailiGonder(params: {
     subject: params.subject,
     html: params.html,
     label: params.label,
+    attachments: params.attachments,
   })
   if (sonuc.error) {
     console.error(`[musteri-maili] gönderilemedi · sipariş=${params.orderNumber} · ${sonuc.error}`)

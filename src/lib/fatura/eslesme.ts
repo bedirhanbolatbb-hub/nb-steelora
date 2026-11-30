@@ -42,7 +42,8 @@ export type DenetimSonucu =
 
 export const IMZALI = 'Onaylandı'
 const BELGE_NO = /^[A-Z0-9]{3}\d{13}$/
-const SIPARIS_NOLARI = /(?:SİPARİŞ NO|Sipariş No|sipariş no)\s*:?\s*(\d{8,})/g
+// NBS-…: nbsteelora.com siparişi (siteSiparis.ts); rakamlı: Trendyol.
+const SIPARIS_NOLARI = /(?:SİPARİŞ NO|Sipariş No|sipariş no)\s*:?\s*(NBS-\d{10,15}|\d{8,})/g
 const GUN_MS = 86_400_000
 const TR_FARK_MS = 3 * 3_600_000 // Türkiye 2016'dan beri sürekli UTC+3
 

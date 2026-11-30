@@ -114,7 +114,7 @@ export function gibUlkeAdi(kod: string): string {
 
 /** Portaldaki not satırından sipariş numarası: "SİPARİŞ NO:123…", "Sipariş No: 123…" ya da eski "sipariş no: 123…". */
 export function siparisNoNottan(not: unknown): string | null {
-  const m = String(not ?? '').match(/(?:SİPARİŞ NO|Sipariş No|sipariş no)\s*:?\s*(\d{8,})/)
+  const m = String(not ?? '').match(/(?:SİPARİŞ NO|Sipariş No|sipariş no)\s*:?\s*(NBS-\d{10,15}|\d{8,})/)
   return m ? m[1] : null
 }
 

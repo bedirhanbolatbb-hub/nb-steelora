@@ -36,6 +36,8 @@ export async function GET(request: Request) {
       kesildi: sonuc.kesildi.length,
       yukleme: sonuc.yukleme,
       yuklendi: sonuc.yuklendi.length,
+      siteSiparis: sonuc.site,
+      musteriyeGonderildi: sonuc.musteriyeGonderildi.length,
       imzaBekleyen: sonuc.imzaBekleyen,
       elle: sonuc.elle.length,
       uyari: sonuc.uyari.length,

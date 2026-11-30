@@ -38,6 +38,8 @@ export async function sendMail(params: {
   subject: string
   html: string
   label: string
+  /** Ek dosya (yalnız fatura PDF'i için; 30 Kas 2026). */
+  attachments?: { filename: string; content: Buffer }[]
 }): Promise<{ id: string | null; error: string | null }> {
   try {
     const { Resend } = await import('resend')
@@ -50,6 +52,7 @@ export async function sendMail(params: {
       html: params.html,
       // Düz metin alternatifi: salt-HTML mail spam sinyalidir (Faz 11C).
       text: duzMetin(params.html),
+      ...(params.attachments?.length ? { attachments: params.attachments } : {}),
       // Yanıtlar sitede yayınlanan iletişim adresine düşsün; siparis@ yalnız
       // gönderim kimliği. (BB: Cloudflare Email Routing'de info@ kuralının
       // açık olduğunu doğrula.)

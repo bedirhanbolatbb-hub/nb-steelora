@@ -49,6 +49,17 @@ export function faturaOzetEposta(s: FaturaIsiSonucu): { subject: string; html: s
         '</table>'
     )
   }
+  if (s.musteriyeGonderildi.length) {
+    p.push(`<p>${s.musteriyeGonderildi.length} nbsteelora.com siparişinin imzalı faturası müşterinin e-postasına PDF olarak gönderildi:</p>`)
+    p.push(
+      '<table cellpadding="6" style="border-collapse:collapse;font-size:14px">' +
+        '<tr><th align="left">Sipariş</th><th align="left">Belge</th><th align="right">Tutar</th></tr>' +
+        s.musteriyeGonderildi
+          .map((y) => `<tr><td>${kacis(y.siparis)}</td><td>${kacis(y.belge)}</td><td align="right">${tl(y.tutar)} TL</td></tr>`)
+          .join('') +
+        '</table>'
+    )
+  }
   if (s.kesildi.length) {
     p.push(
       `<p>${s.kesildi.length} siparişin faturası e-Arşiv Portal'da taslak olarak hazır. ` +
@@ -89,12 +100,14 @@ export function faturaOzetEposta(s: FaturaIsiSonucu): { subject: string; html: s
     p.push('<p>Hatalar:</p>')
     p.push(`<ul>${s.hatalar.map((h) => `<li>${kacis(h)}</li>`).join('')}</ul>`)
   }
-  p.push(`<p style="color:#777;font-size:12px">Tur: ${kacis(s.zaman)} · Trendyol paketi: ${s.paket} · GİB: ${s.gib}</p>`)
+  p.push(`<p style="color:#777;font-size:12px">Tur: ${kacis(s.zaman)} · Trendyol paketi: ${s.paket} · site siparişi: ${s.site} · GİB: ${s.gib}</p>`)
 
   const subject = s.durduruldu
     ? 'Fatura yükleme durduruldu: kontrol gerekiyor'
     : s.yuklendi.length
     ? `Trendyol'a yüklendi: ${s.yuklendi.length} fatura` + (s.kesildi.length ? `, ${s.kesildi.length} yeni taslak` : '')
+    : s.musteriyeGonderildi.length
+    ? `Fatura müşteriye gönderildi: ${s.musteriyeGonderildi.length} site siparişi` + (s.kesildi.length ? `, ${s.kesildi.length} yeni taslak` : '')
     : s.kesildi.length
     ? `Fatura taslağı hazır: ${s.kesildi.length} sipariş`
     : s.hatalar.length
@@ -118,7 +131,7 @@ function parmakIzi(s: FaturaIsiSonucu): string {
  */
 export async function ozetiGonder(s: FaturaIsiSonucu, zorla = false): Promise<string> {
   const konuVar = s.elle.length + s.uyari.length + s.hatalar.length > 0
-  const yeniIs = s.kesildi.length + s.yuklendi.length > 0
+  const yeniIs = s.kesildi.length + s.yuklendi.length + s.musteriyeGonderildi.length > 0
   if (!yeniIs && !konuVar) return 'gerekmedi'
 
   const iz = parmakIzi(s)

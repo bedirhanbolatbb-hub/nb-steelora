@@ -37,6 +37,8 @@ import type { GibKaydi } from './eslesme'
 import { taslakHazirla, type FaturaTuru, type TrendyolPaket } from './taslak'
 import { DONEN, KESILECEK, paketDurumu, sonPaketler } from './trendyolSiparis'
 import { imzalilariYukle, type YuklemeSonucu } from './yukleme'
+import { eArsivKaydi, siteKesilebilir, sitePaketi, siteSiparisleri, type SiteSiparisi } from './siteSiparis'
+import { siteFaturalariniGonder, type SiteTeslimSonucu } from './siteTeslim'
 
 const SIPARIS_GUNU = 13
 const TUR_BASINA_EN_FAZLA = 20
@@ -62,6 +64,10 @@ export interface FaturaIsiSonucu {
   hatalar: string[]
   /** Trendyol'daki bir dosya doğrulanamadı; otomatik yükleme kapatıldı. */
   durduruldu: boolean
+  /** nbsteelora.com: penceredeki sipariş sayısı ve müşteriye iletilen faturalar (siteSiparis.ts, siteTeslim.ts). */
+  site: number
+  musteriyeGonderilecek: SiteTeslimSonucu['gonderilecek']
+  musteriyeGonderildi: SiteTeslimSonucu['gonderildi']
 }
 
 const mesaj = (e: unknown) => String((e as Error)?.message ?? e).slice(0, 240)
@@ -121,6 +127,9 @@ export async function faturaIsi(
     uyari: [],
     hatalar: [],
     durduruldu: false,
+    site: 0,
+    musteriyeGonderilecek: [],
+    musteriyeGonderildi: [],
   }
 
   const kullanici = process.env.GIB_KULLANICI?.trim()
@@ -188,6 +197,42 @@ export async function faturaIsi(
       s.kesilecek.push({ siparis: no, tur: t.tur, tutar: t.toplam, urunler: t.urunler })
       isler.push({ no, tur: t.tur, toplam: t.toplam, jp: t.jp })
     }
+    // nbsteelora.com siparişleri (1 Ara 2026'dan): aynı taslak biçimi, notta "SİPARİŞ NO:NBS-…".
+    let siteListesi: SiteSiparisi[] = []
+    try {
+      siteListesi = await siteSiparisleri()
+    } catch (e) {
+      s.hatalar.push(mesaj(e))
+    }
+    s.site = siteListesi.length
+    for (const o of siteListesi) {
+      const no = o.order_number
+      const kayitlar = mevcut.get(no) ?? []
+      if (!siteKesilebilir(o)) {
+        if (kayitlar.length && (o.status === 'cancelled' || o.payment_refunded_at)) {
+          s.uyari.push({ siparis: no, durum: o.payment_refunded_at ? 'iade edildi' : 'iptal', belge: kayitlar[0].belge, onay: kayitlar[0].onay })
+        }
+        continue
+      }
+      if (kayitlar.length) {
+        s.mevcut++
+        continue
+      }
+      if (eArsivKaydi(o)) continue
+      const sp = sitePaketi(o)
+      if (!sp.tamam) {
+        s.elle.push({ siparis: no, neden: sp.neden })
+        continue
+      }
+      const t = taslakHazirla(sp.paket, an)
+      if (!t.tamam) {
+        s.elle.push({ siparis: no, neden: t.neden })
+        continue
+      }
+      s.kesilecek.push({ siparis: no, tur: t.tur, tutar: t.toplam, urunler: t.urunler })
+      isler.push({ no, tur: t.tur, toplam: t.toplam, jp: t.jp })
+    }
+
     for (const p of donenler) {
       const no = String(p.orderNumber)
       const kayit = mevcut.get(no)?.[0]
@@ -238,6 +283,23 @@ export async function faturaIsi(
       s.durduruldu = y.durduruldu
       s.elle.push(...y.elle)
       s.hatalar.push(...y.hatalar)
+
+      // nbsteelora.com: imzalı faturayı müşteriye ilet. Trendyol tarafı bir
+      // doğrulama hatasıyla durduysa bu tur hiçbir yere gönderim yapılmaz.
+      if (!s.durduruldu) {
+        const st = await siteFaturalariniGonder({
+          kip,
+          oturum,
+          siparisler: siteListesi,
+          belgeler: mevcut,
+          sureSonu: basla + SURE_PAYI_MS,
+        })
+        s.imzaBekleyen += st.imzaBekleyen
+        s.musteriyeGonderilecek = st.gonderilecek
+        s.musteriyeGonderildi = st.gonderildi
+        s.elle.push(...st.elle)
+        s.hatalar.push(...st.hatalar)
+      }
     }
     return s
   } catch (e) {

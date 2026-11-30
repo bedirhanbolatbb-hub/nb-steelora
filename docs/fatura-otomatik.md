@@ -221,3 +221,32 @@ Kod: `lib/fatura/trendyolaFatura.ts` (saf, testli),
 - Siparişten 13 gün sonra imzalanan fatura sabah turunun penceresinin
   dışında kalır (Trendyol tek sorguda 2 hafta veriyor); o durumda elle
   yüklenir. Gerekirse pencere ikiye bölünerek genişletilir.
+
+## nbsteelora.com siparişleri (30 Kas 2026)
+
+BB: "nbsteelora.com siparişi varsa onu da otomatik kesip imza sonrası
+yüklesin (hem sabah akşam, hem panelden)". Aynı tur, aynı kilit, aynı düğmeler.
+
+- Kaynak: sitenin `orders` tablosu (`lib/fatura/siteSiparis.ts`). Yalnız
+  **1 Ara 2026 00.00'dan** sonra verilen, son 13 günün siparişleri; durumu
+  paid / preparing / shipped / delivered, iadesi yok, test numarası değil.
+  Daha eski siparişler otomatik kesilmez (elle kesildi ya da eski şirkette).
+- Taslak Trendyol'la aynı kodla (`taslak.ts`): SATIS, %20 KDV, alıcı
+  11111111111 + teslimat adındaki ad soyad, adres = mahalle + açık adres;
+  kurumsal fatura isteyen siparişte `metadata.fatura` (firma, vergi dairesi,
+  vergi no). Not `YALNIZ: … / SİPARİŞ NO:NBS-…` — Trendyol numaralarıyla
+  karışmaz (`eslesme.ts` iki biçimi de okur). Tutar siparişin `total`ı;
+  indirim kalemlere oranla, kargo ücreti varsa ayrı kalem.
+- "Yükleme"nin karşılığı (`lib/fatura/siteTeslim.ts`): imzalı fatura,
+  Trendyol yüklemesiyle aynı denetimlerden geçerse (tek belge, imzalı, nottaki
+  tek no, alıcı/kalem/tutar alan alan, görüntüde belge no + ETTN; gönderimden
+  önce sipariş veritabanından taze okunup yeniden denetlenir) PDF'i müşterinin
+  sipariş e-postasına **tek bir yasal teslim maili** olarak gider ("Faturanız —
+  NBS-…", pazarlama satırı yok). Siparişe `metadata.e_arsiv`
+  (gonderiliyor → gonderildi, belge, ettn) yazılır; bir siparişe bir kez gider.
+  Yarıda kalan ('gonderiliyor') ya da müşteri adresi olmayan / mağazanın kendi
+  adresi olan sipariş elle bildirilir. Trendyol tarafı doğrulama hatasıyla
+  durduysa o tur site gönderimi de yapılmaz.
+- İptal ya da iade edilen site siparişinin GİB'de belgesi varsa özet maildeki
+  uyarılarda çıkar (iptal faturası BB'de).
+- Testler: `lib/fatura/__testler__/siteSiparis.test.mts`.

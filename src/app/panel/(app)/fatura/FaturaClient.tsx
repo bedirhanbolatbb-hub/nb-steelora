@@ -43,7 +43,7 @@ export default function FaturaClient() {
       setDurum({
         kesilecek: j.kesilecek?.length ?? 0,
         imzaBekleyen: j.imzaBekleyen ?? 0,
-        yuklenecek: j.yuklenecek?.length ?? 0,
+        yuklenecek: (j.yuklenecek?.length ?? 0) + (j.musteriyeGonderilecek?.length ?? 0),
         elle: j.elle ?? [],
         hatalar: j.hatalar ?? [],
         durduruldu: !!j.durduruldu,
@@ -71,10 +71,11 @@ export default function FaturaClient() {
       const satirlar: string[] = []
       for (const k of j.kesildi ?? []) satirlar.push(`Taslak açıldı: ${k.siparis} · ${tl(k.tutar)} TL`)
       for (const y of j.yuklendi ?? []) satirlar.push(`Trendyol'a yüklendi: ${y.siparis} · ${y.belge}${y.dogrulandi ? '' : ' (doğrulanamadı)'}`)
+      for (const y of j.musteriyeGonderildi ?? []) satirlar.push(`Site siparişi, müşteriye gönderildi: ${y.siparis} · ${y.belge}`)
       for (const e of j.elle ?? []) satirlar.push(`Elle bakılacak: ${e.siparis} · ${e.neden}`)
       for (const h of j.hatalar ?? []) satirlar.push(`Hata: ${h}`)
       const kesilen = j.kesildi?.length ?? 0
-      const yuklenen = j.yuklendi?.length ?? 0
+      const yuklenen = (j.yuklendi?.length ?? 0) + (j.musteriyeGonderildi?.length ?? 0)
       const kilitli = (j.hatalar ?? []).some((h: string) => /kilit|süren/i.test(h))
       let baslik =
         is === 'kes'
@@ -82,7 +83,7 @@ export default function FaturaClient() {
             ? `${kesilen} fatura taslağı açıldı. Şimdi GİB'de imzalayın.`
             : 'Kesilecek yeni fatura yok.'
           : yuklenen
-            ? `${yuklenen} fatura Trendyol'a yüklendi.`
+            ? `${yuklenen} fatura yerine ulaştı (Trendyol ya da müşterinin e-postası).`
             : j.imzaBekleyen
               ? `Yüklenecek fatura yok; ${j.imzaBekleyen} taslak imza bekliyor.`
               : 'Yüklenecek fatura yok.'
@@ -104,8 +105,9 @@ export default function FaturaClient() {
   return (
     <div className="mx-auto max-w-3xl space-y-4">
       <PSayfaNotu>
-        Faturalar her gün 07.10 ve 18.10’da kendiliğinden kesilir ve yüklenir. Beklemek istemediğinizde buradan üç adımda yaparsınız:
-        kes, GİB’de imzala, Trendyol’a yükle. Bu sayfayı telefonunuzun ana ekranına ya da Dock’a ekleyebilirsiniz.
+        Trendyol ve nbsteelora.com siparişlerinin faturaları her gün 07.10 ve 18.10’da kendiliğinden kesilir; imzadan sonra Trendyol
+        siparişininki Trendyol’a yüklenir, site siparişininki müşterinin e-postasına PDF olarak gider. Beklemek istemediğinizde üç adım:
+        kes, GİB’de imzala, yükle ve gönder. Bu sayfayı telefonunuzun ana ekranına ya da Dock’a ekleyebilirsiniz.
       </PSayfaNotu>
 
       <div className="grid gap-3 sm:grid-cols-3">
@@ -151,10 +153,10 @@ export default function FaturaClient() {
               YÜKLE
             </div>
             <p className="text-[28px] font-semibold leading-none text-[var(--p-ink)]">{sayi(durum?.yuklenecek)}</p>
-            <p className="text-[12px] text-[var(--p-muted)]">imzalı, Trendyol’a gitmeye hazır</p>
+            <p className="text-[12px] text-[var(--p-muted)]">imzalı, gitmeye hazır (Trendyol’a; site siparişi müşterinin e-postasına)</p>
             <PButton className="mt-auto min-h-[52px] text-[15px]" onClick={() => calistir('yukle')} disabled={!!calisan}>
               <Upload size={16} />
-              {calisan === 'yukle' ? 'Yükleniyor… (~40 sn)' : 'Trendyol’a yükle'}
+              {calisan === 'yukle' ? 'Yükleniyor… (~40 sn)' : 'Yükle ve gönder'}
             </PButton>
           </div>
         </PCard>
