@@ -7,6 +7,21 @@ const RESULT_LIMIT = 8
 /** /arama sonuç sayfası (24 Kas 2026): `tum=1` ile iki sayfalık kart. */
 const SAYFA_SINIRI = 48
 const DIZIN_OMRU_MS = 5 * 60 * 1000
+/** Katalogda adı geçmeyen aramaların tema karşılığı: [sorgunun başı, aranacak kelime]. */
+const TEMA_HAM: [string, string][] = [
+  ['lil', 'çiçek'],
+  ['zambak', 'çiçek'],
+  ['lale', 'çiçek'],
+  ['gül', 'çiçek'],
+  ['papatya', 'çiçek'],
+  ['orkide', 'çiçek'],
+  ['manolya', 'çiçek'],
+  ['menekşe', 'çiçek'],
+  ['lotus', 'çiçek'],
+  ['badem', 'damla'],
+]
+// Dizin kelimeleri aramaMetni ile sadeleşmiş (ç→c, ş→s …); karşılıklar da öyle.
+const TEMA_KARSILIGI: [string, string][] = TEMA_HAM.map(([a, b]) => [kelimelereAyir(a)[0], kelimelereAyir(b)[0]])
 const KOLONLAR =
   'id, slug, display_title, trendyol_title, display_price, display_images, trendyol_category, trendyol_stock, gender, created_at, variant_label, material_type'
 
@@ -124,6 +139,23 @@ export async function GET(request: Request) {
         else if (d.uzun.some((w) => kelimeEslesir(k, w))) puan += agirlik[i]
       })
       if (puan > 0) puanli.push({ satir: d.satir, puan: puan + (Number(d.satir.trendyol_stock) > 0 ? 0.01 : 0) })
+    }
+    puanli.sort((a, b) => b.puan - a.puan)
+    yakin = puanli.length > 0
+  }
+
+  /**
+   * TEMA KARŞILIĞI (1 Ara 2026 ölçümü: "lil", "lily", "lilyum" ve "badem"
+   * aramaları sonuçsuzdu). Katalogda o adla ürün yoksa aranan şeyin temasına
+   * en yakın parçalar `yakin` olarak gösterilir: çiçek adları → çiçek temalı,
+   * badem → damla biçimli. Pencere bunu "yakın sonuç" diye söyler; ölçümde
+   * arama yine sonuçsuz sayılır (eksik ürün sinyali kaybolmaz).
+   */
+  if (puanli.length === 0) {
+    const temalar = [...new Set(sorgu.map((k) => TEMA_KARSILIGI.find(([kok]) => k.startsWith(kok))?.[1]).filter(Boolean))] as string[]
+    for (const d of dizin) {
+      const puan = temalar.filter((t) => d.ad.some((w) => kelimeEslesir(t, w)) || d.uzun.some((w) => kelimeEslesir(t, w))).length
+      if (puan > 0) puanli.push({ satir: d.satir, puan: puan + (Number(d.satir.trendyol_stock) > 0 ? 0.5 : 0) })
     }
     puanli.sort((a, b) => b.puan - a.puan)
     yakin = puanli.length > 0

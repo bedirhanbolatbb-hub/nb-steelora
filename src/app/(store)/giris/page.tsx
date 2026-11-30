@@ -7,6 +7,12 @@ import Link from 'next/link'
 import Input from '@/components/ui/Input'
 import { izle } from '@/lib/analytics/izle'
 
+/** ?donus=/odeme — yalnız site içi yol (açık yönlendirme yok). */
+function donusYolu(): string | null {
+  const d = new URLSearchParams(window.location.search).get('donus') ?? ''
+  return d.startsWith('/') && !d.startsWith('//') ? d : null
+}
+
 export default function GirisPage() {
   const [form, setForm] = useState({ email: '', password: '' })
   const [loading, setLoading] = useState(false)
@@ -31,7 +37,9 @@ export default function GirisPage() {
     }
 
     izle('login')
-    router.push('/hesabim')
+    // 1 Ara 2026: ödeme sayfasından gelen müşteri girişten sonra sepetine/ödemeye
+    // döner (önceden hep /hesabim'e düşüyor, ödemeyi yeniden bulması gerekiyordu).
+    router.push(donusYolu() ?? '/hesabim')
     router.refresh()
   }
 

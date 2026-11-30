@@ -40,7 +40,11 @@ export default function KayitPage() {
       password: form.password,
       options: {
         data: { full_name: form.fullName },
-        emailRedirectTo: `${window.location.origin}/auth/confirm`,
+        // 1 Ara 2026: ödemeden gelen müşteri doğrulamadan sonra ödemeye döner.
+        emailRedirectTo: `${window.location.origin}/auth/confirm${(() => {
+          const d = new URLSearchParams(window.location.search).get('donus') ?? ''
+          return d.startsWith('/') && !d.startsWith('//') ? `?next=${encodeURIComponent(d)}` : ''
+        })()}`,
       },
     })
 

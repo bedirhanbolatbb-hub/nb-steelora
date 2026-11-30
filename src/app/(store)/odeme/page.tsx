@@ -526,10 +526,10 @@ export default function OdemePage() {
                 Hesabınız varsa giriş yapabilirsiniz; sipariş geçmişiniz hesabınızda görünür.
               </p>
               <div className="flex items-center gap-5 text-[13px] font-body">
-                <a href="/giris" className="text-accent-deep underline underline-offset-4 hover:text-ink transition-colors">
+                <a href="/giris?donus=/odeme" className="text-accent-deep underline underline-offset-4 hover:text-ink transition-colors">
                   Giriş yap
                 </a>
-                <a href="/kayit" className="text-accent-deep underline underline-offset-4 hover:text-ink transition-colors">
+                <a href="/kayit?donus=/odeme" className="text-accent-deep underline underline-offset-4 hover:text-ink transition-colors">
                   Üye ol
                 </a>
               </div>
