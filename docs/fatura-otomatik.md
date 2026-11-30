@@ -92,7 +92,7 @@ doğrulaması açık olmalı.
 - Şimdi kes: panel oturumuyla `POST /api/fatura`. Sabahki turla aynı işi
   yapar, anahtar kapalı olsa da çalışır.
 
-Panel karşılığı: buton yok; sonuç maille gelir.
+Panel karşılığı (30 Kas 2026): `/panel/fatura` — üç adım: "Faturaları kes" (POST /api/fatura), "GİB'i aç" (imza BB'de), "Trendyol'a yükle" (POST /api/fatura?yukle=evet). Açılışta önizleme okunur (kesilecek / imza bekleyen / yüklenecek sayıları). Ekranda kişi adı yok; sonuç ayrıca maille gelir. Masaüstünde `NB Fatura.webloc` kısayolu bu sayfayı açar.
 
 ## Trendyol'a yükleme (14 Kas 2026)
 
