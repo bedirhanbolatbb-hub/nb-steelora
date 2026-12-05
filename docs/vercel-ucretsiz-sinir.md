@@ -431,3 +431,10 @@ tarayıcılara robots kuralı, gece tazelemesini koşullu yapmak.
 ilk 36 saatte 420 istek attığını gösterdi (asistan isteklerinin %86'sı; günde
 ~50 sn ara katman). Tarayıcıya `sayilmaz: true` verildi: tanınır, eski kaydı
 "sayılmıyor" notuyla görünür, eşleştirici kalıbında yer almaz.
+
+5 Ara 2026 — acil önlem (1): 30 günlük Fluid Active CPU 3 sa 37 dk (3 Ara 3 sa 21).
+`src/app/robots.ts`'e düşük değerli tarayıcılar için tüm site `Disallow: /` eklendi
+(PetalBot, Bytespider, AhrefsBot, SemrushBot, MJ12bot, DotBot, DataForSeoBot,
+BLEXBot, SeekportBot). Google/Bing/Yandex, asistanlar ve GPTBot dokunulmadı
+(görünürlük hedefi). Robots'a uymayanlar için sonraki adım: ara katmanda değil,
+uçta (Vercel Firewall kuralı, ücretsiz) engelleme — gerekirse.
