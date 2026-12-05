@@ -10,6 +10,7 @@ const DIZIN_OMRU_MS = 5 * 60 * 1000
 /** Katalogda adı geçmeyen aramaların tema karşılığı: [sorgunun başı, aranacak kelime]. */
 const TEMA_HAM: [string, string][] = [
   ['lil', 'çiçek'],
+  ['lül', 'çiçek'], // "lülyum" yazımı (4 Ara analizinde 4 sonuçsuz arama)
   ['zambak', 'çiçek'],
   ['lale', 'çiçek'],
   ['gül', 'çiçek'],
