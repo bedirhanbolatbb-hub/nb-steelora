@@ -438,3 +438,10 @@ ilk 36 saatte 420 istek attığını gösterdi (asistan isteklerinin %86'sı; g�
 BLEXBot, SeekportBot). Google/Bing/Yandex, asistanlar ve GPTBot dokunulmadı
 (görünürlük hedefi). Robots'a uymayanlar için sonraki adım: ara katmanda değil,
 uçta (Vercel Firewall kuralı, ücretsiz) engelleme — gerekirse.
+
+6 Ara 2026 — acil önlem (2): 30 gün 3 sa 45 dk. Observability (1 saat): 258 çağrının
+229'u /api/gorsel/kadraj (12 sn Active CPU/saat ≈ günde ~5 dk; her yayında uç
+önbelleği boşalıp yeniden doluyor). `KADRAJ_GECICI_KAPALI = true`
+(src/lib/gorsel/kadrajAyari.ts): kadraj tüm vitrinde geçici kapalı, kartlar Trendyol
+görselini doğrudan alır. Kalıcı çözüm: kadrajı önceden üretip (panel/cron, 13 Ara
+sonrası) karta depo adresini doğrudan yazmak; sonra sabit false.
