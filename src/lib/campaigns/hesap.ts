@@ -459,6 +459,16 @@ export function kosulRozeti(k: HesapKampanyasi): string | null {
   if (minSepet > 0 && Number.isFinite(oran) && oran > 0) {
     return `${Math.round(minSepet)}₺ üzeri %${Math.round(oran)}`
   }
+  // Üyelere / ilk alışverişe özel kampanya (6 Ara 2026): kartta indirimli fiyat
+  // basılmaz (herkes o fiyata ulaşamaz) ama koşul satırı ve vitrin bandı
+  // görünür. Eskiden rozet üretilmediği için böyle bir kampanya sitede hiçbir
+  // yerde duyurulmuyordu (yalnız kayıt/sepet/ödeme satırı).
+  if (!k.koduVar && (k.sadeceUyelere || k.ilkAlisverisMi) && Number.isFinite(oran) && oran > 0) {
+    const deger = k.tip.endsWith('sabit') ? `${Math.round(oran)}₺` : `%${Math.round(oran)}`
+    if (k.sadeceUyelere && k.ilkAlisverisMi) return `Üyelere ilk siparişte ${deger}`
+    if (k.sadeceUyelere) return `Üyelere ${deger}`
+    return `İlk siparişte ${deger}`
+  }
   if (k.koduVar && Number.isFinite(oran) && oran > 0) {
     return `Kodla %${Math.round(oran)}`
   }
