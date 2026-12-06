@@ -235,11 +235,24 @@ export async function musteriDurumu(
   let oncekiTeslimatVar = false
 
   try {
-    // "İlk alışveriş" ölçütü teslim edilmiş sipariş: iptal edilmiş ya da
-    // yolda olan sipariş kişiyi ilk alışveriş hakkından etmemeli.
-    let sorgu = supabase.from('orders').select('id').eq('status', 'delivered').limit(1)
-    if (params.userId) sorgu = sorgu.eq('user_id', params.userId)
-    else if (params.eposta) sorgu = sorgu.ilike('guest_email', params.eposta.trim())
+    // "İlk alışveriş" ölçütü (6 Ara 2026'da sıkılaştırıldı): ödemesi alınmış
+    // HERHANGİ bir sipariş. Eskiden yalnız teslim edilmiş sipariş sayılıyordu;
+    // o hâliyle ilk siparişi yoldayken ikinci siparişe de ilk alışveriş
+    // indirimi uygulanabiliyordu (üyelere özel %25 açılırken kapatıldı).
+    // Ödenmemiş (pending), iptal ve iade edilmiş siparişler hakkı düşürmez.
+    // Üyede hem hesaba bağlı hem aynı e-postayla verilmiş misafir siparişleri
+    // sayılır.
+    let sorgu = supabase
+      .from('orders')
+      .select('id')
+      .not('status', 'in', '(pending,cancelled,refunded,failed)')
+      .limit(1)
+    const eposta = (params.eposta ?? '').trim()
+    const epostaGuvenli = eposta && !/[,()]/.test(eposta)
+    if (params.userId && epostaGuvenli) {
+      sorgu = sorgu.or(`user_id.eq.${params.userId},guest_email.ilike.${eposta}`)
+    } else if (params.userId) sorgu = sorgu.eq('user_id', params.userId)
+    else if (epostaGuvenli) sorgu = sorgu.ilike('guest_email', eposta)
     else return { uyeMi, oncekiTeslimatVar: false }
 
     const { data } = await sorgu

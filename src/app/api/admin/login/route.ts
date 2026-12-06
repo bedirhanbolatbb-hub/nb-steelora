@@ -31,6 +31,9 @@ export async function POST(request: Request) {
 
   const govde = await request.json().catch(() => null)
   const password = typeof govde?.password === 'string' ? govde.password : ''
+  // "Bu cihazda beni hatırla" (6 Ara 2026): işaretliyse oturum 30 gün sürer,
+  // işaretsizse tarayıcı kapanınca biter. Varsayılan işaretli.
+  const hatirla = govde?.hatirla !== false
   const gizli = process.env.ADMIN_SECRET_TOKEN
 
   if (!gizli || !sabitZamanEsit(password, gizli)) {
@@ -48,7 +51,7 @@ export async function POST(request: Request) {
     // getirdiği CSRF yüzeyi kapandı.
     sameSite: 'lax',
     path: '/',
-    maxAge: 60 * 60 * 24 * 7,
+    ...(hatirla ? { maxAge: 60 * 60 * 24 * 30 } : {}),
   })
   return response
 }

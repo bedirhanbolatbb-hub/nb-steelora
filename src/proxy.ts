@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse, type NextFetchEvent } from 'next/server'
+import { createServerClient } from '@supabase/ssr'
 import { cspUret } from '@/lib/security/basliklar'
 import { panelCereziGecerliMi } from '@/lib/admin/panelOturumu'
 import { yayindakiPaylasimlar } from '@/lib/instagram/paylasimlar'
@@ -33,6 +34,47 @@ import { tarayiciZiyaretiYaz } from '@/lib/izleme/tarayiciSayaci'
  * tarayıcıdan ölçülüyor: components/store/SayfaGoruntuleme) ve izleyici
  * kısa devresi (Sentry yoklaması next.config.ts'te statik dosyaya yönlenir).
  */
+
+/**
+ * Müşteri oturumunu tazeler (6 Ara 2026 — "sürekli şifre istiyor" şikâyeti).
+ *
+ * KÖK NEDEN: bu katman Supabase oturumunu hiç tazelemiyordu. Erişim jetonu bir
+ * saatte dolunca /hesabim gibi sunucu sayfaları jetonu kendi içinde yeniliyor,
+ * ama sunucu bileşeni çerez YAZAMADIĞI için yeni jeton tarayıcıya hiç
+ * dönmüyordu. Supabase yenileme jetonunu tek kullanımlık tuttuğu için bir
+ * sonraki ziyarette eski jeton reddediliyor ve müşteri çıkış yapmış oluyordu.
+ *
+ * Çözüm Supabase'in önerdiği düzen: tazeleme burada yapılır, yeni çerezler hem
+ * isteğe (sayfa aynı istekte yeni oturumu görsün) hem yanıta (tarayıcı
+ * saklasın) yazılır. Yalnız oturum çerezi taşıyan isteklerde çalışır; üye
+ * olmayan ziyaretçi için ek iş yok.
+ */
+async function musteriOturumunuTazele(
+  request: NextRequest
+): Promise<{ ad: string; deger: string; secenek: Record<string, unknown> }[]> {
+  const yazilacak: { ad: string; deger: string; secenek: Record<string, unknown> }[] = []
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL
+  const anahtar = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  if (!url || !anahtar) return yazilacak
+  if (!request.cookies.getAll().some((c) => c.name.startsWith('sb-'))) return yazilacak
+  try {
+    const supabase = createServerClient(url, anahtar, {
+      cookies: {
+        getAll: () => request.cookies.getAll(),
+        setAll(liste) {
+          for (const { name, value, options } of liste) {
+            request.cookies.set(name, value)
+            yazilacak.push({ ad: name, deger: value, secenek: (options ?? {}) as Record<string, unknown> })
+          }
+        },
+      },
+    })
+    await supabase.auth.getUser()
+  } catch {
+    // Tazeleme başarısızsa sayfa eskisi gibi kendi oturum kontrolünü yapar.
+  }
+  return yazilacak
+}
 
 function nonceUret(): string {
   return btoa(crypto.randomUUID())
@@ -117,11 +159,17 @@ export async function proxy(request: NextRequest, event: NextFetchEvent) {
     return guvenlikEkle(NextResponse.next(), csp, true)
   }
 
+  // Önce oturum tazelenir: yeni çerezler isteğe yazıldıktan SONRA başlıklar
+  // kopyalanır, böylece sayfa aynı istekte yeni oturumu okur.
+  const yeniCerezler = await musteriOturumunuTazele(request)
+
   const basliklar = new Headers(request.headers)
   basliklar.set('x-nonce', nonce)
   basliklar.set('Content-Security-Policy', csp)
   const gizliYol = GIZLI_ONEKLER.some((o) => onekte(pathname, o))
-  return guvenlikEkle(NextResponse.next({ request: { headers: basliklar } }), csp, gizliYol)
+  const yanit = NextResponse.next({ request: { headers: basliklar } })
+  for (const c of yeniCerezler) yanit.cookies.set(c.ad, c.deger, c.secenek)
+  return guvenlikEkle(yanit, csp, gizliYol)
 }
 
 export const config = {

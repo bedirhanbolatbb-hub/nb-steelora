@@ -11,6 +11,7 @@ import { useState } from 'react'
 export default function GirisFormu() {
   const router = useRouter()
   const [password, setPassword] = useState('')
+  const [hatirla, setHatirla] = useState(true)
   const [hata, setHata] = useState('')
   const [gonderiliyor, setGonderiliyor] = useState(false)
 
@@ -22,7 +23,7 @@ export default function GirisFormu() {
       const res = await fetch('/api/admin/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password }),
+        body: JSON.stringify({ password, hatirla }),
       })
       if (!res.ok) throw new Error('Parola hatalı')
       router.push('/panel')
@@ -51,9 +52,15 @@ export default function GirisFormu() {
           type="password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
+          autoComplete="current-password"
+          name="password"
           autoFocus
           className="w-full rounded-[4px] border border-[var(--p-line)] bg-[var(--p-surface)] px-3 py-2.5 text-[14px] text-[var(--p-ink)] focus:border-[var(--p-accent-line)] focus:outline-none"
         />
+        <label className="mt-3 flex items-center gap-2 text-[12px] text-[var(--p-ink-soft)]">
+          <input type="checkbox" checked={hatirla} onChange={(e) => setHatirla(e.target.checked)} />
+          Bu cihazda beni hatırla (30 gün)
+        </label>
         {hata && <p className="mt-2 text-[12px] text-[var(--p-danger)]">{hata}</p>}
 
         <button
