@@ -65,7 +65,11 @@ import TahminiTeslim from '@/components/store/TahminiTeslim'
  * yarısı tazelemesi (/api/cron/vitrin-tazele). Fiyat bloğu ve tahmini teslim
  * tarayıcıda güncellenir; ödemede fiyat her zaman sunucuda hesaplanır.
  */
-export const revalidate = 86400
+// 7 Ara 2026: 24 saatten 7 güne. Sayfayı değiştiren her olay (senkronda
+// değişen ürün, panel kaydı, sipariş stoğu, kampanya başlangıç/bitişi) önbelleği
+// zaten hemen tazeliyor; süre yalnız hiçbir şey değişmeyen sayfanın tarayıcılar
+// yüzünden her gün yeniden üretilmesini belirliyordu.
+export const revalidate = 604800
 
 export async function generateStaticParams() {
   return []

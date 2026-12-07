@@ -12,7 +12,7 @@ import {
   processRun,
   startRun,
 } from '@/lib/trendyol/syncRun'
-import { vitriniYenile } from '@/lib/cache/vitrin'
+import { HEDEFLI_TAZELEME_SINIRI, urunleriTazele, vitriniYenile } from '@/lib/cache/vitrin'
 
 export const maxDuration = 60
 
@@ -53,7 +53,15 @@ async function runSync() {
     // sayfalar zaten veritabanıyla aynıdır; gece yarısı tazelemesi
     // (api/cron/vitrin-tazele) ayrıca her gün çalışır.
     if (result.vitrinDegisti) {
-      after(vitriniYenile)
+      // 7 Ara 2026: yalnız mevcut ürünlerin alanı değiştiyse (çoğu gün birkaç
+      // ürünün stoğu) yalnız o ürünler ve listeler tazelenir; yeni ürün,
+      // pasife çekme ya da çok sayıda değişiklikte bütün vitrin.
+      const sluglar = result.vitrinSluglari ?? []
+      if (!result.tamTazeleme && sluglar.length > 0 && sluglar.length <= HEDEFLI_TAZELEME_SINIRI) {
+        after(() => urunleriTazele(sluglar))
+      } else {
+        after(vitriniYenile)
+      }
 
       // Katalog değişti: beslemeyi ve site haritasını tazelenmek üzere işaretle.
       // İkisi de ISR ile üretiliyor (/feed.xml saatlik, /sitemap.xml günlük);
@@ -104,6 +112,11 @@ async function runSync() {
       indexnow_adres: result.degisenSluglar.length,
       vitrin_degisti: result.vitrinDegisti,
       vitrin_farklari: result.vitrinFarklari,
+      vitrin_tazeleme: !result.vitrinDegisti
+        ? 'yok'
+        : !result.tamTazeleme && result.vitrinSluglari.length > 0 && result.vitrinSluglari.length <= HEDEFLI_TAZELEME_SINIRI
+          ? `hedefli (${result.vitrinSluglari.length} ürün)`
+          : 'tamamı',
       totalPages: result.totalPages,
       totalElements: result.totalElements,
       duration_ms: result.durationMs,

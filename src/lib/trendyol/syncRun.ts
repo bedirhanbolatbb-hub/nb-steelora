@@ -124,6 +124,10 @@ export type RunResult = {
   vitrinDegisti: boolean
   /** Hangi alanda kaç satır farklıydı (günlük kaydı ve yanıt için). */
   vitrinFarklari: Record<string, number>
+  /** Vitrinde değişen mevcut ürünlerin slug'ları (7 Ara 2026, hedefli tazeleme). */
+  vitrinSluglari: string[]
+  /** Bütün vitrin tazelenmeli mi: yeni ürün, pasife çekilen, okunamayan sayfa. */
+  tamTazeleme: boolean
 }
 
 /**
@@ -150,6 +154,8 @@ export async function processRun(params: {
   const degisenler = new Set<string>()
   let vitrinDegisti = false
   const vitrinFarklari: Record<string, number> = {}
+  const vitrinSluglari = new Set<string>()
+  let tamTazeleme = false
 
   while (page < MAX_PAGES) {
     const result = await syncTrendyolPage(page, PAGE_SIZE, runStartedAt)
@@ -159,6 +165,9 @@ export async function processRun(params: {
     for (const s of result.degisenSluglar ?? []) degisenler.add(s)
     // Bilgi gelmediyse "değişti" sayılır (emniyetli taraf).
     if (result.vitrinDegisti !== false) vitrinDegisti = true
+    for (const s of result.vitrinSluglari ?? []) vitrinSluglari.add(s)
+    // Bilgi gelmediyse tam tazeleme (emniyetli taraf).
+    if (result.tamTazeleme !== false) tamTazeleme = true
     for (const [alan, adet] of Object.entries(result.vitrinFarklari ?? {})) {
       vitrinFarklari[alan] = (vitrinFarklari[alan] ?? 0) + adet
     }
@@ -197,6 +206,7 @@ export async function processRun(params: {
       console.log(`Sync: ${deactivated} ürün pasife çekildi (bu koşuda görülmedi)`)
       // Vitrinden ürün düştü: listeler ve o ürünün sayfası değişti.
       vitrinDegisti = true
+      tamTazeleme = true
       vitrinFarklari['(pasife çekildi)'] = deactivated
     }
   } else if (done) {
@@ -248,6 +258,8 @@ export async function processRun(params: {
     degisenSluglar: [...degisenler],
     vitrinDegisti,
     vitrinFarklari,
+    vitrinSluglari: [...vitrinSluglari],
+    tamTazeleme,
   }
 }
 

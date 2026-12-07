@@ -25,3 +25,34 @@ export function vitriniYenile(): void {
     console.warn('[vitrin] önbellek tazelenemedi:', (e as Error)?.message)
   }
 }
+
+/** Hedefli tazelemenin üst sınırı: bundan fazla ürün değiştiyse hepsi tazelenir. */
+export const HEDEFLI_TAZELEME_SINIRI = 60
+
+/**
+ * Yalnız değişen ürünlerin sayfalarını ve ürün listelerini tazeler (7 Ara 2026).
+ *
+ * NEDEN: Trendyol senkronu neredeyse her gün birkaç ürünün stoğunu değiştiriyor
+ * (sipariş geldikçe). Eskiden bu, `vitriniYenile` ile BÜTÜN sitenin önbelleğini
+ * boşaltıyordu; tarayıcılar ~430 ürün sayfasını gün içinde yeniden ürettirdi ve
+ * ücretsiz plandaki sunucu süresinin en büyük kalemi bu oldu (6–7 Ara ölçümü:
+ * son 12 saatteki işlev süresinin yarıdan fazlası /urun/[slug]).
+ *
+ * Tazelenenler: değişen ürünlerin kendi sayfası + ürün kartı basan liste
+ * sayfaları (ana sayfa, tüm ürünler, kategori, koleksiyon, Instagram seçkisi).
+ * Yeni ürün, pasife çekilen ürün ya da sınırı aşan değişiklikte çağıran taraf
+ * `vitriniYenile`'yi kullanır.
+ */
+export function urunleriTazele(sluglar: string[]): void {
+  try {
+    for (const slug of sluglar) revalidatePath(`/urun/${slug}`)
+    revalidatePath('/')
+    revalidatePath('/urunler')
+    revalidatePath('/instagram')
+    revalidatePath('/kategori/[slug]', 'page')
+    revalidatePath('/koleksiyon/[slug]', 'page')
+  } catch (e) {
+    console.warn('[vitrin] hedefli tazeleme düştü, tamamı tazeleniyor:', (e as Error)?.message)
+    vitriniYenile()
+  }
+}

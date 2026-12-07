@@ -139,7 +139,17 @@ function flattenContents(contents: any[]): VariantRow[] {
 type UpsertRow = Record<string, unknown>
 
 /** Sayfanın vitrin farkı: değişti mi, hangi alanda kaç satır. */
-type SayfaFarki = { degisti: boolean; alanlar: Record<string, number> }
+type SayfaFarki = {
+  degisti: boolean
+  alanlar: Record<string, number>
+  /** Vitrinde görünen alanı değişen MEVCUT ürünlerin slug'ları (7 Ara 2026). */
+  sluglar: string[]
+  /**
+   * Hedefli tazeleme yetmez, bütün vitrin tazelenmeli: yeni ürün, okunamayan
+   * karşılaştırma ya da düşen toplu yazım (7 Ara 2026).
+   */
+  tam: boolean
+}
 
 /**
  * Sayfanın yükünü veritabanındaki mevcut satırlarla karşılaştırır (25 Kas 2026).
@@ -155,8 +165,13 @@ async function sayfaVitrinFarki(
   supabase: ReturnType<typeof getServiceClient>,
   payload: UpsertRow[]
 ): Promise<SayfaFarki> {
-  if (payload.length === 0) return { degisti: false, alanlar: {} }
-  const okunamadi: SayfaFarki = { degisti: true, alanlar: { '(karşılaştırma okunamadı)': 1 } }
+  if (payload.length === 0) return { degisti: false, alanlar: {}, sluglar: [], tam: false }
+  const okunamadi: SayfaFarki = {
+    degisti: true,
+    alanlar: { '(karşılaştırma okunamadı)': 1 },
+    sluglar: [],
+    tam: true,
+  }
   try {
     // Yükteki bütün satırlar aynı alanları taşır (model kodu ve renk koşulu
     // sayfa başına sabittir); kolon listesi ilk satırdan alınır.
@@ -170,12 +185,21 @@ async function sayfaVitrinFarki(
       (data as unknown as Record<string, unknown>[]).map((r) => [String(r.trendyol_barcode), r])
     )
     const alanlar: Record<string, number> = {}
+    const sluglar: string[] = []
+    let tam = false
     for (const yazilan of payload) {
-      for (const alan of vitrinFarki(mevcutlar.get(String(yazilan.trendyol_barcode)), yazilan)) {
+      const mevcut = mevcutlar.get(String(yazilan.trendyol_barcode))
+      const farklar = vitrinFarki(mevcut, yazilan)
+      for (const alan of farklar) {
         alanlar[alan] = (alanlar[alan] ?? 0) + 1
       }
+      if (farklar.length === 0) continue
+      // Yeni ürün ya da slug'ı bilinmeyen satır: listelere yeni kart girer,
+      // hedefli tazeleme yetmez.
+      if (!mevcut || !yazilan.slug) tam = true
+      else sluglar.push(String(yazilan.slug))
     }
-    return { degisti: Object.keys(alanlar).length > 0, alanlar }
+    return { degisti: Object.keys(alanlar).length > 0, alanlar, sluglar, tam }
   } catch {
     return okunamadi
   }
@@ -324,6 +348,7 @@ export async function syncTrendyolPage(page: number, size = 100, runStartedAt?: 
       // yazılabilir; yazılan şey artık karşılaştırılan yük değildir. Şüphede
       // "değişti" denir.
       fark.degisti = true
+      fark.tam = true
       fark.alanlar['(toplu yazım düştü)'] = (fark.alanlar['(toplu yazım düştü)'] ?? 0) + 1
 
       // Toplu yazma tek bir bozuk satır yüzünden düşerse (ör. trendyol_id
@@ -424,5 +449,9 @@ export async function syncTrendyolPage(page: number, size = 100, runStartedAt?: 
     vitrinDegisti: fark.degisti,
     /** Hangi alanda kaç satır farklıydı — günlük kaydı için. */
     vitrinFarklari: fark.alanlar,
+    /** Vitrinde değişen mevcut ürünlerin slug'ları (hedefli tazeleme). */
+    vitrinSluglari: fark.sluglar,
+    /** Bütün vitrin tazelenmeli mi (yeni ürün, okunamayan karşılaştırma…). */
+    tamTazeleme: fark.tam,
   }
 }
