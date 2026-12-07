@@ -250,3 +250,44 @@ yüklesin (hem sabah akşam, hem panelden)". Aynı tur, aynı kilit, aynı düğ
 - İptal ya da iade edilen site siparişinin GİB'de belgesi varsa özet maildeki
   uyarılarda çıkar (iptal faturası BB'de).
 - Testler: `lib/fatura/__testler__/siteSiparis.test.mts`.
+
+## İade belgeleri (7 Ara 2026)
+
+BB'nin kararı: iade edilen ürün için **e-Arşiv İADE faturası** (portalda fatura
+tipi İADE, alıcı asıl faturanın alıcısı, `iadeTable`'da asıl faturanın numarası
+ve tarihi). Kod: `lib/fatura/iadeFatura.ts` (saf, testli), `iadeIsi.ts`,
+`app/api/fatura/iade/route.ts`; panelde `/panel/fatura` → "İade belgeleri".
+
+- Kaynak: Trendyol'da kabul edilmiş iade talepleri (claims, `Accepted`, son 42
+  gün; talep başına bir belge) ve sitede ödemesi iade edilmiş siparişler
+  (tamamı; kısmi görünen elle).
+- Asıl fatura GİB'de notundaki `SİPARİŞ NO` ile bulunur: TEK, imzalı, SATIS
+  tipinde olmalı. Kalemler, birim fiyat ve KDV asıl faturadan kopyalanır —
+  tutar tahmin edilmez. Kalem adı birebir bulunamazsa, adet fazlaysa, asılda
+  iskonto/ek vergi varsa ya da kısmi tutar kuruşa kurulamazsa elle.
+- Not: `İADE: <asıl belge> …` / `İADE EDİLEN SİPARİŞ: …` / işaret
+  (`İADE TALEBİ: <talep no>`) / `YALNIZ: …`. "SİPARİŞ NO" geçmez: iade belgesi
+  satış eşlemesine girmez. İşaret GİB'de bir belgede (silinmiş dahil) varsa
+  ikinci kez açılmaz.
+- Cron günde bir (`/api/fatura/iade`, 04:25 UTC) taslak açar; panelde "Göster"
+  önizler, "Kesilmemiş iade belgelerini kes" hemen açar. İmza BB'de.
+- Eski şirketin GİB hesabında kalan faturaların iadesi "asıl satış faturası
+  bulunamadı" diye elle düşer.
+
+## Trendyol'a kesilecek faturalar — 7 Ara 2026 eki
+
+- **Alıcı** artık Trendyol'un "Şirket Bilgilerini Gör" ekranından okunmuş
+  sabit kayıt (`TRENDYOL_ALICI`, DSM Grup, VKN 3130557669, Maslak VD); kaynak
+  belge parametresi isteğe bağlı kaldı.
+- **%0 KDV** yalnız Trendyol ekranındaki istisna koduyla (bilinen: 351 –
+  İstisna Olmayan Diğer; tazmin faturası). Taslak ISTISNA tipinde, istisna
+  kodu notta (mikro ihracat taslağıyla aynı yol). İlk %0 taslakta portalın
+  yanıtı doğrulanacak.
+- **Neden KRM %20, TZM %0?** KRM (kupon/promosyon kurumsal fatura farkı)
+  satışın bir parçası: KDV'ye tabi, %20. TZM (kargo tazmini) mal bedelinin
+  tazmini, satış değil: Trendyol %0 + 351 istiyor. İkisi de doğru.
+- **Liste** sunucunun okuyabileceği bir Trendyol ucu olmadığı için satıcı
+  panelinden okunup kaydedilir (`trendyolTalepleri.ts`, alert_state'te tek
+  satır; KDV hariç ve dahil tutar birbirini tutmazsa kayıt reddedilir).
+- **Gönderim** (`trendyolaGonder.ts`): imzalı, tek, alıcısı DSM, tutarı talep
+  kadar belge → PDF → ebelge@trendyol.com; kod başına bir kez.

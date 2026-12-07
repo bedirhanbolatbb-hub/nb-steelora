@@ -26,8 +26,42 @@ import { adAnahtari } from './eslesme'
 /** Trendyol'un ekranındaki biçim: KRM_1181208_251126, TZM_1181208_160626 (önek_satıcı no_ggaayy). */
 export const FATURA_KODU = /^[A-Z]{2,6}_\d{4,10}_\d{6}$/
 
-/** Bu yoldan kesilebilen KDV oranları. %0 (istisna) bu yoldan kesilmez: istisna kodu ve metni elle seçilir. */
-export const KDV_ORANLARI = [1, 10, 20] as const
+/**
+ * Bu yoldan kesilebilen KDV oranları. %0 yalnız Trendyol'un ekranda verdiği
+ * istisna koduyla (bugün bilinen tek örnek: tazmin faturası, "351 - İstisna
+ * Olmayan Diğer"; 7 Ara 2026).
+ */
+export const KDV_ORANLARI = [0, 1, 10, 20] as const
+/** %0 KDV'de kabul edilen istisna kodları ve portala yazılan adları. */
+export const ISTISNA_KODLARI: Record<string, string> = { '351': 'İstisna Olmayan Diğer' }
+
+/**
+ * Trendyol'un fatura kesilecek şirketi — satıcı paneli → Finans → Fatura
+ * Listeleme → "Trendyol'a Kesmem Gereken Faturalar" → "Şirket Bilgilerini
+ * Gör" ekranından OKUNDU (7 Ara 2026). Değişirse oradan yeniden okunur; tahmin
+ * edilmez. (Eskiden alıcı Haziran 2026'nın faturasından kopyalanıyordu; o
+ * belge eski şirketin GİB hesabında kaldı.)
+ */
+export const TRENDYOL_ALICI = {
+  vknTckn: '3130557669',
+  aliciUnvan: 'DSM Grup Danışmanlık İletişim ve Satış Ticaret A.Ş.',
+  aliciAdi: '',
+  aliciSoyadi: '',
+  vergiDairesi: 'Maslak',
+  ulke: 'Türkiye',
+  bulvarcaddesokak: 'Maslak Mahallesi, Saat Sokak, Spine Tower, No:5, İç Kapı:19',
+  binaAdi: '',
+  binaNo: '',
+  kapiNo: '',
+  kasabaKoy: '',
+  mahalleSemtIlce: 'Sarıyer',
+  sehir: 'İstanbul',
+  postaKodu: '',
+  tel: '',
+  fax: '',
+  eposta: '',
+  websitesi: '',
+} as const
 
 const r2 = (x: number) => Math.round(Math.round(x * 1e6) / 1e4) / 100
 const tl = (x: number) => x.toFixed(2)
@@ -64,9 +98,12 @@ export function tutarBol(toplam: number, oran: number): { matrah: number; kdv: n
   return null
 }
 
-/** Not: ilk satır Fatura Kodu (Trendyol eşlemesi bununla), ikinci satır yazıyla tutar. */
-export function notMetni(kod: string, toplam: number): string {
-  return `Fatura Kodu: ${kod}\n${yalnizSatiri(toplam)}`
+/** Not: ilk satır Fatura Kodu (Trendyol eşlemesi bununla), sonra varsa istisna, sonra yazıyla tutar. */
+export function notMetni(kod: string, toplam: number, istisna?: string): string {
+  const satirlar = [`Fatura Kodu: ${kod}`]
+  if (istisna) satirlar.push(`KDV %0 — İstisna Kodu: ${istisna} – ${ISTISNA_KODLARI[istisna] ?? ''}`.trim())
+  satirlar.push(yalnizSatiri(toplam))
+  return satirlar.join('\n')
 }
 
 /** Bir belgenin notunda bu Fatura Kodu geçiyor mu (büyük/küçük harf ve boşluk farkı yok sayılır). */
@@ -124,6 +161,8 @@ export interface TrendyolaFaturaGirdisi {
   oran: number
   /** Fatura kaleminin adı. */
   kalem: string
+  /** %0 KDV'de Trendyol ekranındaki istisna kodu (ör. "351"). */
+  istisna?: string
 }
 
 /** Girdi denetimi — ağdan önce. */
@@ -131,8 +170,12 @@ export function girdiDenetimi(g: TrendyolaFaturaGirdisi): Sonuc<{ bolum: { matra
   if (!FATURA_KODU.test(g.kod)) return { tamam: false, neden: 'Fatura Kodu Trendyol biçiminde değil (ör. KRM_1181208_251126)' }
   if (!koddakiTarih(g.kod)) return { tamam: false, neden: 'Fatura Kodundaki tarih okunamadı' }
   if (!(KDV_ORANLARI as readonly number[]).includes(g.oran)) {
-    return { tamam: false, neden: `KDV oranı ${KDV_ORANLARI.join(', ')} olmalı (istisnalı fatura bu yoldan kesilmez)` }
+    return { tamam: false, neden: `KDV oranı ${KDV_ORANLARI.join(', ')} olmalı` }
   }
+  if (g.oran === 0 && !(g.istisna && ISTISNA_KODLARI[g.istisna])) {
+    return { tamam: false, neden: `%0 KDV'de Trendyol ekranındaki istisna kodu gerekli (bilinen: ${Object.keys(ISTISNA_KODLARI).join(', ')})` }
+  }
+  if (g.oran !== 0 && g.istisna) return { tamam: false, neden: 'istisna kodu yalnız %0 KDV ile verilir' }
   const kalem = yazi(g.kalem)
   if (kalem.length < 3 || kalem.length > 200) return { tamam: false, neden: 'kalem adı boş ya da çok uzun' }
   const bolum = tutarBol(g.toplam, g.oran)
@@ -153,7 +196,7 @@ export function trendyolaTaslak(
   const d = girdiDenetimi(g)
   if (!d.tamam) return d
   const { matrah, kdv, toplam } = d.bolum
-  const not = notMetni(g.kod, toplam)
+  const not = notMetni(g.kod, toplam, g.oran === 0 ? g.istisna : undefined)
   const jp: Record<string, unknown> = {
     faturaUuid: '',
     belgeNumarasi: '',
@@ -161,7 +204,9 @@ export function trendyolaTaslak(
     saat: an.saat,
     paraBirimi: 'TRY',
     dovzTLkur: '0',
-    faturaTipi: 'SATIS',
+    // %0: mikro ihracat taslağı gibi ISTISNA tipi, istisna kodu notta
+    // (taslak.ts). Portalın ilk %0 taslağında verdiği yanıtla doğrulanacak.
+    faturaTipi: g.oran === 0 ? 'ISTISNA' : 'SATIS',
     hangiTip: '5000/30000',
     vknTckn: alici.vknTckn,
     aliciUnvan: alici.aliciUnvan,

@@ -20,6 +20,8 @@ import {
   koddakiTarih,
   notundaKodVar,
   trendyolaTaslak,
+  TRENDYOL_ALICI,
+  type Alici,
   type TrendyolaFaturaGirdisi,
 } from './trendyolaFatura'
 
@@ -54,7 +56,7 @@ const enGec = (a: Date, b: Date) => (a.getTime() < b.getTime() ? a : b)
 const mesaj = (e: unknown) => String((e as Error)?.message ?? e).slice(0, 240)
 
 /** Fatura Kodunu notunda taşıyan belge (kodun tarihinden bugüne). */
-async function kodluBelge(oturum: GibOturum, kod: string): Promise<{ belge: string; ettn: string; onay: string } | null> {
+export async function kodluBelge(oturum: GibOturum, kod: string): Promise<{ belge: string; ettn: string; onay: string } | null> {
   const bugun = istanbulSimdi().gun
   const bas = koddakiTarih(kod) ?? new Date(bugun.getTime() - 35 * GUN)
   // Trendyol'un talebi kodun gününde açılır; bir gün geri pay.
@@ -69,16 +71,20 @@ async function kodluBelge(oturum: GibOturum, kod: string): Promise<{ belge: stri
 export async function trendyolaFatura(
   kip: 'onizleme' | 'kes',
   g: TrendyolaFaturaGirdisi,
-  kaynak: KaynakBelge
+  kaynak?: KaynakBelge
 ): Promise<TrendyolaFaturaSonucu> {
   const s: TrendyolaFaturaSonucu = { tamam: false, kip }
   const hata = (neden: string) => ({ ...s, tamam: false, neden })
 
   const girdi = girdiDenetimi(g)
   if (!girdi.tamam) return hata(girdi.neden)
-  if (!/^[A-Z0-9]{3}\d{13}$/.test(kaynak.belge)) return hata('kaynak belge numarası biçimsiz')
-  const kaynakGunu = gunAyYil(kaynak.tarih)
-  if (!kaynakGunu) return hata('kaynak belge tarihi gg/aa/yyyy olmalı')
+  const kaynakVar = !!kaynak?.belge
+  let kaynakGunu: Date | null = null
+  if (kaynakVar) {
+    if (!/^[A-Z0-9]{3}\d{13}$/.test(kaynak!.belge)) return hata('kaynak belge numarası biçimsiz')
+    kaynakGunu = gunAyYil(kaynak!.tarih)
+    if (!kaynakGunu) return hata('kaynak belge tarihi gg/aa/yyyy olmalı')
+  }
 
   const kullanici = process.env.GIB_KULLANICI?.trim()
   const sifre = process.env.GIB_SIFRE?.trim()
@@ -90,29 +96,34 @@ export async function trendyolaFatura(
   try {
     oturum = await gibGiris(kullanici, sifre)
 
-    // 1. Kaynak belge → alıcı
-    const bugun = istanbulSimdi().gun
-    const liste = await belgeleriAralikta(
-      oturum,
-      new Date(kaynakGunu.getTime() - KAYNAK_PAYI * GUN),
-      enGec(new Date(kaynakGunu.getTime() + KAYNAK_PAYI * GUN), bugun)
-    )
-    const bulunan = liste.filter((b) => b.belgeNumarasi === kaynak.belge)
-    if (bulunan.length !== 1) return hata(`kaynak belge ${bulunan.length ? 'birden çok' : 'bulunamadı'} (tarihi doğru mu?)`)
-    const detay = await belgeGetir(oturum, bulunan[0].ettn)
-    if (String(detay.belgeNumarasi ?? '') !== kaynak.belge) return hata('kaynak belgenin ayrıntısı listeyle uyuşmuyor')
-    const kalemler = Array.isArray(detay.malHizmetTable) ? (detay.malHizmetTable as Record<string, unknown>[]) : []
-    s.kaynak = {
-      belge: kaynak.belge,
-      tarih: String(detay.faturaTarihi ?? bulunan[0].belgeTarihi),
-      onay: bulunan[0].onayDurumu,
-      tip: String(detay.faturaTipi ?? ''),
-      kalemler: kalemler.map((k) => String(k?.malHizmet ?? '')),
-      not: String(detay.not ?? ''),
+    // 1. Alıcı: verilmişse kaynak belgeden, yoksa Trendyol'un ekranındaki
+    //    şirket bilgisi (trendyolaFatura.ts TRENDYOL_ALICI, 7 Ara 2026).
+    let alici: Alici = { ...TRENDYOL_ALICI }
+    if (kaynakVar && kaynakGunu) {
+      const bugun = istanbulSimdi().gun
+      const liste = await belgeleriAralikta(
+        oturum,
+        new Date(kaynakGunu.getTime() - KAYNAK_PAYI * GUN),
+        enGec(new Date(kaynakGunu.getTime() + KAYNAK_PAYI * GUN), bugun)
+      )
+      const bulunan = liste.filter((b) => b.belgeNumarasi === kaynak!.belge)
+      if (bulunan.length !== 1) return hata(`kaynak belge ${bulunan.length ? 'birden çok' : 'bulunamadı'} (tarihi doğru mu?)`)
+      const detay = await belgeGetir(oturum, bulunan[0].ettn)
+      if (String(detay.belgeNumarasi ?? '') !== kaynak!.belge) return hata('kaynak belgenin ayrıntısı listeyle uyuşmuyor')
+      const kalemler = Array.isArray(detay.malHizmetTable) ? (detay.malHizmetTable as Record<string, unknown>[]) : []
+      s.kaynak = {
+        belge: kaynak!.belge,
+        tarih: String(detay.faturaTarihi ?? bulunan[0].belgeTarihi),
+        onay: bulunan[0].onayDurumu,
+        tip: String(detay.faturaTipi ?? ''),
+        kalemler: kalemler.map((k) => String(k?.malHizmet ?? '')),
+        not: String(detay.not ?? ''),
+      }
+      const k = aliciKopyala(detay, bulunan[0].onayDurumu)
+      if (!k.tamam) return hata(k.neden)
+      alici = k.alici
     }
-    const alici = aliciKopyala(detay, bulunan[0].onayDurumu)
-    if (!alici.tamam) return hata(alici.neden)
-    s.alici = aliciOzeti(alici.alici)
+    s.alici = aliciOzeti(alici)
 
     // 2. Aynı Fatura Kodu daha önce kesildi mi?
     s.oncekiBelge = await kodluBelge(oturum, g.kod)
@@ -123,7 +134,7 @@ export async function trendyolaFatura(
 
     // 3. Taslak
     const an = istanbulSimdi()
-    const t = trendyolaTaslak(g, alici.alici, an)
+    const t = trendyolaTaslak(g, alici, an)
     if (!t.tamam) return hata(t.neden)
     s.taslak = {
       tarih: `${an.tarih} ${an.saat}`,

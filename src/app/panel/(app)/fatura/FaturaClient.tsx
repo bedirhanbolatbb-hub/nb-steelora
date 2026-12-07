@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { FileText, PenLine, Upload, RefreshCcw } from 'lucide-react'
 import { PBadge, PButton, PCard, PSayfaNotu } from '../_components/ui'
 import { useToast } from '../_components/overlays'
+import EkFaturalar from './EkFaturalar'
 
 /**
  * Üç adım: 1) Kes (taslak açar) 2) GİB'de imzala (BB, tek SMS) 3) Trendyol'a yükle.
@@ -194,6 +195,8 @@ export default function FaturaClient() {
           </ul>
         </PCard>
       )}
+
+      <EkFaturalar />
 
       <div className="flex items-center gap-3 text-[12px] text-[var(--p-muted)]">
         <PButton variant="ghost" onClick={oku} disabled={okunuyor || !!calisan}>
