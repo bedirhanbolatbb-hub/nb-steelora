@@ -19,6 +19,8 @@ const tl = (n: number | string) =>
 type Iade = {
   kesilecek: { siparis: string; asilBelge: string; kalemler: { ad: string; adet: number; tutar: number }[]; tutar: number }[]
   kesildi: { siparis: string; tutar: number }[]
+  iptalEdilecek: { siparis: string; asilBelge: string; tutar: number }[]
+  iptalEdildi: { siparis: string; asilBelge: string }[]
   mevcut: { siparis: string; belge: string; onay: string }[]
   elle: { siparis: string; neden: string }[]
   hatalar: string[]
@@ -68,7 +70,12 @@ export default function EkFaturalar() {
       if (r.status === 401) throw new Error('Panel oturumu kapanmış; yeniden giriş yapın.')
       const j = (await r.json()) as Iade
       setIade(j)
-      if (is === 'kes') toast(j.kesildi?.length ? `${j.kesildi.length} iade belgesi taslağı açıldı. GİB'de imzalayın.` : 'Kesilecek iade belgesi yok.', 'success')
+      if (is === 'kes') toast(
+          [j.iptalEdildi?.length ? `${j.iptalEdildi.length} faturaya iptal talebi açıldı.` : '', j.kesildi?.length ? `${j.kesildi.length} iade belgesi taslağı açıldı; GİB'de imzalayın.` : '']
+            .filter(Boolean)
+            .join(' ') || 'Yapılacak iade işlemi yok.',
+          'success'
+        )
     } catch (e) {
       toast((e as Error).message || 'İade belgeleri okunamadı', 'danger')
     }
@@ -128,8 +135,9 @@ export default function EkFaturalar() {
       <PCard title="İade belgeleri">
         <div className="space-y-3 text-[13px]">
           <p className="text-[12px] text-[var(--p-muted)]">
-            Trendyol’da kabul ettiğiniz ve sitede ödemesi iade edilen siparişler için e-Arşiv İADE faturası. Kalemler ve tutar asıl faturadan
-            kopyalanır. Her sabah kendiliğinden taslak açılır; imza sizde. Önce bakmak isterseniz “Göster”.
+            Trendyol’da kabul ettiğiniz ve sitede ödemesi iade edilen siparişler, 8 Aralık 2026’dan itibaren. Siparişin tamamı iade edildiyse
+            asıl faturaya GİB’de iptal talebi açılır; bir kısmı iade edildiyse o kalemler için e-Arşiv İADE faturası taslağı açılır (imza
+            sizde). Her sabah kendiliğinden çalışır. Önce bakmak isterseniz “Göster”.
           </p>
           <div className="flex flex-wrap gap-2">
             <PButton variant="ghost" onClick={() => iadeCalistir('bak')} disabled={!!iadeCalisan}>
@@ -138,7 +146,7 @@ export default function EkFaturalar() {
             </PButton>
             <PButton onClick={() => iadeCalistir('kes')} disabled={!!iadeCalisan}>
               <RotateCcw size={14} />
-              {iadeCalisan === 'kes' ? 'Kesiliyor… (~40 sn)' : 'Kesilmemiş iade belgelerini kes'}
+              {iadeCalisan === 'kes' ? 'Kesiliyor… (~40 sn)' : 'Bekleyen iadeleri işle'}
             </PButton>
           </div>
           {iade && (
@@ -146,6 +154,16 @@ export default function EkFaturalar() {
               {iade.kesilecek.map((k) => (
                 <li key={`k${k.siparis}`}>
                   <PBadge tone="warning">kesilecek</PBadge> {k.siparis} · asıl {k.asilBelge} · {k.kalemler.map((x) => `${x.ad} ×${x.adet}`).join(', ')} · {tl(k.tutar)} TL
+                </li>
+              ))}
+              {(iade.iptalEdilecek ?? []).map((k) => (
+                <li key={`ip-${k.siparis}`}>
+                  <PBadge tone="warning">iptal edilecek</PBadge> {k.siparis} · fatura {k.asilBelge} · {tl(k.tutar)} TL
+                </li>
+              ))}
+              {(iade.iptalEdildi ?? []).map((k) => (
+                <li key={`ie-${k.siparis}`}>
+                  <PBadge tone="success">iptal talebi açıldı</PBadge> {k.siparis} · fatura {k.asilBelge}
                 </li>
               ))}
               {iade.kesildi.map((k) => (
@@ -166,7 +184,7 @@ export default function EkFaturalar() {
               {iade.hatalar.map((h, i) => (
                 <li key={`h${i}`}>Hata: {h}</li>
               ))}
-              {!iade.kesilecek.length && !iade.kesildi.length && !iade.mevcut.length && !iade.elle.length && !iade.hatalar.length && <li>İade yok.</li>}
+              {!iade.kesilecek.length && !iade.kesildi.length && !(iade.iptalEdilecek ?? []).length && !(iade.iptalEdildi ?? []).length && !iade.mevcut.length && !iade.elle.length && !iade.hatalar.length && <li>İade yok.</li>}
             </ul>
           )}
         </div>

@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { adminIstegiMi } from '@/lib/admin/requireAdmin'
+import { adminIstegiMi, cronIstegiMi } from '@/lib/admin/requireAdmin'
 import { trendyolaFatura } from '@/lib/fatura/trendyolaFaturaIsi'
 import { trendyolaGonder } from '@/lib/fatura/trendyolaGonder'
 import { talepDenetimi, talepKaydet, talepKalemi, talepleriOku, talepSil } from '@/lib/fatura/trendyolTalepleri'
@@ -16,6 +16,12 @@ import { talepDenetimi, talepKaydet, talepKalemi, talepleriOku, talepSil } from 
  *  POST ?islem=sil&kod=…             talep kaydını sil
  *  POST ?islem=kes&kod=…&onay=evet   taslağı aç (imzasız; imza BB'de)
  *  POST ?islem=gonder&kod=…&onay=evet imzalı belgeyi ebelge@trendyol.com'a gönder
+ *
+ * GET cron (FATURA_OTOMATIK=evet): durumu "…Bekleniyor" olan her kayıtlı talep için
+ *   - belge yoksa taslağı açar (Trendyol'un ekranındaki tutar/KDV/açıklamayla; imza BB'de),
+ *   - belge imzalıysa ve kod TZM ise (Trendyol'un yazılı şartı) ebelge@trendyol.com'a gönderir.
+ *   KRM gibi kodlarda Trendyol belgeyi sistemden kendisi okur; e-posta atılmaz.
+ *   Talep listesi Trendyol API'sinde yok; günlük işte panelden okunup kaydedilir.
  *
  * Eski yol (26 Kas) korunur: GET/POST ?kod=&tutar=&oran=&kalem=[&kaynak=&kaynakTarih=][&onay=evet].
  */
@@ -37,7 +43,35 @@ async function kayitliGirdi(kod: string) {
   return { talep: t, girdi: { kod: t.kod, toplam: t.toplam, oran: t.oran, kalem: talepKalemi(t), istisna: t.istisna } }
 }
 
+const CRON_TUR_SINIRI = 3
+
+async function otomatikTur() {
+  const sonuc: { kod: string; is: string }[] = []
+  const bekleyen = (await talepleriOku()).filter((t) => /bekleniyor/i.test(t.durum)).slice(0, CRON_TUR_SINIRI)
+  for (const t of bekleyen) {
+    const imzali = await trendyolaGonder('onizleme', t.kod, t.toplam)
+    if (imzali.tamam) {
+      if (!t.kod.startsWith('TZM')) {
+        sonuc.push({ kod: t.kod, is: 'imzalı; Trendyol kendisi okur' })
+        continue
+      }
+      const g = await trendyolaGonder('gonder', t.kod, t.toplam)
+      sonuc.push({ kod: t.kod, is: g.tamam ? 'Trendyol’a gönderildi' : `gönderilmedi: ${g.neden ?? ''}` })
+      continue
+    }
+    const k = await kayitliGirdi(t.kod)
+    if (!k) continue
+    const f = await trendyolaFatura('kes', k.girdi)
+    sonuc.push({ kod: t.kod, is: f.tamam ? 'taslak açıldı (imza bekliyor)' : `taslak yok: ${f.neden ?? ''}` })
+  }
+  return sonuc
+}
+
 export async function GET(request: Request) {
+  if (cronIstegiMi(request)) {
+    if (process.env.FATURA_OTOMATIK?.trim() !== 'evet') return yanit({ kapali: true })
+    return yanit({ tur: await otomatikTur() })
+  }
   if (!(await adminIstegiMi(request))) return yanit({ error: 'Yetkisiz' }, 401)
   const { al, kod } = parametreler(request.url)
   if (al('liste')) return yanit({ talepler: await talepleriOku() })

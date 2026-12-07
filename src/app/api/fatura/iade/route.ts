@@ -3,7 +3,8 @@ import { adminIstegiMi, cronIstegiMi } from '@/lib/admin/requireAdmin'
 import { iadeIsi } from '@/lib/fatura/iadeIsi'
 
 /**
- * İade belgeleri (e-Arşiv İADE taslağı) — ayrıntı: lib/fatura/iadeIsi.ts,
+ * İadeler — tamamı iade: asıl faturaya GİB iptal talebi; kısmi iade: e-Arşiv
+ * İADE taslağı. 8 Ara 2026 öncesi iadelere dokunulmaz. Ayrıntı: lib/fatura/iadeIsi.ts,
  * docs/fatura-otomatik.md → "İade belgeleri".
  *
  *  GET  cron         : FATURA_OTOMATIK=evet ise kesilmemiş iade belgelerinin
@@ -21,7 +22,7 @@ export async function GET(request: Request) {
   if (cronIstegiMi(request)) {
     if (process.env.FATURA_OTOMATIK?.trim() !== 'evet') return yanit({ kapali: true })
     const s = await iadeIsi('kes')
-    return yanit({ aday: s.aday, kesildi: s.kesildi.length, elle: s.elle.length, hata: s.hatalar.length })
+    return yanit({ aday: s.aday, iptal: s.iptalEdildi.length, kesildi: s.kesildi.length, elle: s.elle.length, hata: s.hatalar.length })
   }
   if (!(await adminIstegiMi(request))) return yanit({ error: 'Yetkisiz' }, 401)
   return yanit(await iadeIsi('onizleme'))

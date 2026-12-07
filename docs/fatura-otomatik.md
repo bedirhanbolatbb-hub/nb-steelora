@@ -291,3 +291,12 @@ ve tarihi). Kod: `lib/fatura/iadeFatura.ts` (saf, testli), `iadeIsi.ts`,
   satır; KDV hariç ve dahil tutar birbirini tutmazsa kayıt reddedilir).
 - **Gönderim** (`trendyolaGonder.ts`): imzalı, tek, alıcısı DSM, tutarı talep
   kadar belge → PDF → ebelge@trendyol.com; kod başına bir kez.
+
+
+## İadeler ve Trendyol'a kesilecekler — otomatik (7 Ara 2026)
+
+- 8 Ara 2026 00.00'dan önce sonuçlanan iadelere sistem dokunmaz (BB bunları GİB'de iptal talebiyle kapattı).
+- Siparişin tamamı iade: asıl faturaya GİB iptal talebi (`iptalTalebiOlustur`, gib.ts). İşaret: alert_state `iade_iptal:<isaret>`. GİB reddederse işaret silinir, iade "elle" listesine düşer.
+- Kısmi iade: e-Arşiv İADE taslağı (iadeFatura.ts), imza BB'de.
+- İptal komutu açık kaynak istemcilerden alındı (EARSIV_PORTAL_IPTAL_TALEBI_OLUSTUR / RG_IPTALITIRAZTASLAKLARI); ilk gerçek kullanımda doğrulanacak.
+- Trendyol'a kesilecekler: cron 04.35 UTC. Kayıtlı ve durumu "…Bekleniyor" olan talep için belge yoksa taslak açılır; imzalıysa ve kod TZM ise PDF ebelge@trendyol.com'a gider. KRM'de e-posta yok (Trendyol okur). Talep listesi API'de yok; günlük işte panelden okunup "Talep ekle" ile kaydedilir.

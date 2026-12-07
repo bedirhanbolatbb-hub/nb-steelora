@@ -209,3 +209,22 @@ export async function faturaGoruntusu(oturum: GibOturum, ettn: string, onayDurum
   if (typeof veri !== 'string' || !/<html/i.test(veri)) throw new GibHatasi('GİB fatura görüntüsünü döndürmedi')
   return veri
 }
+
+/**
+ * Faturanın iptal talebini oluşturur (7 Ara 2026; iade edilen sipariş için).
+ * Komut ve alanlar portalın "İptal/İtiraz Talepleri" sayfasının kullandığı
+ * biçim (açık kaynak e-Arşiv istemcilerinde aynı). Başarıyı yalnız metinle
+ * bildiriyor; "başar" geçmeyen her yanıt hata sayılır, iş elle kalır.
+ */
+export async function iptalTalebiOlustur(oturum: GibOturum, ettn: string, aciklama: string): Promise<string> {
+  const veri = await komut(oturum, 'EARSIV_PORTAL_IPTAL_TALEBI_OLUSTUR', 'RG_IPTALITIRAZTASLAKLARI', {
+    ettn,
+    onayDurumu: 'Onaylandı',
+    belgeTuru: 'FATURA',
+    talepAciklama: aciklama.slice(0, 500),
+  })
+  const metin = typeof veri === 'string' ? veri : JSON.stringify(veri ?? '')
+  if (!/başar/i.test(metin)) throw new GibHatasi(`GİB: ${metin.slice(0, 200)}`)
+  return metin.slice(0, 200)
+}
+

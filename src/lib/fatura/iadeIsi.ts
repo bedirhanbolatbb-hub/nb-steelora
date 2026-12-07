@@ -13,20 +13,31 @@
  * Asıl fatura GİB'de notundaki "SİPARİŞ NO" ile bulunur; TEK, imzalı bir satış
  * faturası olmalı. Yoksa (ör. eski şirketin hesabında kalan fatura) elle.
  *
- * Taslaklar imzasız açılır ("Onaylanmadı"); imza BB'de, satış faturalarıyla
- * aynı GİB İmza adımında. Otomatik fatura işiyle aynı kilit.
+ * NE YAPILIR (7 Ara 2026, BB'nin uygulaması üzerine):
+ *  - Siparişin TAMAMI iade edildiyse asıl faturaya GİB'de İPTAL TALEBİ açılır
+ *    (BB'nin 7 Ara'ya kadarki iadelerde elle yaptığı). Nihai tüketiciye
+ *    kesilmiş e-Arşiv faturasında iptali satıcı başlatır.
+ *  - KISMİ iadede (bazı kalemler) iptal yapılamaz; iade edilen kalemler için
+ *    e-Arşiv İADE faturası taslağı açılır (iadeFatura.ts), imza BB'de.
+ * BAŞLANGIÇ: yalnız 8 Ara 2026 00.00'dan sonra kabul edilen / ödemesi iade
+ * edilen iadeler. Öncekiler BB tarafından elle iptal edildi; sistem onlara
+ * dokunmaz (BB, 7 Ara 2026).
+ * Otomatik fatura işiyle aynı kilit.
  * Kişisel veri loglanmaz ve panele dönmez: yalnız sipariş/belge no, kalem adı,
  * adet, tutar.
  */
 import { createServiceClient } from '@/lib/supabase/service'
 import { getHeaders, istek } from '@/lib/trendyol/client'
-import { belgeGetir, belgeleriAralikta, faturaOlustur, gibCikis, gibGiris, istanbulSimdi, type GibOturum } from './gib'
+import { belgeGetir, belgeleriAralikta, faturaOlustur, gibCikis, gibGiris, iptalTalebiOlustur, istanbulSimdi, type GibOturum } from './gib'
 import { IMZALI, nottakiSiparisler } from './eslesme'
 import { iadeTaslagi, notundaIsaretVar, type IadeKalemi } from './iadeFatura'
 import { kilitAl, kilitBirak } from './is'
 import { SITE_ALANLARI, SITE_FATURA_BASLANGIC, type SiteSiparisi } from './siteSiparis'
 
 const GUN = 86_400_000
+/** Bu andan önce kabul edilmiş / ödemesi iade edilmiş iadelere dokunulmaz (BB, 7 Ara 2026). */
+export const IADE_BASLANGIC = Date.parse('2026-12-08T00:00:00+03:00')
+const iptalAnahtari = (isaret: string) => `iade_iptal:${isaret}`
 /** Bu kadar gün içinde kabul edilmiş iadeler aranır. */
 export const IADE_GUNU = 42
 /** GİB'de geriye en çok bu kadar gün bakılır (asıl fatura sipariş gününden sonra kesilir). */
@@ -48,6 +59,9 @@ export interface IadeIsiSonucu {
   aday: number
   kesilecek: { siparis: string; asilBelge: string; kalemler: { ad: string; adet: number; tutar: number }[]; tutar: number }[]
   kesildi: { siparis: string; tutar: number }[]
+  /** Tamamı iade edilen sipariş: asıl faturaya iptal talebi. */
+  iptalEdilecek: { siparis: string; asilBelge: string; tutar: number }[]
+  iptalEdildi: { siparis: string; asilBelge: string }[]
   mevcut: { siparis: string; belge: string; onay: string }[]
   elle: { siparis: string; neden: string }[]
   hatalar: string[]
@@ -86,6 +100,9 @@ export async function trendyolIadeleri(simdi = Date.now()): Promise<{ adaylar: I
         const siparis = String(t?.orderNumber ?? '')
         if (!talep || !siparis || gorulen.has(talep)) continue
         gorulen.add(talep)
+        // 8 Ara 2026'dan önce sonuçlanmış iadelere dokunulmaz.
+        const degisim = Number(t.lastModifiedDate) || Number(t.claimDate) || 0
+        if (degisim < IADE_BASLANGIC) continue
         const sayac = new Map<string, number>()
         let bicimHatasi = ''
         for (const it of (Array.isArray(t.items) ? t.items : []) as Record<string, unknown>[]) {
@@ -121,7 +138,7 @@ export async function siteIadeleri(simdi = Date.now()): Promise<{ adaylar: IadeA
     .from('orders')
     .select(SITE_ALANLARI)
     .not('payment_refunded_at', 'is', null)
-    .gte('payment_refunded_at', new Date(simdi - IADE_GUNU * GUN).toISOString())
+    .gte('payment_refunded_at', new Date(Math.max(IADE_BASLANGIC, simdi - IADE_GUNU * GUN)).toISOString())
     .gte('created_at', new Date(SITE_FATURA_BASLANGIC).toISOString())
     .limit(100)
   if (error) throw new Error(`site iadeleri okunamadı: ${error.message}`)
@@ -159,7 +176,7 @@ async function sinirli<T, R>(ogeler: T[], f: (x: T) => Promise<R>): Promise<R[]>
 
 export async function iadeIsi(kip: 'onizleme' | 'kes'): Promise<IadeIsiSonucu> {
   const an = istanbulSimdi()
-  const s: IadeIsiSonucu = { kip, zaman: `${an.tarih} ${an.saat}`, aday: 0, kesilecek: [], kesildi: [], mevcut: [], elle: [], hatalar: [] }
+  const s: IadeIsiSonucu = { kip, zaman: `${an.tarih} ${an.saat}`, aday: 0, kesilecek: [], kesildi: [], iptalEdilecek: [], iptalEdildi: [], mevcut: [], elle: [], hatalar: [] }
 
   const kullanici = process.env.GIB_KULLANICI?.trim()
   const sifre = process.env.GIB_SIFRE?.trim()
@@ -197,6 +214,7 @@ export async function iadeIsi(kip: 'onizleme' | 'kes'): Promise<IadeIsiSonucu> {
     const kayitlar = liste.map((b, i) => ({ b, d: detaylar[i] }))
 
     const isler: { aday: IadeAdayi; jp: Record<string, unknown>; toplam: number }[] = []
+    const iptaller: { aday: IadeAdayi; ettn: string; belge: string }[] = []
     for (const a of adaylar) {
       // Bu iade daha önce kesildi mi (taslak, imzalı, silinmiş — hepsi sayılır)?
       const onceki = kayitlar.find((k) => notundaIsaretVar(k.d.not, a.isaret))
@@ -219,6 +237,29 @@ export async function iadeIsi(kip: 'onizleme' | 'kes'): Promise<IadeIsiSonucu> {
         s.elle.push({ siparis: a.siparis, neden: `asıl fatura ${asil.b.belgeNumarasi || '(numarasız)'} imzalı değil (${asil.b.onayDurumu})` })
         continue
       }
+      // Tamamı mı iade? (Asıl faturanın her kalemi, adediyle.)
+      const asilSatirlar = (Array.isArray(asil.d.malHizmetTable) ? asil.d.malHizmetTable : []) as Record<string, unknown>[]
+      const tamami =
+        a.kalemler === 'tamami' ||
+        (asilSatirlar.length > 0 &&
+          asilSatirlar.every((sat) => {
+            const ad = String(sat.malHizmet ?? '').replace(/\s+/g, ' ').trim().toLocaleUpperCase('tr-TR')
+            const adet = (a.kalemler as IadeKalemi[])
+              .filter((k) => k.ad.replace(/\s+/g, ' ').trim().toLocaleUpperCase('tr-TR') === ad)
+              .reduce((t, k) => t + k.adet, 0)
+            return adet === Number(sat.miktar)
+          }) &&
+          (a.kalemler as IadeKalemi[]).reduce((t, k) => t + k.adet, 0) === asilSatirlar.reduce((t, x) => t + Number(x.miktar), 0))
+      if (tamami) {
+        const { data: isaretli } = await createServiceClient().from('alert_state').select('key').eq('key', iptalAnahtari(a.isaret)).maybeSingle()
+        if (isaretli) {
+          s.mevcut.push({ siparis: a.siparis, belge: asil.b.belgeNumarasi, onay: 'iptal talebi açıldı' })
+          continue
+        }
+        s.iptalEdilecek.push({ siparis: a.siparis, asilBelge: asil.b.belgeNumarasi, tutar: Number(String(asil.d.odenecekTutar ?? '0')) })
+        iptaller.push({ aday: a, ettn: asil.b.ettn, belge: asil.b.belgeNumarasi })
+        continue
+      }
       const t = iadeTaslagi(
         { asil: asil.d, asilBelge: asil.b.belgeNumarasi, asilOnay: asil.b.onayDurumu, kalemler: a.kalemler, isaret: a.isaret, siparis: a.siparis },
         an
@@ -232,6 +273,31 @@ export async function iadeIsi(kip: 'onizleme' | 'kes'): Promise<IadeIsiSonucu> {
     }
 
     if (kip === 'kes') {
+      const db = createServiceClient()
+      for (const ip of iptaller.slice(0, TUR_BASINA_EN_FAZLA)) {
+        // Önce işaret (çift talep olmasın); GİB reddederse geri alınır.
+        const simdi = new Date().toISOString()
+        const { error } = await db.from('alert_state').insert({
+          key: iptalAnahtari(ip.aday.isaret),
+          fingerprint: ip.belge,
+          last_sent_at: simdi,
+          count: 1,
+          first_seen_at: simdi,
+          updated_at: simdi,
+        })
+        if (error) {
+          s.hatalar.push(`${ip.aday.siparis}: iptal kaydı yazılamadı (${error.message})`)
+          continue
+        }
+        try {
+          await iptalTalebiOlustur(oturum, ip.ettn, `Sipariş ${ip.aday.siparis} müşteri tarafından iade edildi (${ip.aday.isaret}).`)
+          s.iptalEdildi.push({ siparis: ip.aday.siparis, asilBelge: ip.belge })
+        } catch (e) {
+          await db.from('alert_state').delete().eq('key', iptalAnahtari(ip.aday.isaret))
+          s.elle.push({ siparis: ip.aday.siparis, neden: `iptal talebi açılamadı: ${mesaj(e)}` })
+        }
+        await bekle(400)
+      }
       for (const is of isler.slice(0, TUR_BASINA_EN_FAZLA)) {
         try {
           await faturaOlustur(oturum, is.jp)

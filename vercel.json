@@ -34,6 +34,10 @@
     {
       "path": "/api/fatura/iade",
       "schedule": "25 4 * * *"
+    },
+    {
+      "path": "/api/fatura/trendyol",
+      "schedule": "35 4 * * *"
     }
   ]
 }
