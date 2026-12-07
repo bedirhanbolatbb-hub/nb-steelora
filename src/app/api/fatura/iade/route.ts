@@ -3,7 +3,7 @@ import { adminIstegiMi, cronIstegiMi } from '@/lib/admin/requireAdmin'
 import { iadeIsi } from '@/lib/fatura/iadeIsi'
 
 /**
- * İadeler — tamamı iade: asıl faturaya GİB iptal talebi; kısmi iade: e-Arşiv
+ * İadeler (8 Ara 2026 sonrası) — tamamı iade: asıl faturaya GİB iptal talebi; kısmi iade: e-Arşiv
  * İADE taslağı. 8 Ara 2026 öncesi iadelere dokunulmaz. Ayrıntı: lib/fatura/iadeIsi.ts,
  * docs/fatura-otomatik.md → "İade belgeleri".
  *
