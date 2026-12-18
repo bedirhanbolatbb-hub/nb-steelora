@@ -1,6 +1,7 @@
 'use client'
 
 import { useSyncExternalStore } from 'react'
+import { OTURUM_CEREZI_ADI } from '@/lib/auth/oturumCerezi'
 
 /**
  * Üye oturumu açık mı — yalnız GÖRSEL karar için (hesap simgesinin hedefi,
@@ -14,14 +15,16 @@ import { useSyncExternalStore } from 'react'
  * Sunucu ve hidrasyon çizimi false döner (önbellekteki sayfayla aynı); çerez
  * varsa hidrasyondan hemen sonra "Hesabım"a döner.
  */
-const OTURUM_CEREZI = /(?:^|;\s*)sb-[^=;]+-auth-token(?:\.0)?=/
 
 // Oturum değişimi (giriş/çıkış) sayfa geçişiyle gelir; anlık abonelik gerekmez.
 const abone = () => () => {}
 
+// 19 Ara 2026: yalnız BU projenin çerezi sayılır (lib/auth/oturumCerezi):
+// taşımadan önce giriş yapmış tarayıcıda eski projenin çerezi duruyordu ve
+// ziyaretçi üye sanılıyordu.
 function cerezdenOku(): boolean {
   try {
-    return OTURUM_CEREZI.test(document.cookie)
+    return document.cookie.split(';').some((parca) => OTURUM_CEREZI_ADI.test(parca.split('=')[0].trim()))
   } catch {
     return false
   }

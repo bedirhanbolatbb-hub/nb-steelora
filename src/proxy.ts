@@ -5,7 +5,7 @@ import { panelCereziGecerliMi } from '@/lib/admin/panelOturumu'
 import { yayindakiPaylasimlar } from '@/lib/instagram/paylasimlar'
 import { sayilirMi, tarayiciBul } from '@/lib/izleme/tarayicilar'
 import { tarayiciZiyaretiYaz } from '@/lib/izleme/tarayiciSayaci'
-import { OTURUM_CEREZI_ADI, OTURUM_CEREZI_SECENEKLERI } from '@/lib/auth/oturumCerezi'
+import { OTURUM_CEREZI_ADI, OTURUM_CEREZI_SECENEKLERI, eskiProjeCerezi } from '@/lib/auth/oturumCerezi'
 
 /**
  * İstek katmanı — 14 Kas 2026'dan beri YALNIZ şu yollarda çalışır (matcher):
@@ -83,6 +83,11 @@ async function musteriOturumunuTazele(
         yazilacak.push({ ad: c.name, deger: c.value, secenek: { ...OTURUM_CEREZI_SECENEKLERI } })
       }
     }
+  }
+  // Eski Supabase projesinden (Kasım 2026 taşıması) kalan oturum çerezi silinir:
+  // hiçbir işe yaramıyor, yalnız ziyaretçiyi üye gibi gösteriyordu.
+  for (const c of request.cookies.getAll()) {
+    if (eskiProjeCerezi(c.name)) yazilacak.push({ ad: c.name, deger: '', secenek: { path: '/', maxAge: 0 } })
   }
   return yazilacak
 }
