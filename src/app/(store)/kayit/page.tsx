@@ -1,18 +1,22 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 import UyelikTesvikSatiri from '@/components/store/UyelikTesvikSatiri'
 import { useUyelikTesviki } from '@/components/store/UyelikTesvikContext'
 import { createClient } from '@/lib/supabase/client'
 import Link from 'next/link'
 import Input from '@/components/ui/Input'
 import { izle } from '@/lib/analytics/izle'
+import { useOturumVar } from '@/hooks/useOturumVar'
 
 /** ?donus=/odeme — yalnız site içi yol (açık yönlendirme yok). */
 function donusYolu(): string | null {
   const d = new URLSearchParams(window.location.search).get('donus') ?? ''
   return d.startsWith('/') && !d.startsWith('//') ? d : null
 }
+
+// Adres çubuğu sayfa içinde değişmez; abonelik gerekmez.
+const aboneYok = () => () => {}
 
 /**
  * Üyelik — 18 Ara 2026: tek adım.
@@ -31,6 +35,11 @@ export default function KayitPage() {
   const [kayitli, setKayitli] = useState(false)
   const [success, setSuccess] = useState(false)
   const tesvik = useUyelikTesviki()
+  const oturum = useOturumVar()
+  // Giriş bağlantıları da aynı dönüş yolunu taşır (ödemeden gelen kayıtlı
+  // müşteri girişten sonra ödemesine döner). Sunucu çiziminde window yok.
+  const donus = useSyncExternalStore(aboneYok, donusYolu, () => null)
+  const girisAdresi = `/giris${donus ? `?donus=${encodeURIComponent(donus)}` : ''}`
   const supabase = createClient()
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -110,6 +119,32 @@ export default function KayitPage() {
     )
   }
 
+  // Zaten giriş yapmış ziyaretçi (ör. bandın "Üye olun" bağlantısından gelen
+  // üye): form yerine devam bağlantısı.
+  if (oturum) {
+    return (
+      <div className="flex min-h-[60vh] items-center justify-center px-4 py-16">
+        <div className="w-full max-w-md text-center">
+          <h1 className="mb-4 font-heading text-[30px] font-medium text-ink">Hesabınız açık</h1>
+          <p className="mb-8 font-body text-[14px] leading-relaxed text-ink-soft">
+            Bu tarayıcıda zaten giriş yaptınız.
+          </p>
+          <a
+            href={donus || '/urunler'}
+            className="basis inline-flex min-h-[52px] w-full items-center justify-center rounded-[4px] bg-ink px-8 font-body text-[13px] font-semibold uppercase tracking-[0.1em] text-white hover:bg-accent-deep"
+          >
+            Alışverişe devam edin
+          </a>
+          <p className="mt-6 font-body text-[13px]">
+            <a href="/hesabim" className="text-accent-deep transition-colors hover:text-ink">
+              Hesabıma git
+            </a>
+          </p>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="flex min-h-[60vh] items-center justify-center px-4 py-16">
       <div className="w-full max-w-md">
@@ -161,7 +196,7 @@ export default function KayitPage() {
             <p role="alert" className="font-body text-[14px] text-red-700">
               {error}{' '}
               {kayitli && (
-                <Link prefetch={false} href="/giris" className="text-accent-deep underline underline-offset-2">
+                <Link prefetch={false} href={girisAdresi} className="text-accent-deep underline underline-offset-2">
                   Giriş yapın
                 </Link>
               )}
@@ -178,7 +213,7 @@ export default function KayitPage() {
 
           <p className="text-center font-body text-[13px] text-ink-soft">
             Zaten üye misiniz?{' '}
-            <Link prefetch={false} href="/giris" className="text-accent-deep transition-colors hover:text-ink">
+            <Link prefetch={false} href={girisAdresi} className="text-accent-deep transition-colors hover:text-ink">
               Giriş yapın
             </Link>
           </p>

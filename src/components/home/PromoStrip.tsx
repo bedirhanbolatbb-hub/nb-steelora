@@ -45,7 +45,7 @@ export default function PromoStrip({ bant }: { bant: VitrinBandi | null }) {
         </p>
         {bant.bitis && <GeriSayim bitis={bant.bitis} />}
         <span className="font-body text-[12px] font-semibold uppercase tracking-[0.1em] text-accent-deep underline underline-offset-4">
-          Keşfet
+          {bant.hedef.startsWith('/kayit') ? 'Üye olun' : 'Keşfet'}
         </span>
       </Link>
     </section>

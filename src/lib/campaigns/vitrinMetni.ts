@@ -119,6 +119,10 @@ export function vitrinMetniUret(k: HesapKampanyasi, kategoriAdi?: KategoriCozucu
 
 /** Bandın tıklama hedefi — kapsamı olan kampanyada ilgili sayfaya götürür. */
 export function vitrinHedefi(k: HesapKampanyasi): string {
+  // Yalnız üyelere geçen indirim (Hoş geldiniz kuponu, 19 Ara 2026): bant
+  // "üye olun" diyor ama ürün listesine götürüyordu; üyelik sayfasına gider,
+  // kayıttan sonra ziyaretçi ürünlere döner.
+  if (k.sadeceUyelere) return '/kayit?donus=/urunler'
   if (k.kapsam === 'kategori' && k.hedefler.length === 1) return `/kategori/${k.hedefler[0]}`
   if (k.kapsam === 'koleksiyon' && k.hedefler.length === 1) return `/koleksiyon/${k.hedefler[0]}`
   return '/urunler'

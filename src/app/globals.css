@@ -225,6 +225,12 @@ body {
 
 .hosgeldin-karti { animation: hosgeldin-gir var(--sure-gecis) var(--egri) both; }
 
+/* Telefonda ürün sayfasında kart hiç görünmez: altta yapışkan satın alma
+   çubuğu var (mobil sepete eklemelerin çoğu oradan) ve kart onu örterdi. */
+@media (max-width: 639px) {
+  body:has(.sticky-buy) .hosgeldin-karti { display: none; }
+}
+
 /* Lightbox açılış/kapanış */
 @keyframes lightbox-in {
   from { opacity: 0; transform: scale(0.98); }
