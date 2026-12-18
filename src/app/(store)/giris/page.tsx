@@ -6,6 +6,8 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import Input from '@/components/ui/Input'
 import { izle } from '@/lib/analytics/izle'
+import GoogleIleDevam from '@/components/store/GoogleIleDevam'
+import { oturumuSabitle } from '@/lib/auth/oturumSabitle'
 
 /** ?donus=/odeme — yalnız site içi yol (açık yönlendirme yok). */
 function donusYolu(): string | null {
@@ -37,6 +39,7 @@ export default function GirisPage() {
     }
 
     izle('login')
+    await oturumuSabitle()
     // 1 Ara 2026: ödeme sayfasından gelen müşteri girişten sonra sepetine/ödemeye
     // döner (önceden hep /hesabim'e düşüyor, ödemeyi yeniden bulması gerekiyordu).
     router.push(donusYolu() ?? '/hesabim')
@@ -49,6 +52,14 @@ export default function GirisPage() {
         <h1 className="font-heading text-[30px] font-medium text-ink mb-6 text-center">
           Giriş Yap
         </h1>
+
+        <GoogleIleDevam
+          baglam="giris"
+          onBasari={() => {
+            router.push(donusYolu() ?? '/hesabim')
+            router.refresh()
+          }}
+        />
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <Input

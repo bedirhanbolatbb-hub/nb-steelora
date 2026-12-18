@@ -23,6 +23,14 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: '/:path*', headers: SABIT_GUVENLIK_BASLIKLARI },
+      // 19 Ara 2026: "Google ile devam edin" Safari ve Firefox'ta Google'ın
+      // açılır penceresiyle çalışır; 'same-origin' o pencerenin sonucu sayfaya
+      // geri vermesini engeller. Yalnız giriş ve kayıt sayfalarında gevşetilir
+      // (Google'ın belgelediği değer). Aynı anahtarı sonraki kural ezer.
+      {
+        source: '/(giris|kayit)',
+        headers: [{ key: 'Cross-Origin-Opener-Policy', value: 'same-origin-allow-popups' }],
+      },
       // 14 Kas 2026: vitrin önbellekten verildiği için nonce'suz sabit politika.
       // Nonce'lu sıkı politika gereken yollar (panel, hesabım, ödeme, sipariş,
       // giriş/kayıt/şifre) bu kurala girmez; onları src/proxy.ts yazar.

@@ -36,10 +36,11 @@ export const KVKK_SURUMU: MetinSurumu = {
   // verisi eklendi.
   // 16 Kas 2026 (v1.4): kartla ödeme (Aköde / Tosla) aktarılan taraflara ve
   // işlenen verilere eklendi (sonuç, onay kodu, maskelenmiş kart numarası).
-  surum: 'v1.4',
+  surum: 'v1.5',
   // 7 Kas 2026: ödeme aracısı (iyzico) kalktı; ödeme havale/EFT ile banka üzerinden.
   // 16 Kas 2026: kartla ödeme (Tosla) — canlıya alındığı gün.
-  yururluk: '2026-11-16',
+  // 19 Ara 2026: Google ile giriş seçeneği (alınan veri ve amacı).
+  yururluk: '2026-12-19',
 }
 
 /** Mesafeli satış sözleşmesi ve ön bilgilendirme formu. */

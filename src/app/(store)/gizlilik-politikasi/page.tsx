@@ -60,6 +60,7 @@ export default function GizlilikPolitikasiPage() {
         <li><strong>Bankalar:</strong> Havale/EFT ödemeleri</li>
         <li><strong>Kargo firmaları:</strong> Teslimat hizmetleri</li>
         <li><strong>Supabase:</strong> Veri depolama altyapısı</li>
+        <li><strong>Google:</strong> Yalnız &quot;Google ile devam edin&quot; seçeneğini kullanırsanız kimliğinizin doğrulanması; Google&apos;dan adınız, e-posta adresiniz ve profil fotoğrafı bağlantınız alınır, şifreniz bize ulaşmaz</li>
       </ul>
 
       <h2>6. İletişim</h2>
@@ -69,7 +70,7 @@ export default function GizlilikPolitikasiPage() {
       </p>
 
       <p>
-        <em>Son güncelleme: Kasım 2026</em>
+        <em>Son güncelleme: Aralık 2026</em>
       </p>
     </LegalPageLayout>
   )

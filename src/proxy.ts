@@ -5,6 +5,7 @@ import { panelCereziGecerliMi } from '@/lib/admin/panelOturumu'
 import { yayindakiPaylasimlar } from '@/lib/instagram/paylasimlar'
 import { sayilirMi, tarayiciBul } from '@/lib/izleme/tarayicilar'
 import { tarayiciZiyaretiYaz } from '@/lib/izleme/tarayiciSayaci'
+import { OTURUM_CEREZI_ADI, OTURUM_CEREZI_SECENEKLERI } from '@/lib/auth/oturumCerezi'
 
 /**
  * İstek katmanı — 14 Kas 2026'dan beri YALNIZ şu yollarda çalışır (matcher):
@@ -72,6 +73,16 @@ async function musteriOturumunuTazele(
     await supabase.auth.getUser()
   } catch {
     // Tazeleme başarısızsa sayfa eskisi gibi kendi oturum kontrolünü yapar.
+  }
+  // 19 Ara 2026: tazeleme gerekmediyse oturum çerezi aynı değerle sunucudan
+  // yeniden yazılır. Tarayıcının kendi yazdığı çerezi Safari/iPhone en çok
+  // 7 gün tutuyor; sunucunun yazdığında sınır yok (lib/auth/oturumSabitle).
+  if (yazilacak.length === 0) {
+    for (const c of request.cookies.getAll()) {
+      if (OTURUM_CEREZI_ADI.test(c.name) && c.value) {
+        yazilacak.push({ ad: c.name, deger: c.value, secenek: { ...OTURUM_CEREZI_SECENEKLERI } })
+      }
+    }
   }
   return yazilacak
 }

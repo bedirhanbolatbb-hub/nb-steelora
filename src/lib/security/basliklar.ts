@@ -104,22 +104,34 @@ function sentryKaynagi(): string {
   }
 }
 
-function cspKur(scriptKaynaklari: string, gelistirme: boolean): string {
+/**
+ * Google ile giriş düğmesi (19 Ara 2026, components/store/GoogleIleDevam):
+ * Google'ın belgelediği dört kaynak. Yalnız nonce'lu politikada (giriş ve
+ * kayıt sayfaları kapılı yollarda) açılır; vitrinin sabit politikası değişmez.
+ */
+const GOOGLE_GIRIS = {
+  betik: 'https://accounts.google.com/gsi/client',
+  stil: 'https://accounts.google.com/gsi/style',
+  cerceve: 'https://accounts.google.com/gsi/',
+  baglanti: 'https://accounts.google.com/gsi/',
+}
+
+function cspKur(scriptKaynaklari: string, gelistirme: boolean, google = false): string {
   const supabase = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? '').trim()
   const sentry = sentryKaynagi()
   const kurallar: string[] = [
     "default-src 'self'",
     // Geliştirmede Next hot-reload için eval kullanır; üretimde yok.
-    `script-src ${scriptKaynaklari}${gelistirme ? " 'unsafe-eval'" : ''}`,
-    "style-src 'self' 'unsafe-inline'",
+    `script-src ${scriptKaynaklari}${google ? ` ${GOOGLE_GIRIS.betik}` : ''}${gelistirme ? " 'unsafe-eval'" : ''}`,
+    `style-src 'self' 'unsafe-inline'${google ? ` ${GOOGLE_GIRIS.stil}` : ''}`,
     "font-src 'self' data:",
     "img-src 'self' data: blob: https:",
-    `connect-src 'self'${supabase ? ` ${supabase}` : ''}${sentry ? ` ${sentry}` : ''}${gelistirme ? ' ws: wss:' : ''}`,
+    `connect-src 'self'${supabase ? ` ${supabase}` : ''}${sentry ? ` ${sentry}` : ''}${google ? ` ${GOOGLE_GIRIS.baglanti}` : ''}${gelistirme ? ' ws: wss:' : ''}`,
     "media-src 'self' https:",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
-    "frame-src 'none'",
+    google ? `frame-src ${GOOGLE_GIRIS.cerceve}` : "frame-src 'none'",
     "frame-ancestors 'none'",
     "worker-src 'self' blob:",
     "manifest-src 'self'",
@@ -130,7 +142,7 @@ function cspKur(scriptKaynaklari: string, gelistirme: boolean): string {
 
 /** Nonce'lu sıkı politika — panel, hesabım, ödeme, sipariş, giriş yolları (src/proxy.ts). */
 export function cspUret(nonce: string, gelistirme: boolean): string {
-  return cspKur(`'self' 'nonce-${nonce}' 'strict-dynamic'`, gelistirme)
+  return cspKur(`'self' 'nonce-${nonce}' 'strict-dynamic'`, gelistirme, true)
 }
 
 /**

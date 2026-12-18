@@ -55,6 +55,7 @@ veri sorumlusu sıfatıyla tarafımızca işlenmesine ilişkin sizleri bilgilend
 <li><strong>Müşteri işlem:</strong> Sipariş geçmişi, sepet içeriği, ödeme durumu (kartla ödemede ödeme kuruluşundan dönen sonuç, onay kodu ve maskelenmiş kart numarası), kargo takip bilgisi, ürün yorumları</li>
 <li><strong>İşlem güvenliği:</strong> Bağlantı kayıtları, tarayıcı ve cihaz bilgisi</li>
 <li><strong>Pazarlama:</strong> Bülten aboneliği (yalnız kendiniz kaydolduysanız)</li>
+<li><strong>Google ile giriş (yalnız bu yolu seçerseniz):</strong> Google hesabınızdaki ad soyad, e-posta adresi ve profil fotoğrafı bağlantısı. Google şifreniz tarafımıza iletilmez ve saklanmaz.</li>
 <li><strong>Üyelik hareketleri:</strong> Üyeyseniz ve giriş yapmışsanız; hangi ürünleri görüntülediğiniz, favorilediğiniz, sepete eklediğiniz ve site içi arama sorgularınız</li>
 </ul>
 <p>
@@ -73,6 +74,7 @@ ve olası iadenin aynı hesaba yapılması için kullanılır.
     `<h2>İşleme Amaçları ve Hukuki Sebepler</h2>
 <ul>
 <li><strong>Siparişin alınması, ödemenin yürütülmesi ve teslimat:</strong> Sözleşmenin kurulması ve ifası (m.5/2-c).</li>
+<li><strong>Üyelik hesabının açılması ve girişin sağlanması (Google ile giriş dahil):</strong> Sözleşmenin kurulması ve ifası (m.5/2-c).</li>
 <li><strong>Fatura, muhasebe ve yasal kayıtlar:</strong> Hukuki yükümlülüğün yerine getirilmesi (m.5/2-ç).</li>
 <li><strong>Kurumsal fatura bilgileri (firma unvanı, vergi dairesi, vergi numarası):</strong> Yalnız kurumsal fatura talep eden müşterilerde, faturanın düzenlenmesi amacıyla; hukuki yükümlülüğün yerine getirilmesi (m.5/2-ç). Bu bilgiler yalnız fatura için kullanılır, pazarlama amacıyla işlenmez.</li>
 <li><strong>Müşteri destek talepleri ve iade/değişim süreçleri:</strong> Sözleşmenin ifası ve meşru menfaat (m.5/2-c, m.5/2-f).</li>
