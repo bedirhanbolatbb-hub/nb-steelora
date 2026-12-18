@@ -31,11 +31,19 @@ export default function UyelikTesvikSatiri({
       {baglam !== 'kayit' && (
         <>
           {' '}
-          <Link prefetch={false} href="/kayit" className="text-accent-deep underline underline-offset-2 hover:text-ink">
+          <Link
+            prefetch={false}
+            href={`/kayit?donus=${baglam === 'odeme' ? '/odeme' : '/sepet'}`}
+            className="text-accent-deep underline underline-offset-2 hover:text-ink"
+          >
             Üye ol
           </Link>
           {' · '}
-          <Link prefetch={false} href="/giris" className="text-accent-deep underline underline-offset-2 hover:text-ink">
+          <Link
+            prefetch={false}
+            href={`/giris?donus=${baglam === 'odeme' ? '/odeme' : '/sepet'}`}
+            className="text-accent-deep underline underline-offset-2 hover:text-ink"
+          >
             Giriş yap
           </Link>
         </>

@@ -4,7 +4,7 @@ import Image, { getImageProps } from 'next/image'
 import Link from 'next/link'
 import { createElement, useCallback, useEffect, useRef, useState } from 'react'
 import { preload } from 'react-dom'
-import { ChevronLeft, ChevronRight, Truck } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Pause, Play, Truck } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { BLUR_PLACEHOLDER, IMAGE_QUALITY, isRemoteMedia, varyantSec } from '@/lib/images'
 import type { HeroSlide } from '@/lib/home/homeData'
@@ -14,27 +14,30 @@ import { FREE_SHIPPING_EMPHASIS } from '@/lib/shipping'
 type Slayt = HeroSlide & { href: string | null }
 
 /**
- * Hero v4 — BÖLÜNMÜŞ DÜZEN (Faz 11B).
+ * Otomatik geçiş süresi. Süreyi bir zamanlayıcı değil, nokta satırındaki
+ * ilerleme çizgisinin CSS animasyonu taşır: duraklatınca çizgi de durur,
+ * devam edince kaldığı yerden sürer — ikisi hiç ayrışmaz.
+ */
+const SURE_MS = 7000
+
+/**
+ * Hero v5 — YUMUŞAK GEÇİŞ (18 Ara 2026).
  *
- * ÖLÇÜLEN KUSUR: fotoğraf yazının ALTINDA tam kaplama zemindi. Kürasyondan
- * gelen 1800×2400 dikey kare 1506×533 yatay banda `object-cover` ile
- * oturtuluyordu — karenin ~%75'i atılıyordu, ürün çoğu zaman kadraj dışında
- * kalıyordu. Mobilde ise yazı doğrudan ürünün üstüne biniyor, açık saten
- * zeminde açık altın üst etiket okunmuyordu.
+ * BB: "ana sayfa hareketsiz ve amatörce görünüyor". Slaytlar artık kayan bir
+ * ray değil, üst üste duran katmanlar: etkin olan yavaşça belirir (yalnız
+ * opacity), fotoğrafı çok yavaş yakınlaşır (yalnız transform), yazı satırları
+ * sırayla gelir. Geçiş süresini nokta satırındaki ince çizgi gösterir.
  *
- * YENİ DÜZEN — yazı ile fotoğraf AYRI ALANLAR:
- *   · Masaüstü: yazı solda fildişi zeminde, fotoğraf sağda tam boy dikey.
- *   · Mobil: alt alta — önce yazı bloğu, altında fotoğraf. Yazı ürünün
- *     üstüne HİÇ binmez.
+ * 15 Ağu kararı (otomatik kaydırma yanlış tıklamaya yol açıyordu) şöyle
+ * korunur: fare ya da klavye odağı hero içindeyken, parmak ekrana
+ * değmişken, sekme arka plandayken veya hero ekranda değilken geçiş DURUR.
+ * Ziyaretçi ok, nokta, kaydırma ya da klavyeyle bir kez seçim yaparsa
+ * otomatik geçiş tamamen kapanır; "Durdur" düğmesi her zaman var (WCAG 2.2.2).
+ * Hareket azaltma tercihinde otomatik geçiş hiç başlamaz.
  *
- * Üst etiket artık AÇIK zeminde duruyor: `.eyebrow` varsayılanı olan koyu
- * altın (--accent-deep) kullanılır. `.eyebrow-acik` istisnası (koyu fotoğraf
- * üzerinde açık altın) burada KALDIRILDI — zemin artık koyu değil.
- *
- * Değişmeyenler: fotoğraf kaynağı (Kürasyon → homepage_settings.hero_slides),
- * 1-4 slayt, otomatik dönme YOK, manuel ok/nokta/swipe/klavye, geçişte yalnız
- * transform, reduced-motion'da anlık. Slayt yoksa sayfa zaten HeroCinema
- * tipografi düzenine düşüyor (page.tsx) — o davranış korundu.
+ * LCP: ilk slayt baştan görünür, opacity ile anime edilmez. Diğer slaytların
+ * görselleri sayfa yüklendikten sonra istenir — ilk görselle bant genişliği
+ * paylaşmazlar.
  */
 export default function HeroSlider({
   slides,
@@ -50,186 +53,328 @@ export default function HeroSlider({
   kampanya?: IlkEkranKampanyasi | null
 }) {
   const [aktif, setAktif] = useState(0)
+  const aktifRef = useRef(0)
+  const [onceki, setOnceki] = useState<number | null>(null)
+  const [tur, setTur] = useState(0)
+  const [durdu, setDurdu] = useState(false)
+  const [ustunde, setUstunde] = useState(false)
+  const [gorunur, setGorunur] = useState(true)
+  // Hidrasyona kadar "hareket yok" varsayılır: sunucu çizimi animasyonsuzdur.
+  const [azHareket, setAzHareket] = useState(true)
+  const [hazir, setHazir] = useState(false)
   const dokunusX = useRef<number | null>(null)
+  const birakZamani = useRef<number | undefined>(undefined)
+  const kokRef = useRef<HTMLElement>(null)
   const coklu = slides.length > 1
 
-  const git = useCallback(
-    (i: number) => setAktif(((i % slides.length) + slides.length) % slides.length),
+  const goster = useCallback(
+    (i: number) => {
+      const n = ((i % slides.length) + slides.length) % slides.length
+      if (n === aktifRef.current) return
+      setOnceki(aktifRef.current)
+      aktifRef.current = n
+      setAktif(n)
+      setTur((t) => t + 1)
+    },
     [slides.length]
   )
+  // Ziyaretçinin kendi seçimi: otomatik geçiş kapanır.
+  const elle = useCallback(
+    (i: number) => {
+      setDurdu(true)
+      goster(i)
+    },
+    [goster]
+  )
+
+  // Çıkan slaytın yakınlaşması geçiş bitene kadar sürsün (sıçrama olmasın).
+  useEffect(() => {
+    if (onceki === null) return
+    const t = window.setTimeout(() => setOnceki(null), 1100)
+    return () => window.clearTimeout(t)
+  }, [onceki, tur])
+
+  useEffect(() => {
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const f = () => setAzHareket(mq.matches)
+    f()
+    mq.addEventListener('change', f)
+    return () => mq.removeEventListener('change', f)
+  }, [])
+
+  // Diğer slaytların görselleri: sayfa yüklendikten kısa süre sonra.
+  useEffect(() => {
+    if (!coklu) return
+    let t: number | undefined
+    const basla = () => {
+      t = window.setTimeout(() => setHazir(true), 1200)
+    }
+    if (document.readyState === 'complete') basla()
+    else window.addEventListener('load', basla, { once: true })
+    return () => {
+      window.clearTimeout(t)
+      window.removeEventListener('load', basla)
+    }
+  }, [coklu])
+
+  // Hero ekranda değilse ya da sekme arka plandaysa geçiş bekler.
+  useEffect(() => {
+    const el = kokRef.current
+    if (!el || !coklu) return
+    let ekranda = true
+    let acik = !document.hidden
+    const guncelle = () => setGorunur(ekranda && acik)
+    const io = new IntersectionObserver(
+      ([e]) => {
+        ekranda = e.isIntersecting
+        guncelle()
+      },
+      { threshold: 0.35 }
+    )
+    io.observe(el)
+    const sekme = () => {
+      acik = !document.hidden
+      guncelle()
+    }
+    document.addEventListener('visibilitychange', sekme)
+    return () => {
+      io.disconnect()
+      document.removeEventListener('visibilitychange', sekme)
+    }
+  }, [coklu])
+
+  useEffect(() => () => window.clearTimeout(birakZamani.current), [])
 
   // Klavye: hero görünürken ok tuşları
   useEffect(() => {
     if (!coklu) return
     const onKey = (e: KeyboardEvent) => {
-      const hero = document.getElementById('hero-slider')
+      const hero = kokRef.current
       if (!hero) return
       const r = hero.getBoundingClientRect()
       if (r.bottom < 0 || r.top > window.innerHeight) return
-      if (e.key === 'ArrowLeft') git(aktif - 1)
-      if (e.key === 'ArrowRight') git(aktif + 1)
+      if (e.key === 'ArrowLeft') elle(aktifRef.current - 1)
+      if (e.key === 'ArrowRight') elle(aktifRef.current + 1)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [coklu, aktif, git])
+  }, [coklu, elle])
 
   const onTouchStart = (e: React.TouchEvent) => {
     dokunusX.current = e.touches[0].clientX
+    window.clearTimeout(birakZamani.current)
+    setUstunde(true)
   }
   const onTouchEnd = (e: React.TouchEvent) => {
-    if (dokunusX.current == null) return
-    const fark = e.changedTouches[0].clientX - dokunusX.current
+    const bas = dokunusX.current
     dokunusX.current = null
-    if (Math.abs(fark) > 48) git(aktif + (fark < 0 ? 1 : -1))
+    if (bas != null) {
+      const fark = e.changedTouches[0].clientX - bas
+      if (Math.abs(fark) > 48) elle(aktifRef.current + (fark < 0 ? 1 : -1))
+    }
+    // Sayfayı kaydıran parmak kalkınca geçiş biraz sonra sürer.
+    birakZamani.current = window.setTimeout(() => setUstunde(false), 2500)
   }
+
+  const oynat = coklu && hazir && !durdu && !azHareket
+  const beklet = ustunde || !gorunur
 
   return (
     <section
+      ref={kokRef}
       id="hero-slider"
       className="relative overflow-hidden bg-bg"
+      onMouseEnter={coklu ? () => setUstunde(true) : undefined}
+      onMouseLeave={coklu ? () => setUstunde(false) : undefined}
+      onFocusCapture={coklu ? () => setUstunde(true) : undefined}
+      onBlurCapture={
+        coklu
+          ? (e) => {
+              if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setUstunde(false)
+            }
+          : undefined
+      }
       onTouchStart={coklu ? onTouchStart : undefined}
       onTouchEnd={coklu ? onTouchEnd : undefined}
       aria-roledescription={coklu ? 'carousel' : undefined}
+      aria-label={coklu ? 'Öne çıkan seçkiler' : undefined}
     >
-      {/* Slayt rayı — yalnız transform anime edilir */}
-      <div
-        className="flex motion-safe:transition-transform motion-safe:duration-500 motion-safe:ease-[cubic-bezier(0.22,0.61,0.36,1)]"
-        style={{ transform: `translateX(-${aktif * 100}%)` }}
-      >
-        {slides.map((s, i) => (
-          <div key={s.id} className="w-full shrink-0" aria-hidden={i !== aktif}>
-            {/* Fotoğrafın boyu SABİT vh değil, kendi oranından gelir:
-                vh'ye bağlıyken oran ekran genişliğiyle kayıyordu (ölçüm:
-                1024px'de 0.58, 1920px'de 1.08). Artık 4:5 sütunun kendi
-                oranı; yalnız çok geniş ekranlarda yükseklik sınırı devreye
-                girer. Satırın yüksekliğini fotoğraf belirler, yazı sütunu
-                ona göre uzar. */}
-            {/* Faz 11A-FIX (F7): sütun payı 58/42 idi, fotoğraf yazıdan
-                dardı. Vitrin fotoğrafı satmalı — 40/60'a çevrildi. */}
-            {s.yerlesim === 'tam' ? (
-              <TamSlayt slayt={s} ilk={i === 0} etkin={i === aktif} kampanya={i === 0 ? kampanya : null} />
-            ) : (
-            <div className="grid grid-cols-1 md:grid-cols-[1fr_1.5fr]">
-              {/* ── Yazı: fildişi zemin, fotoğrafın üstünde DEĞİL ── */}
-              <div className="order-1 flex items-center bg-bg px-5 py-8 sm:px-8 sm:py-10 md:px-10 md:py-14 lg:px-16 lg:py-20">
-                <div className="max-w-lg">
-                  {i === 0 && kampanya ? (
-                    <KampanyaYazisi k={kampanya} Baslik="h1" etkin={i === aktif} ton="koyu" />
-                  ) : (
-                  <>
-                  {s.eyebrow && (
-                    <p className="eyebrow hero-line" style={{ '--hero-delay': '0ms' } as React.CSSProperties}>
-                      {s.eyebrow}
-                    </p>
-                  )}
-                  {/* Faz 31: İLK slaydın başlığı h1.
-                      ÖLÇÜLEN KUSUR (11 Eyl): ana sayfada HİÇ h1 yoktu — bütün
-                      slaytlar h2'ydi, sayfa h2 ile başlıyordu. h1 sayfanın ne
-                      olduğunu söyleyen tek başlık; arama motoru ve ekran
-                      okuyucu ilk onu arar. Lighthouse erişilebilirlik denetimi
-                      de "başlıklar sırayla azalmıyor" derken bunu gösteriyordu.
-                      Yalnız ilk slayt h1: sayfada tek h1 olmalı. */}
-                  {createElement(
-                    i === 0 ? 'h1' : 'h2',
-                    {
-                      className:
-                        'hero-line mt-3 font-heading text-[34px] font-medium leading-[1.08] text-ink sm:text-[44px] lg:text-[58px]',
-                      style: { '--hero-delay': '70ms' } as React.CSSProperties,
-                    },
-                    s.title
-                  )}
-                  {s.subtitle && (
-                    <p
-                      className="hero-line mt-4 max-w-md font-body text-[15px] leading-relaxed text-ink-soft lg:text-[16px]"
-                      style={{ '--hero-delay': '140ms' } as React.CSSProperties}
-                    >
-                      {s.subtitle}
-                    </p>
-                  )}
-                  {s.href && s.cta_label && (
-                    <Link
-                      prefetch={false}
-                      href={s.href}
-                      tabIndex={i === aktif ? 0 : -1}
-                      className="hero-line basis mt-7 inline-flex min-h-[52px] items-center rounded-[4px] bg-ink px-8 font-body text-[13px] font-semibold uppercase tracking-[0.1em] text-white hover:bg-accent-deep"
-                      style={{ '--hero-delay': '210ms' } as React.CSSProperties}
-                    >
-                      {s.cta_label}
-                    </Link>
-                  )}
-                  </>
-                  )}
-                  <KargoSatiri ton="koyu" />
-                </div>
-              </div>
-
-              {/* ── Fotoğraf: kendi alanı, dikey oran ── */}
-              <div className="relative order-2 aspect-[3/4] w-full sm:aspect-[4/3] md:aspect-[4/5] md:max-h-[min(900px,86vh)]">
-                {s.href ? (
-                  <Link
-                    prefetch={false}
-                    href={s.href}
-                    className="absolute inset-0"
-                    tabIndex={i === aktif ? 0 : -1}
-                    aria-label={s.title}
-                  >
-                    <Gorsel slayt={s} ilk={i === 0} />
-                  </Link>
-                ) : (
-                  <div className="absolute inset-0">
-                    <Gorsel slayt={s} ilk={i === 0} />
-                  </div>
-                )}
-                {s.yapay_zeka && <YapayZekaNotu />}
-              </div>
+      {/* Katmanlar aynı ızgara hücresinde üst üste: yükseklik en uzun slayttan gelir. */}
+      <div className="grid">
+        {slides.map((s, i) => {
+          const etkin = i === aktif
+          const gorselVar = i === 0 || hazir || etkin
+          const kenBurns = !azHareket && (etkin || i === onceki)
+          return (
+            <div
+              key={s.id}
+              className={cn(
+                '[grid-area:1/1] w-full motion-safe:transition-opacity motion-safe:duration-[900ms] motion-safe:ease-[cubic-bezier(0.22,0.61,0.36,1)]',
+                etkin ? 'relative z-[1] opacity-100' : 'pointer-events-none opacity-0'
+              )}
+              aria-hidden={!etkin}
+              inert={!etkin}
+              aria-roledescription={coklu ? 'slide' : undefined}
+              aria-label={coklu ? `${i + 1} / ${slides.length}` : undefined}
+            >
+              {s.yerlesim === 'tam' ? (
+                <TamSlayt
+                  slayt={s}
+                  ilk={i === 0}
+                  etkin={etkin}
+                  kampanya={i === 0 ? kampanya : null}
+                  gorselVar={gorselVar}
+                  kenBurns={kenBurns}
+                  metinAnahtari={etkin ? tur : -1}
+                />
+              ) : (
+                <BolunmusSlayt slayt={s} ilk={i === 0} etkin={etkin} kampanya={i === 0 ? kampanya : null} />
+              )}
             </div>
-            )}
-          </div>
-        ))}
+          )
+        })}
       </div>
 
       {coklu && (
         <>
-          {/* Oklar — fotoğraf sütununun üzerinde durur */}
+          {/* Oklar — fotoğrafın üzerinde durur */}
           <button
-            onClick={() => git(aktif - 1)}
+            onClick={() => elle(aktif - 1)}
             aria-label="Önceki slayt"
-            className="absolute left-3 top-1/2 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-ink/15 bg-bg/80 text-ink/70 transition-colors hover:border-ink/40 hover:text-ink sm:flex lg:left-6"
+            className="absolute left-3 top-1/2 z-[2] hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/30 bg-black/20 text-white/85 transition-colors hover:border-white/60 hover:text-white sm:flex lg:left-6"
           >
             <ChevronLeft size={20} strokeWidth={1.5} />
           </button>
           <button
-            onClick={() => git(aktif + 1)}
+            onClick={() => elle(aktif + 1)}
             aria-label="Sonraki slayt"
-            className="absolute right-3 top-1/2 hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-ink/15 bg-bg/80 text-ink/70 transition-colors hover:border-ink/40 hover:text-ink sm:flex lg:right-6"
+            className="absolute right-3 top-1/2 z-[2] hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/30 bg-black/20 text-white/85 transition-colors hover:border-white/60 hover:text-white sm:flex lg:right-6"
           >
             <ChevronRight size={20} strokeWidth={1.5} />
           </button>
 
-          {/* Noktalar rayın ALTINDA kendi satırında: fotoğrafın üstünde
-              dururken zemine göre renk değiştirmek gerekiyordu, artık zemin
-              her zaman fildişi. */}
-          <div className="flex items-center justify-center gap-2 bg-bg pb-2">
+          {/* Nokta satırı: etkin slaytın çizgisi dolarken bir sonrakine geçilir. */}
+          <div className="flex items-center justify-center gap-1 bg-bg">
             {slides.map((s, i) => (
               <button
                 key={s.id}
-                onClick={() => git(i)}
+                onClick={() => elle(i)}
                 aria-label={`Slayt ${i + 1}`}
                 aria-current={i === aktif}
-                className="flex h-11 w-11 items-center justify-center"
+                className="flex h-11 items-center px-1.5"
               >
-                <span
-                  className={cn(
-                    'h-1.5 rounded-full motion-safe:transition-all motion-safe:duration-300',
-                    i === aktif ? 'w-6 bg-ink' : 'w-1.5 bg-ink/25'
-                  )}
-                />
+                <span className="relative block h-[2px] w-10 overflow-hidden rounded-full bg-ink/15">
+                  {i === aktif &&
+                    (oynat ? (
+                      <span
+                        key={tur}
+                        className={cn('hero-ilerleme absolute inset-0 bg-ink', beklet && 'duraklat')}
+                        style={{ '--hero-sure': `${SURE_MS}ms` } as React.CSSProperties}
+                        onAnimationEnd={() => goster(aktifRef.current + 1)}
+                      />
+                    ) : (
+                      <span className="absolute inset-0 bg-ink" />
+                    ))}
+                </span>
               </button>
             ))}
+            {!azHareket && (
+              <button
+                onClick={() => setDurdu((d) => !d)}
+                aria-label={durdu ? 'Slaytları oynat' : 'Slaytları durdur'}
+                className="ml-1 flex h-11 w-11 items-center justify-center text-ink/55 transition-colors hover:text-ink"
+              >
+                {durdu ? <Play size={14} strokeWidth={1.6} /> : <Pause size={14} strokeWidth={1.6} />}
+              </button>
+            )}
           </div>
         </>
       )}
     </section>
+  )
+}
+
+/** Bölünmüş düzen (ürün fotoğrafı): yazı yanda, fotoğraf ayrı alanda. */
+function BolunmusSlayt({
+  slayt: s,
+  ilk,
+  etkin,
+  kampanya,
+}: {
+  slayt: Slayt
+  ilk: boolean
+  etkin: boolean
+  kampanya: IlkEkranKampanyasi | null
+}) {
+  return (
+    <div className="grid grid-cols-1 md:grid-cols-[1fr_1.5fr]">
+      {/* ── Yazı: fildişi zemin, fotoğrafın üstünde DEĞİL ── */}
+      <div className="order-1 flex items-center bg-bg px-5 py-8 sm:px-8 sm:py-10 md:px-10 md:py-14 lg:px-16 lg:py-20">
+        <div className="max-w-lg">
+          {ilk && kampanya ? (
+            <KampanyaYazisi k={kampanya} Baslik="h1" etkin={etkin} ton="koyu" />
+          ) : (
+            <>
+              {s.eyebrow && (
+                <p className="eyebrow hero-line" style={{ '--hero-delay': '0ms' } as React.CSSProperties}>
+                  {s.eyebrow}
+                </p>
+              )}
+              {/* Faz 31: İLK slaydın başlığı h1 — sayfada tek h1 olmalı. */}
+              {createElement(
+                ilk ? 'h1' : 'h2',
+                {
+                  className:
+                    'hero-line mt-3 font-heading text-[34px] font-medium leading-[1.08] text-ink sm:text-[44px] lg:text-[58px]',
+                  style: { '--hero-delay': '70ms' } as React.CSSProperties,
+                },
+                s.title
+              )}
+              {s.subtitle && (
+                <p
+                  className="hero-line mt-4 max-w-md font-body text-[15px] leading-relaxed text-ink-soft lg:text-[16px]"
+                  style={{ '--hero-delay': '140ms' } as React.CSSProperties}
+                >
+                  {s.subtitle}
+                </p>
+              )}
+              {s.href && s.cta_label && (
+                <Link
+                  prefetch={false}
+                  href={s.href}
+                  tabIndex={etkin ? 0 : -1}
+                  className="hero-line basis mt-7 inline-flex min-h-[52px] items-center rounded-[4px] bg-ink px-8 font-body text-[13px] font-semibold uppercase tracking-[0.1em] text-white hover:bg-accent-deep"
+                  style={{ '--hero-delay': '210ms' } as React.CSSProperties}
+                >
+                  {s.cta_label}
+                </Link>
+              )}
+            </>
+          )}
+          <KargoSatiri ton="koyu" />
+        </div>
+      </div>
+
+      {/* ── Fotoğraf: kendi alanı, dikey oran ── */}
+      <div className="relative order-2 aspect-[3/4] w-full sm:aspect-[4/3] md:aspect-[4/5] md:max-h-[min(900px,86vh)]">
+        {s.href ? (
+          <Link
+            prefetch={false}
+            href={s.href}
+            className="absolute inset-0"
+            tabIndex={etkin ? 0 : -1}
+            aria-label={s.title}
+          >
+            <Gorsel slayt={s} ilk={ilk} />
+          </Link>
+        ) : (
+          <div className="absolute inset-0">
+            <Gorsel slayt={s} ilk={ilk} />
+          </div>
+        )}
+        {s.yapay_zeka && <YapayZekaNotu />}
+      </div>
+    </div>
   )
 }
 
@@ -252,23 +397,35 @@ function TamSlayt({
   ilk,
   etkin,
   kampanya,
+  gorselVar = true,
+  kenBurns = false,
+  metinAnahtari = 0,
 }: {
   slayt: Slayt
   ilk: boolean
   etkin: boolean
   kampanya: IlkEkranKampanyasi | null
+  /** Hero v5: ilk slayt dışındaki görseller sayfa yüklendikten sonra istenir. */
+  gorselVar?: boolean
+  /** Hero v5: etkin slaytın fotoğrafı çok yavaş yakınlaşır (yalnız transform). */
+  kenBurns?: boolean
+  /** Değişince yazı satırları yeniden sırayla belirir. */
+  metinAnahtari?: number
 }) {
   const Baslik = ilk ? 'h1' : 'h2'
+  const gorsel = gorselVar ? (
+    <div className={cn('absolute inset-0', kenBurns && 'hero-kb')}>
+      <SanatYonetimliGorsel slayt={s} ilk={ilk} />
+    </div>
+  ) : null
   return (
     <div className="relative aspect-[3/4] w-full overflow-hidden bg-ink sm:aspect-[16/10] md:aspect-auto md:h-[min(78vh,760px)] md:min-h-[520px]">
       {s.href ? (
         <Link prefetch={false} href={kampanya ? kampanya.hedef : s.href} tabIndex={-1} aria-hidden="true" className="absolute inset-0">
-          <SanatYonetimliGorsel slayt={s} ilk={ilk} />
+          {gorsel}
         </Link>
       ) : (
-        <div className="absolute inset-0">
-          <SanatYonetimliGorsel slayt={s} ilk={ilk} />
-        </div>
+        <div className="absolute inset-0">{gorsel}</div>
       )}
       {/* Kampanyada perde biraz daha koyu: büyük oran ve tarih satırı her
           fotoğraf tonunda okunmalı. */}
@@ -283,7 +440,7 @@ function TamSlayt({
       />
       {s.yapay_zeka && <YapayZekaNotu />}
       <div className="pointer-events-none absolute inset-x-0 bottom-0 px-5 pb-7 sm:px-8 sm:pb-10 md:inset-y-0 md:right-auto md:flex md:w-[min(56%,760px)] md:items-center md:px-14 md:pb-0 lg:px-20">
-        <div className="pointer-events-auto max-w-xl text-white">
+        <div key={metinAnahtari} className="pointer-events-auto max-w-xl text-white">
           {kampanya ? (
             <KampanyaYazisi k={kampanya} Baslik={Baslik} etkin={etkin} ton="acik" />
           ) : (
@@ -440,18 +597,28 @@ function KargoSatiri({ ton }: { ton: 'acik' | 'koyu' }) {
  * Panel: Kürasyon → slayt → "Görsel yapay zekâ ile üretildi".
  *
  * BB (7 Kas): "bu yazıyı kaldıralım" → KALDIRILMADI, sadeleştirildi: kutu
- * yok, küçük ve yumuşak; masaüstünde köşede, yüzden uzakta. Yasal şart
- * "açık, anlaşılır ve ayırt edilebilir" — okunur kalması gerekiyor.
+ * yok, küçük ve yumuşak; köşede, yüzden uzakta. Yasal şart "açık, anlaşılır
+ * ve ayırt edilebilir" — okunur kalması gerekiyor. 18 Ara: masaüstünde sağ
+ * alttaydı, WhatsApp balonu notun bir kısmını örtüyordu; sağ üste alındı.
  */
 function YapayZekaNotu() {
   return (
-    <p className="pointer-events-none absolute right-3 top-3 z-[1] rounded-[2px] bg-ink/55 px-2 py-1 font-body text-[12px] leading-none text-white md:bottom-4 md:right-5 md:top-auto">
+    <p className="pointer-events-none absolute right-3 top-3 z-[1] rounded-[2px] bg-ink/55 px-2 py-1 font-body text-[12px] leading-none text-white md:right-5 md:top-4">
       Yapay zekâ ile üretilmiş görsel
     </p>
   )
 }
 
 type Varyant = { w: number; url: string }
+
+/** Kayıtta üretilmiş kopyalardan `srcset` (her biri gerçek genişliğiyle). */
+function varyantSeti(varyantlar: Varyant[] | null | undefined): string | undefined {
+  if (!varyantlar || varyantlar.length < 2) return undefined
+  return [...varyantlar]
+    .sort((a, b) => a.w - b.w)
+    .map((v) => `${v.url} ${v.w}w`)
+    .join(', ')
+}
 
 /** Kayıtta üretilmiş duyarlı kopyalar varsa onlardan seçen yükleyici. */
 function varyantYukleyici(varyantlar: Varyant[] | null | undefined, kaynak: string) {
@@ -490,6 +657,14 @@ function SanatYonetimliGorsel({ slayt, ilk }: { slayt: Slayt; ilk: boolean }) {
   const { style: mobilStil, ...mobilOzellik } = mobil
   const ayri = Boolean(slayt.image_mobil_url)
 
+  // 18 Ara 2026: kaynak kümesi doğrudan kayıt anında üretilen kopyalardan
+  // kurulur. next/image'in genişlik basamakları 1600'de bitiyordu; 1800
+  // piksellik ekranın iki katı yoğunlukta 3600 piksel gerekirken tarayıcıya
+  // en fazla "1600w" sunuluyordu. Artık her kopya kendi gerçek genişliğiyle
+  // listelenir, tarayıcı ekrana uyanı seçer (orijinal en büyük aday).
+  const masaustuSeti = varyantSeti(slayt.image_varyant) ?? masaustu.srcSet
+  const mobilSeti = varyantSeti(mobilVaryant) ?? mobil.srcSet
+
   // LCP: <picture> içindeki görsel gövdede geç keşfediliyordu (PageSpeed
   // "kaynak yükleme gecikmesi" 480 ms). İlk slaytın görselleri ekrana göre
   // AYRI ön yüklenir — telefon yalnız kendi görselini indirir.
@@ -504,7 +679,7 @@ function SanatYonetimliGorsel({ slayt, ilk }: { slayt: Slayt; ilk: boolean }) {
     preload(mobil.src, {
       as: 'image',
       fetchPriority: 'high',
-      imageSrcSet: mobil.srcSet,
+      imageSrcSet: mobilSeti,
       imageSizes: mobil.sizes,
       media: ayri ? '(max-width: 767px)' : undefined,
     })
@@ -512,7 +687,7 @@ function SanatYonetimliGorsel({ slayt, ilk }: { slayt: Slayt; ilk: boolean }) {
       preload(masaustu.src, {
         as: 'image',
         fetchPriority: 'high',
-        imageSrcSet: masaustu.srcSet,
+        imageSrcSet: masaustuSeti,
         imageSizes: masaustu.sizes,
         media: '(min-width: 768px)',
       })
@@ -522,15 +697,17 @@ function SanatYonetimliGorsel({ slayt, ilk }: { slayt: Slayt; ilk: boolean }) {
   return (
     <picture>
       {slayt.image_mobil_url && (
-        <source media="(min-width: 768px)" srcSet={masaustu.srcSet ?? masaustu.src} sizes={masaustu.sizes} />
+        <source media="(min-width: 768px)" srcSet={masaustuSeti ?? masaustu.src} sizes={masaustu.sizes} />
       )}
       {/* eslint-disable-next-line @next/next/no-img-element -- <picture> sanat yönetimi next/image ile kurulamıyor */}
       <img
         {...mobilOzellik}
+        srcSet={mobilSeti}
         loading={ilk ? 'eager' : 'lazy'}
         // Faz 36 dersi: yüksek öncelik açıkça istenmeli (bkz. Gorsel).
         fetchPriority={ilk ? 'high' : undefined}
-        className={`object-cover ${odak} ${ilk ? 'hero-media' : ''}`}
+        // Hero v5: "nefes" yakınlaşması artık sarmalayıcıda (.hero-kb).
+        className={`object-cover ${odak}`}
         style={{
           ...mobilStil,
           backgroundImage: `url(${bulanik})`,

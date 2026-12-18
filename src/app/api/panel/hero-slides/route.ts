@@ -6,6 +6,9 @@ import { varyantUret } from '@/lib/gorselVaryant'
 import { CATEGORIES } from '@/lib/catalog/categories'
 import { vitriniYenile } from '@/lib/cache/vitrin'
 
+// Kayıt anında her görsel için beş kopya üretilir (lib/gorselVaryant).
+export const maxDuration = 60
+
 const HEDEF_TIPLERI = new Set(['collection', 'category', 'product', 'url'])
 const MAX_SLAYT = 4
 

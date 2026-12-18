@@ -1,6 +1,7 @@
 import Navbar from '@/components/store/Navbar'
 import Footer from '@/components/store/Footer'
 import FloatingWhatsApp from '@/components/store/FloatingWhatsApp'
+import HosGeldinKarti from '@/components/store/HosGeldinKarti'
 import RevealController from '@/components/motion/RevealController'
 import ConsentGate from '@/components/store/ConsentGate'
 import TarayiciDogrula from '@/components/store/TarayiciDogrula'
@@ -55,6 +56,8 @@ export default async function StoreLayout({
       <main className="flex-1">{children}</main>
       <Footer collections={veri.collections} content={veri.content} />
       <FloatingWhatsApp />
+      {/* 18 Ara 2026: üyelere özel indirim varken misafire bir kez, köşede. */}
+      <HosGeldinKarti />
       <RevealController />
       <ConsentGate />
       <TarayiciDogrula />

@@ -19,7 +19,10 @@ import { createServiceClient } from '@/lib/supabase/service'
  */
 import type { GorselVaryanti } from '@/lib/images'
 
-const GENISLIKLER = [640, 960, 1280]
+// 18 Ara 2026: hero görselleri artık 3600 piksel genişliğinde yükleniyor
+// (geniş ekranın iki kat yoğunluğu). 1280'de biten basamaklar masaüstünde ya
+// bulanık kopyayı ya da doğrudan orijinali seçtiriyordu; 1920 ve 2560 eklendi.
+const GENISLIKLER = [640, 960, 1280, 1920, 2560]
 const BUCKET = 'media'
 
 export async function varyantUret(url: string): Promise<GorselVaryanti[]> {
@@ -40,7 +43,7 @@ export async function varyantUret(url: string): Promise<GorselVaryanti[]> {
 
     for (const w of GENISLIKLER) {
       if (w >= kaynakEn) continue // büyütme yok
-      const veri = await sharp(kaynak).resize(w, undefined, { withoutEnlargement: true }).webp({ quality: 78 }).toBuffer()
+      const veri = await sharp(kaynak).resize(w, undefined, { withoutEnlargement: true }).webp({ quality: 80 }).toBuffer()
       const yol = `varyant/${anahtar}-${w}.webp`
       const { error } = await supabase.storage.from(BUCKET).upload(yol, veri, {
         contentType: 'image/webp',

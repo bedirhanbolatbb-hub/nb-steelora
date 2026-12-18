@@ -192,6 +192,39 @@ body {
     hero-nefes 8s linear 900ms forwards;
 }
 
+/* Hero v5 (18 Ara 2026) — otomatik geçişin süresini ilerleme çizgisi taşır:
+   çizgi dolunca bir sonraki slayta geçilir (animationend). Duraklatınca
+   çizgi de durur. Yakınlaşma yalnız transform; geçiş yalnız opacity. */
+@keyframes hero-ilerleme {
+  from { transform: scaleX(0); }
+  to   { transform: scaleX(1); }
+}
+
+.hero-ilerleme {
+  transform-origin: left center;
+  animation: hero-ilerleme var(--hero-sure, 7000ms) linear both;
+}
+
+.hero-ilerleme.duraklat { animation-play-state: paused; }
+
+@keyframes hero-kb {
+  from { transform: scale(1); }
+  to   { transform: scale(1.07); }
+}
+
+.hero-kb {
+  animation: hero-kb 9s linear both;
+  transform-origin: 64% 40%;
+}
+
+/* Hoş geldiniz kartı (18 Ara 2026): sessiz giriş, yalnız transform + opacity. */
+@keyframes hosgeldin-gir {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: none; }
+}
+
+.hosgeldin-karti { animation: hosgeldin-gir var(--sure-gecis) var(--egri) both; }
+
 /* Lightbox açılış/kapanış */
 @keyframes lightbox-in {
   from { opacity: 0; transform: scale(0.98); }
@@ -295,6 +328,9 @@ body {
 
   .hero-line,
   .hero-media,
+  .hero-kb,
+  .hero-ilerleme,
+  .hosgeldin-karti,
   .gift-box,
   .gift-lid,
   .gift-shine,

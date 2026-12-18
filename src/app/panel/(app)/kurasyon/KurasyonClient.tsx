@@ -329,7 +329,7 @@ export default function KurasyonClient({
                       </div>
                     </div>
                     <div className="mt-2">
-                      <MediaUpload etiket="Görsel yükle / değiştir" onUploaded={(url) => slaytGuncelle(s.id, { image_url: url })} />
+                      <MediaUpload buyuk etiket="Görsel yükle / değiştir" onUploaded={(url) => slaytGuncelle(s.id, { image_url: url })} />
                       <PInput
                         className="mt-2"
                         placeholder="…ya da görsel URL'i yapıştır"
@@ -387,6 +387,7 @@ export default function KurasyonClient({
                           Telefon görseli — dikey (4:5), isteğe bağlı
                         </label>
                         <MediaUpload
+                          buyuk
                           etiket={s.image_mobil_url ? 'Telefon görselini değiştir' : 'Telefon görseli yükle'}
                           onUploaded={(url) => slaytGuncelle(s.id, { image_mobil_url: url })}
                         />
