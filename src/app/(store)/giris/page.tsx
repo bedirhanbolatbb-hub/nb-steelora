@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -15,7 +15,11 @@ function donusYolu(): string | null {
   return d.startsWith('/') && !d.startsWith('//') ? d : null
 }
 
+// Adres çubuğu sayfa içinde değişmez; abonelik gerekmez.
+const aboneYok = () => () => {}
+
 export default function GirisPage() {
+  const donus = useSyncExternalStore(aboneYok, donusYolu, () => null)
   const [form, setForm] = useState({ email: '', password: '' })
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -53,13 +57,7 @@ export default function GirisPage() {
           Giriş Yap
         </h1>
 
-        <GoogleIleDevam
-          baglam="giris"
-          onBasari={() => {
-            router.push(donusYolu() ?? '/hesabim')
-            router.refresh()
-          }}
-        />
+        <GoogleIleDevam baglam="giris" donus={donus} />
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <Input

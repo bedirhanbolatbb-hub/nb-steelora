@@ -1,173 +1,69 @@
 'use client'
 
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { createClient } from '@/lib/supabase/client'
-import { GOOGLE_ISTEMCI_KIMLIGI, uygulamaIciTarayici } from '@/lib/auth/google'
-import { oturumuSabitle } from '@/lib/auth/oturumSabitle'
-import { izle } from '@/lib/analytics/izle'
-
-export type GoogleSonucu = {
-  /** Hesap bu girişte açıldıysa true (ilk kez gelen müşteri). */
-  yeniUye: boolean
-  /** Eski şifreli hesap Google'a bağlandı ve şifresi kapatıldı. */
-  sifreKapatildi: boolean
-}
-
-type GsiYaniti = { credential?: string }
-type GsiKimlik = {
-  initialize: (secenek: Record<string, unknown>) => void
-  renderButton: (kutu: HTMLElement, secenek: Record<string, unknown>) => void
-}
-type GsiPencere = Window & { google?: { accounts?: { id?: GsiKimlik } } }
-
-let gsiSozu: Promise<GsiKimlik> | null = null
-
-/**
- * Google'ın düğme betiğini bir kez yükler (sayfa içinden; nonce'lu güvenlik
- * politikası buna izin verir). Yüklenemezse 1,5 sn sonra bir kez daha denenir:
- * gizli pencerede ilk istek ağ ya da gizlilik katmanında düşebiliyor.
- */
-function gsiYukle(deneme = 0): Promise<GsiKimlik> {
-  const hazir = (window as GsiPencere).google?.accounts?.id
-  if (hazir) return Promise.resolve(hazir)
-  if (gsiSozu) return gsiSozu
-  gsiSozu = new Promise<GsiKimlik>((tamam, hata) => {
-    const betik = document.createElement('script')
-    betik.src = 'https://accounts.google.com/gsi/client'
-    betik.async = true
-    betik.onload = () => {
-      const id = (window as GsiPencere).google?.accounts?.id
-      if (id) tamam(id)
-      else hata(new Error('gsi'))
-    }
-    betik.onerror = () => {
-      gsiSozu = null
-      betik.remove()
-      if (deneme >= 1) {
-        console.warn('[nb-google] Google betiği yüklenemedi')
-        hata(new Error('gsi'))
-        return
-      }
-      setTimeout(() => gsiYukle(deneme + 1).then(tamam, hata), 1500)
-    }
-    document.head.appendChild(betik)
-  })
-  return gsiSozu
-}
-
-/** Supabase ham nonce bekler, Google ise SHA-256 özetini (onaltılık). */
-async function nonceCifti(): Promise<[string, string]> {
-  const ham = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))))
-  const ozet = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(ham))
-  const hex = Array.from(new Uint8Array(ozet))
-    .map((b) => b.toString(16).padStart(2, '0'))
-    .join('')
-  return [ham, hex]
-}
+import { useState, useSyncExternalStore } from 'react'
+import { uygulamaIciTarayici } from '@/lib/auth/google'
+import { googleaYonlen, type GoogleBaglam } from '@/lib/auth/googleYonlendir'
 
 const aboneYok = () => () => {}
-const uygunMu = () => Boolean(GOOGLE_ISTEMCI_KIMLIGI) && !uygulamaIciTarayici(navigator.userAgent)
+const uygunMu = () => !uygulamaIciTarayici(navigator.userAgent)
 
 /**
- * "Google ile devam edin" düğmesi (19 Ara 2026) — kayıt ve giriş sayfalarında.
- * İstemci kimliği yoksa, uygulama içi tarayıcıdaysa ya da Google'ın betiği
- * yüklenemezse hiçbir şey basılmaz; e-posta formu her durumda yerinde kalır.
+ * "Google ile devam edin" düğmesi — kayıt ve giriş sayfalarında (19 Ara 2026).
+ *
+ * Düğme sitenin kendi düğmesidir; Google'ın betiği ya da çerçevesi yüklenmez,
+ * bu yüzden her tarayıcıda (Safari, gizli pencere, içerik engelleyicili
+ * telefonlar) görünür. Tıklanınca müşteri Google'ın sayfasına gider ve
+ * /giris/google'a döner (lib/auth/googleYonlendir). Uygulama içi tarayıcılarda
+ * (Instagram, TikTok…) Google girişi engellediği için düğme basılmaz.
+ *
+ * Görünüm Google'ın marka kuralına göre: beyaz zemin, gri çerçeve, dört renkli
+ * "G" ve "Google ile devam edin" yazısı.
  */
-export default function GoogleIleDevam({
-  baglam,
-  onBasari,
-}: {
-  baglam: 'kayit' | 'giris'
-  onBasari: (sonuc: GoogleSonucu) => void
-}) {
-  const uygun = useSyncExternalStore(aboneYok, uygunMu, () => false)
-  const kutu = useRef<HTMLDivElement>(null)
-  const basari = useRef(onBasari)
-  const [durum, setDurum] = useState<'yukleniyor' | 'hazir' | 'bozuk'>('yukleniyor')
+export default function GoogleIleDevam({ baglam, donus }: { baglam: GoogleBaglam; donus: string | null }) {
+  // Sunucu çiziminde düğme basılır (sayfa kaymasın); yalnız uygulama içi
+  // tarayıcıda istemcide kaldırılır.
+  const uygun = useSyncExternalStore(aboneYok, uygunMu, () => true)
+  const [gidiyor, setGidiyor] = useState(false)
   const [hata, setHata] = useState('')
 
-  useEffect(() => {
-    basari.current = onBasari
-  })
+  if (!uygun) return null
 
-  useEffect(() => {
-    if (!uygun) return
-    let iptal = false
-    Promise.all([gsiYukle(), nonceCifti()])
-      .then(([gsi, [ham, ozet]]) => {
-        if (iptal || !kutu.current) return
-        const supabase = createClient()
-        // 19 Ara 2026: tarayıcının kendi giriş penceresi (FedCM düğme kipi)
-        // kapatıldı. Chrome'un gizli penceresinde düğme hiç görünmüyordu,
-        // uygulama içi (Electron) tarayıcıda da tıklama pencere açmıyordu.
-        // Klasik açılır pencere (popup) Chrome, Safari ve Firefox'ta çalışır;
-        // /giris ve /kayit'taki same-origin-allow-popups başlığı bunun için var.
-        gsi.initialize({
-          client_id: GOOGLE_ISTEMCI_KIMLIGI,
-          nonce: ozet,
-          context: baglam === 'kayit' ? 'signup' : 'signin',
-          ux_mode: 'popup',
-          callback: async (yanit: GsiYaniti) => {
-            setHata('')
-            if (!yanit.credential) return
-            const { data, error } = await supabase.auth.signInWithIdToken({
-              provider: 'google',
-              token: yanit.credential,
-              nonce: ham,
-            })
-            if (error || !data.user) {
-              setHata('Google ile giriş yapılamadı. E-posta adresinizle devam edebilirsiniz.')
-              return
-            }
-            const yeniUye = Date.now() - new Date(data.user.created_at).getTime() < 2 * 60 * 1000
-            izle(yeniUye ? 'signup' : 'login')
-            const [, koruma] = await Promise.all([
-              oturumuSabitle(),
-              fetch('/api/hesap/google-baglandi', { method: 'POST', credentials: 'same-origin' })
-                .then((r) => (r.ok ? (r.json() as Promise<{ sifreKapatildi?: boolean }>) : null))
-                .catch(() => null),
-            ])
-            basari.current({ yeniUye, sifreKapatildi: Boolean(koruma?.sifreKapatildi) })
-          },
-        })
-        gsi.renderButton(kutu.current, {
-          type: 'standard',
-          theme: 'outline',
-          size: 'large',
-          text: 'continue_with',
-          shape: 'rectangular',
-          logo_alignment: 'center',
-          locale: 'tr',
-          width: Math.min(400, Math.max(240, kutu.current.clientWidth || 320)),
-        })
-        setDurum('hazir')
-      })
-      .catch((e) => {
-        console.warn('[nb-google] düğme kurulamadı:', (e as Error)?.message)
-        if (!iptal) setDurum('bozuk')
-      })
-    return () => {
-      iptal = true
-    }
-  }, [uygun, baglam])
-
-  if (!uygun || durum === 'bozuk') return null
+  const tikla = () => {
+    setHata('')
+    setGidiyor(true)
+    googleaYonlen(baglam, donus).catch(() => {
+      setGidiyor(false)
+      setHata('Google sayfası açılamadı. E-posta adresinizle devam edebilirsiniz.')
+    })
+  }
 
   return (
     <div className="mb-6">
-      <div ref={kutu} className="flex min-h-[44px] justify-center" />
+      <button
+        type="button"
+        onClick={tikla}
+        disabled={gidiyor}
+        className="flex min-h-[44px] w-full items-center justify-center gap-3 rounded-[4px] border border-[#747775] bg-white px-4 text-[14px] font-medium text-[#1F1F1F] transition-colors hover:bg-[#F8F9FA] disabled:opacity-60"
+        style={{ fontFamily: 'Roboto, Arial, sans-serif' }}
+      >
+        <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+          <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+          <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
+          <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
+          <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
+        </svg>
+        <span>{gidiyor ? 'Google’a yönlendiriliyorsunuz…' : 'Google ile devam edin'}</span>
+      </button>
       {hata && (
         <p role="alert" className="mt-2 text-center font-body text-[13px] text-red-700">
           {hata}
         </p>
       )}
-      {durum === 'hazir' && (
-        <div className="mt-6 flex items-center gap-3" aria-hidden="true">
-          <span className="h-px flex-1 bg-line" />
-          <span className="font-body text-[12px] uppercase tracking-[0.12em] text-muted">ya da e-posta ile</span>
-          <span className="h-px flex-1 bg-line" />
-        </div>
-      )}
+      <div className="mt-6 flex items-center gap-3" aria-hidden="true">
+        <span className="h-px flex-1 bg-line" />
+        <span className="font-body text-[12px] uppercase tracking-[0.12em] text-muted">ya da e-posta ile</span>
+        <span className="h-px flex-1 bg-line" />
+      </div>
     </div>
   )
 }

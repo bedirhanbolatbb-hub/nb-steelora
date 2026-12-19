@@ -8,7 +8,7 @@ import Link from 'next/link'
 import Input from '@/components/ui/Input'
 import { izle } from '@/lib/analytics/izle'
 import { useOturumVar } from '@/hooks/useOturumVar'
-import GoogleIleDevam, { type GoogleSonucu } from '@/components/store/GoogleIleDevam'
+import GoogleIleDevam from '@/components/store/GoogleIleDevam'
 import { oturumuSabitle } from '@/lib/auth/oturumSabitle'
 
 /** ?donus=/odeme — yalnız site içi yol (açık yönlendirme yok). */
@@ -90,20 +90,8 @@ export default function KayitPage() {
     setLoading(false)
   }
 
-  // Google ile devam (19 Ara 2026): yeni hesap → başarı ekranı (hoş geldiniz
-  // kuponu cümlesi), zaten üye olan → dönüş yolu ya da hesabı.
-  const googleIleGirildi = ({ yeniUye }: GoogleSonucu) => {
-    const d = donusYolu()
-    if (d) {
-      window.location.href = d
-      return
-    }
-    if (yeniUye) {
-      setSuccess(true)
-      return
-    }
-    window.location.href = '/hesabim'
-  }
+  // Google ile devam (19 Ara 2026): yönlendirmeli akış; dönüş, hoş geldiniz
+  // ekranı ve ödeme yönlendirmesi /giris/google sayfasında (lib/auth/googleYonlendir).
 
   if (success) {
     return (
@@ -174,7 +162,7 @@ export default function KayitPage() {
           <UyelikTesvikSatiri baglam="kayit" />
         </div>
 
-        <GoogleIleDevam baglam="kayit" onBasari={googleIleGirildi} />
+        <GoogleIleDevam baglam="kayit" donus={donus} />
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <Input
