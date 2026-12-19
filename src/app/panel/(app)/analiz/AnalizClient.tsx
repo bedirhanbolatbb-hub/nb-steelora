@@ -709,9 +709,21 @@ export default function AnalizClient({
                   <ul className="divide-y divide-[var(--p-line)] text-[12px]">
                     {tarayicilar.sayfalar.map((s) => (
                       <li key={s.yol} className="flex justify-between gap-3 px-4 py-2">
-                        <span className="min-w-0 truncate text-[var(--p-ink)]" title={s.yol}>
-                          {s.yol}
-                        </span>
+                        {s.yol.startsWith('/') ? (
+                          <a
+                            href={s.yol}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title="Sitede aç"
+                            className="min-w-0 truncate text-[var(--p-ink)] hover:text-[var(--p-accent-deep)]"
+                          >
+                            {s.yol}
+                          </a>
+                        ) : (
+                          <span className="min-w-0 truncate text-[var(--p-ink)]" title={s.yol}>
+                            {s.yol}
+                          </span>
+                        )}
                         <span className="tabular-nums">{sayi(s.ziyaret)}</span>
                       </li>
                     ))}

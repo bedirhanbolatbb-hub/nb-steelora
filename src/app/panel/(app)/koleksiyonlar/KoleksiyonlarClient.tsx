@@ -10,6 +10,7 @@ import { ArrowDown, ArrowUp, Lock, Plus, Trash2 } from 'lucide-react'
 import { PBadge, PButton, PCard, PInput, PTextarea, PSayfaNotu } from '../_components/ui'
 import { PDialog, useToast } from '../_components/overlays'
 import ProductPicker, { type PickerUrun } from '../_components/ProductPicker'
+import UrunBaglantisi from '../_components/UrunBaglantisi'
 import MediaUpload from '../_components/MediaUpload'
 
 export type UyeVeri = {
@@ -235,8 +236,8 @@ export default function KoleksiyonlarClient({
                           {u?.image && <Image src={u.image} unoptimized={isRemoteMedia(u.image)} alt="" width={40} height={40} sizes="40px" className="h-10 w-10 object-cover" />}
                         </span>
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate text-[13px] text-[var(--p-ink)]">{u?.title ?? id}</span>
-                          <span className="text-[11px] text-[var(--p-muted)]">{u?.barcode ?? ''}</span>
+                          <UrunBaglantisi ad={u?.title ?? id} slug={u?.slug} className="text-[13px]" />
+                          <span className="block text-[11px] text-[var(--p-muted)]">{u?.barcode ?? ''}</span>
                         </span>
                         {u && !u.active && <PBadge tone="warning">pasif</PBadge>}
                         <span className="flex shrink-0 items-center gap-1">

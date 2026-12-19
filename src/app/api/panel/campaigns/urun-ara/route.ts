@@ -8,6 +8,7 @@ const SAYFA = 40
 
 export type SeciciUrun = {
   id: string
+  slug: string | null
   barkod: string | null
   ad: string
   fiyat: number
@@ -18,6 +19,7 @@ export type SeciciUrun = {
 
 const satirCevir = (p: any): SeciciUrun => ({
   id: p.id,
+  slug: p.slug ?? null,
   barkod: p.trendyol_barcode ?? null,
   ad: p.display_title ?? p.trendyol_title ?? '—',
   fiyat: Number(p.display_price ?? p.trendyol_price ?? 0),
@@ -30,7 +32,7 @@ const satirCevir = (p: any): SeciciUrun => ({
 })
 
 const KOLONLAR =
-  'id, trendyol_barcode, display_title, trendyol_title, display_price, trendyol_price, trendyol_stock, trendyol_category, display_images, trendyol_images, collection_id'
+  'id, slug, trendyol_barcode, display_title, trendyol_title, display_price, trendyol_price, trendyol_stock, trendyol_category, display_images, trendyol_images, collection_id'
 
 /**
  * Kampanya ürün seçicisinin veri ucu (Faz 24).

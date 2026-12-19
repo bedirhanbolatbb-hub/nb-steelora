@@ -9,6 +9,7 @@ import { vitrinMetni, vitrinHedefi } from '@/lib/campaigns/vitrinMetni'
 import { tipCevir, kapsamCevir } from '@/lib/campaigns/yukle'
 import { herkeseIndirimMi, onGunCakismasi, type IndirimSatiri } from '@/lib/campaigns/onGunKurali'
 import UrunSecici from './UrunSecici'
+import UrunBaglantisi from '../_components/UrunBaglantisi'
 import { useState, useMemo, useEffect } from 'react'
 import { Plus } from 'lucide-react'
 import { formatPrice } from '@/lib/utils'
@@ -1079,7 +1080,9 @@ function KapsamListesi({ hedefler }: { hedefler: string[] }) {
       <ul className="max-h-[340px] space-y-1 overflow-y-auto text-[13px]">
         {urunler.map((u) => (
           <li key={u.id} className="flex items-center gap-2">
-            <span className="min-w-0 flex-1 truncate">{u.ad}</span>
+            <span className="min-w-0 flex-1">
+              <UrunBaglantisi ad={u.ad} slug={u.slug} gorsel={u.gorsel} />
+            </span>
             <span className="shrink-0 text-[11px] text-[var(--p-muted)]">{u.barkod ?? '—'}</span>
             <span className="shrink-0 tabular-nums">{formatPrice(u.fiyat)}</span>
             <span className="w-14 shrink-0 text-right text-[11px] tabular-nums text-[var(--p-muted)]">

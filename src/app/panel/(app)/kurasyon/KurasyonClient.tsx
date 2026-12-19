@@ -549,7 +549,7 @@ export default function KurasyonClient({
                     </span>
                     <span className="min-w-0 flex-1">
                       <UrunBaglantisi ad={u?.title ?? id} slug={u?.slug} className="text-[13px]" />
-                      <span className="text-[11px] text-[var(--p-muted)]">{u?.barcode ?? ''}</span>
+                      <span className="block text-[11px] text-[var(--p-muted)]">{u?.barcode ?? ''}</span>
                     </span>
                     <UrunUyari u={u} />
                     <span className="flex shrink-0 items-center gap-1">
