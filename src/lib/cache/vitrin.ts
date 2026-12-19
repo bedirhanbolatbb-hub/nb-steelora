@@ -94,3 +94,22 @@ export function urunSayfasiTazele(slug: string): void {
     vitriniYenile()
   }
 }
+
+/**
+ * Koleksiyonun açıklaması, ürünleri ya da kapağı değiştiğinde yalnız onu
+ * gösteren sayfalar tazelenir (19 Ara 2026): koleksiyon sayfası, ana sayfadaki
+ * koleksiyon şeridi, llms.txt (giriş cümlesi) ve site haritası. Koleksiyonun
+ * ADI üst menüde ve alt bilgide her sayfada göründüğü için ad değişikliğinde
+ * ve yeni koleksiyonda çağıran taraf `vitriniYenile`'yi kullanır.
+ */
+export function koleksiyonTazele(slug: string): void {
+  try {
+    revalidatePath(`/koleksiyon/${slug}`)
+    revalidatePath('/')
+    revalidatePath('/llms.txt')
+    revalidatePath('/sitemap.xml')
+  } catch (e) {
+    console.warn('[vitrin] koleksiyon tazelemesi düştü, tamamı tazeleniyor:', (e as Error)?.message)
+    vitriniYenile()
+  }
+}

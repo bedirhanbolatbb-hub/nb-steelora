@@ -1,7 +1,7 @@
 import { NextResponse, after } from 'next/server'
 import { isAdminRequest } from '@/lib/admin/requireAdmin'
 import { createServiceClient } from '@/lib/supabase/service'
-import { vitriniYenile } from '@/lib/cache/vitrin'
+import { vitriniYenile, koleksiyonTazele } from '@/lib/cache/vitrin'
 
 /**
  * Koleksiyon düzenleme: ad, açıklama, product_ids.
@@ -11,8 +11,6 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   if (!(await isAdminRequest())) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
-  after(vitriniYenile) // yalnız yetkili istekte: vitrin önbelleğini yanıt sonrası tazeler (lib/cache/vitrin)
-
   const { id } = await params
   const body = await request.json().catch(() => null)
   if (!body || typeof body !== 'object') {
@@ -55,10 +53,15 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     .from('collections')
     .update(patch)
     .eq('id', id)
-    .select('id')
+    .select('id, slug')
     .maybeSingle()
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
   if (!data) return NextResponse.json({ error: 'Koleksiyon bulunamadı' }, { status: 404 })
+  // Ad her sayfanın menüsünde ve alt bilgisinde görünür → bütün vitrin; ad
+  // değişmediyse yalnız koleksiyonu gösteren sayfalar (lib/cache/vitrin).
+  const slug = (data as { slug?: string | null }).slug
+  if (slug && !('name' in patch)) after(() => koleksiyonTazele(slug))
+  else after(vitriniYenile)
   return NextResponse.json({ ok: true })
 }
