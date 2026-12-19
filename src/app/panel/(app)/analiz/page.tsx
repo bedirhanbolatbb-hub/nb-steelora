@@ -35,15 +35,24 @@ export default async function PanelAnalizPage({
 
   // Ürün kimliklerini okunur ada çevir (rapor katmanı yalnız kimlikle çalışır).
   const idler = [...new Set([...rapor.urunler, ...rapor.firsatlar, ...rapor.favoriler].map((u) => u.productId))]
-  let adlar: Record<string, { ad: string; slug: string }> = {}
+  let adlar: Record<string, { ad: string; slug: string; gorsel: string | null }> = {}
   if (idler.length > 0) {
     const supabase = createServiceClient()
     const { data } = await supabase
       .from('products')
-      .select('id, slug, override_title, trendyol_title')
+      .select('id, slug, override_title, trendyol_title, override_images, trendyol_images')
       .in('id', idler)
+    // 19 Ara 2026: ad sitedeki ürün sayfasına bağlanır, yanında küçük fotoğraf.
     adlar = Object.fromEntries(
-      (data || []).map((p: any) => [p.id, { ad: p.override_title || p.trendyol_title || p.slug, slug: p.slug }])
+      (data || []).map((p: any) => [
+        p.id,
+        {
+          ad: p.override_title || p.trendyol_title || p.slug,
+          slug: p.slug,
+          gorsel:
+            (p.override_images as string[] | null)?.[0] ?? (p.trendyol_images as string[] | null)?.[0] ?? null,
+        },
+      ])
     )
   }
 

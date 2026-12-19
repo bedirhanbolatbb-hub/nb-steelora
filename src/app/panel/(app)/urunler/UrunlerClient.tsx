@@ -5,7 +5,7 @@ import { gorselBoyutu, isRemoteMedia } from '@/lib/images'
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { SlidersHorizontal, X } from 'lucide-react'
+import { ExternalLink, SlidersHorizontal, X } from 'lucide-react'
 import { cn, formatPrice } from '@/lib/utils'
 import { PBadge, PButton, PInput, PSelect, PSayfaNotu } from '../_components/ui'
 import { PDialog, useToast } from '../_components/overlays'
@@ -363,7 +363,8 @@ export default function UrunlerClient({
                   <input type="checkbox" checked={secili.has(p.id)} onChange={() => toggle(p.id)} aria-label={p.title} className="h-4 w-4 accent-[var(--p-accent-line)]" />
                 </td>
                 <td className="px-3 py-2">
-                  <Link prefetch={false} href={`/panel/urunler/${p.id}`} className="flex items-center gap-3 group">
+                  <div className="flex items-center gap-2">
+                  <Link prefetch={false} href={`/panel/urunler/${p.id}`} className="flex min-w-0 items-center gap-3 group">
                     <span className="relative h-10 w-10 shrink-0 overflow-hidden rounded-[4px] bg-[var(--p-bg)]">
                       {p.image && <Image src={gorselBoyutu(p.image, 96)} unoptimized={isRemoteMedia(p.image)} alt="" width={40} height={40} sizes="40px" className="h-10 w-10 object-cover" />}
                     </span>
@@ -374,6 +375,8 @@ export default function UrunlerClient({
                       </span>
                     </span>
                   </Link>
+                  <SitedeAc slug={p.slug} />
+                  </div>
                 </td>
                 <td className="px-3 py-2 text-[12px] text-[var(--p-ink-soft)]"><UrunKodlari p={p} /></td>
                 <td className="px-3 py-2 text-[12px] text-[var(--p-ink-soft)]">{p.category ?? '—'}</td>
@@ -412,6 +415,7 @@ export default function UrunlerClient({
                 <span className="mt-1 block"><DurumRozetleri p={p} /></span>
               </span>
             </Link>
+            <SitedeAc slug={p.slug} />
           </div>
         ))}
         {satirlar.length === 0 && (
@@ -545,5 +549,22 @@ export default function UrunlerClient({
         </p>
       </PDialog>
     </div>
+  )
+}
+
+/** 19 Ara 2026: ürünü sitede yeni sekmede açar (BB: "hangi ürün olduğunu görüp bakabilsek"). */
+function SitedeAc({ slug }: { slug: string }) {
+  if (!slug) return null
+  return (
+    <a
+      href={`/urun/${slug}`}
+      target="_blank"
+      rel="noopener noreferrer"
+      title="Sitede aç"
+      aria-label="Ürünü sitede aç"
+      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[4px] text-[var(--p-muted)] hover:bg-[var(--p-bg)] hover:text-[var(--p-ink)]"
+    >
+      <ExternalLink size={14} />
+    </a>
   )
 }

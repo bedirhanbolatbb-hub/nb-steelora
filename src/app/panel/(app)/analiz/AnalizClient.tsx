@@ -7,6 +7,7 @@ import { formatPrice } from '@/lib/utils'
 import { PBadge, PButton, PCard, PInput, PSayfaNotu } from '../_components/ui'
 import type { Rapor, UrunSatiri } from '@/lib/analytics/report'
 import type { TarayiciRaporu } from '@/lib/izleme/tarayiciRaporu'
+import UrunBaglantisi from '../_components/UrunBaglantisi'
 
 const DONEMLER = [
   ['bugun', 'Bugün'],
@@ -145,7 +146,7 @@ function UrunTablosu({
   sutunlar,
 }: {
   satirlar: UrunSatiri[]
-  adlar: Record<string, { ad: string; slug: string }>
+  adlar: Record<string, { ad: string; slug: string; gorsel?: string | null }>
   sutunlar: { baslik: string; deger: (u: UrunSatiri) => string }[]
 }) {
   if (satirlar.length === 0) {
@@ -165,8 +166,12 @@ function UrunTablosu({
         <tbody>
           {satirlar.map((u) => (
             <tr key={u.productId} className="border-b border-[var(--p-line)] last:border-0">
-              <td className="max-w-[240px] truncate px-4 py-2 text-[var(--p-ink)]">
-                {adlar[u.productId]?.ad ?? u.productId.slice(0, 8)}
+              <td className="max-w-[300px] px-4 py-1.5">
+                <UrunBaglantisi
+                  ad={adlar[u.productId]?.ad ?? u.productId.slice(0, 8)}
+                  slug={adlar[u.productId]?.slug}
+                  gorsel={adlar[u.productId]?.gorsel}
+                />
               </td>
               {sutunlar.map((s) => (
                 <td key={s.baslik} className="px-3 py-2 text-right tabular-nums">{s.deger(u)}</td>
@@ -189,7 +194,7 @@ export default function AnalizClient({
 }: {
   rapor: Rapor
   secili: string
-  adlar: Record<string, { ad: string; slug: string }>
+  adlar: Record<string, { ad: string; slug: string; gorsel?: string | null }>
   /** Panelden düzenlenebilir tek satırlık ölçüm notu; boşsa hiç basılmaz. */
   olcumNotu?: string
   /** Kampanya bazlı kullanım özeti (Faz 11E); dönemde kullanım yoksa boş. */

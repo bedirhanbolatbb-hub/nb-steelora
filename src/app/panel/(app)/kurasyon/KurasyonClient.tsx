@@ -10,6 +10,7 @@ import { CATEGORIES } from '@/lib/catalog/categories'
 import { PBadge, PButton, PCard, PInput, PSelect, PSayfaNotu } from '../_components/ui'
 import { useToast } from '../_components/overlays'
 import ProductPicker, { type PickerUrun } from '../_components/ProductPicker'
+import UrunBaglantisi from '../_components/UrunBaglantisi'
 import MediaUpload from '../_components/MediaUpload'
 
 export type KurasyonUrun = {
@@ -547,7 +548,7 @@ export default function KurasyonClient({
                       {u?.image && <Image src={u.image} unoptimized={isRemoteMedia(u.image)} alt="" width={40} height={40} sizes="40px" className="h-10 w-10 object-cover" />}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[13px] text-[var(--p-ink)]">{u?.title ?? id}</span>
+                      <UrunBaglantisi ad={u?.title ?? id} slug={u?.slug} className="text-[13px]" />
                       <span className="text-[11px] text-[var(--p-muted)]">{u?.barcode ?? ''}</span>
                     </span>
                     <UrunUyari u={u} />
