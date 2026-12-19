@@ -22,8 +22,12 @@ type GsiPencere = Window & { google?: { accounts?: { id?: GsiKimlik } } }
 
 let gsiSozu: Promise<GsiKimlik> | null = null
 
-/** Google'ın düğme betiğini bir kez yükler (sayfa içinden; nonce'lu güvenlik politikası buna izin verir). */
-function gsiYukle(): Promise<GsiKimlik> {
+/**
+ * Google'ın düğme betiğini bir kez yükler (sayfa içinden; nonce'lu güvenlik
+ * politikası buna izin verir). Yüklenemezse 1,5 sn sonra bir kez daha denenir:
+ * gizli pencerede ilk istek ağ ya da gizlilik katmanında düşebiliyor.
+ */
+function gsiYukle(deneme = 0): Promise<GsiKimlik> {
   const hazir = (window as GsiPencere).google?.accounts?.id
   if (hazir) return Promise.resolve(hazir)
   if (gsiSozu) return gsiSozu
@@ -38,7 +42,13 @@ function gsiYukle(): Promise<GsiKimlik> {
     }
     betik.onerror = () => {
       gsiSozu = null
-      hata(new Error('gsi'))
+      betik.remove()
+      if (deneme >= 1) {
+        console.warn('[nb-google] Google betiği yüklenemedi')
+        hata(new Error('gsi'))
+        return
+      }
+      setTimeout(() => gsiYukle(deneme + 1).then(tamam, hata), 1500)
     }
     document.head.appendChild(betik)
   })
@@ -87,13 +97,16 @@ export default function GoogleIleDevam({
       .then(([gsi, [ham, ozet]]) => {
         if (iptal || !kutu.current) return
         const supabase = createClient()
+        // 19 Ara 2026: tarayıcının kendi giriş penceresi (FedCM düğme kipi)
+        // kapatıldı. Chrome'un gizli penceresinde düğme hiç görünmüyordu,
+        // uygulama içi (Electron) tarayıcıda da tıklama pencere açmıyordu.
+        // Klasik açılır pencere (popup) Chrome, Safari ve Firefox'ta çalışır;
+        // /giris ve /kayit'taki same-origin-allow-popups başlığı bunun için var.
         gsi.initialize({
           client_id: GOOGLE_ISTEMCI_KIMLIGI,
           nonce: ozet,
           context: baglam === 'kayit' ? 'signup' : 'signin',
           ux_mode: 'popup',
-          use_fedcm_for_button: true,
-          itp_support: true,
           callback: async (yanit: GsiYaniti) => {
             setHata('')
             if (!yanit.credential) return
@@ -129,7 +142,8 @@ export default function GoogleIleDevam({
         })
         setDurum('hazir')
       })
-      .catch(() => {
+      .catch((e) => {
+        console.warn('[nb-google] düğme kurulamadı:', (e as Error)?.message)
         if (!iptal) setDurum('bozuk')
       })
     return () => {
