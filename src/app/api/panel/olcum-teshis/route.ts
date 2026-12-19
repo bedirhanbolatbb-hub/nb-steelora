@@ -27,6 +27,7 @@ type Olay = {
   product_id: string | null
   value: number | null
   order_id: string | null
+  meta?: { utm_source?: unknown } | null
 }
 
 const GUN = 86400000
@@ -44,7 +45,7 @@ async function hepsiniCek(gunSayisi: number): Promise<Olay[]> {
     const { data, error } = await supabase
       .from('analytics_events')
       .select(
-        'event, session_id, visitor_id, user_id, occurred_at, path, referrer_host, device, product_id, value, order_id'
+        'event, session_id, visitor_id, user_id, occurred_at, path, referrer_host, device, product_id, value, order_id, meta'
       )
       .gte('occurred_at', bas)
       .order('occurred_at', { ascending: true })
@@ -266,10 +267,22 @@ export async function GET(request: Request) {
     // Instagram ziyaretçisi hangi sayfaya giriyor — içerik işinin önceliği
     // buradan seçilir. Site içi geçişlerde kaynak boş olduğu için dış kaynaklı
     // sayfa görüntüleme = giriş sayfası.
-    girisSayfalari: sayHarita(
-      pvler.filter((o) => o.referrer_host && kaynakGrubu(o.referrer_host) !== 'ic'),
-      (o) => `${(o.referrer_host as string).toLowerCase().replace(/^www\./, '')} ${o.path ?? '?'}`
-    ),
+    // Kaynak, panel raporuyla aynı kuralla: önce kampanya etiketi (utm_source —
+    // ChatGPT bağlantılarına kendisi "chatgpt.com" ekler, yönlendiren adres
+    // çoğu zaman boştur), yoksa dış yönlendiren adres. Oturumun İLK sayfası.
+    girisSayfalari: (() => {
+      const goruldu = new Set<string>()
+      const ilkler: { kaynak: string; path: string }[] = []
+      for (const o of pvler) {
+        if (goruldu.has(o.session_id)) continue
+        goruldu.add(o.session_id)
+        const utm = typeof o.meta?.utm_source === 'string' ? o.meta.utm_source.trim().toLowerCase() : ''
+        const ref = o.referrer_host && kaynakGrubu(o.referrer_host) !== 'ic' ? o.referrer_host.toLowerCase().replace(/^www\./, '') : ''
+        const kaynak = utm || ref
+        if (kaynak) ilkler.push({ kaynak, path: o.path ?? '?' })
+      }
+      return sayHarita(ilkler, (x) => `${x.kaynak} ${x.path}`)
+    })(),
     gunler: gunSatirlari,
     sizinti: {
       // Sayfa görüntüleme hiç yazılmadan ürün görüntülenen oturumlar: site içi
