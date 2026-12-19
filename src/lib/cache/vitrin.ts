@@ -56,3 +56,41 @@ export function urunleriTazele(sluglar: string[]): void {
     vitriniYenile()
   }
 }
+
+/**
+ * Blog kaydında yalnız yazının kendisi ve yazıyı listeleyen sayfalar tazelenir
+ * (19 Ara 2026).
+ *
+ * NEDEN: blog kaydı eskiden `vitriniYenile` ile bütün sitenin önbelleğini
+ * boşaltıyordu; arama motorları ~600 sayfayı yeniden ürettirdiği için sunucu
+ * süresi kuralı içerik işini günde 1–2 kayda indirmişti. Yazı yalnız kendi
+ * sayfasında, blog listesinde, ana sayfanın "son yazılar" şeridinde,
+ * llms.txt'te ve site haritasında görünür.
+ */
+export function blogTazele(slug: string): void {
+  try {
+    revalidatePath(`/blog/${slug}`)
+    revalidatePath('/blog')
+    revalidatePath('/')
+    revalidatePath('/llms.txt')
+    revalidatePath('/sitemap.xml')
+  } catch (e) {
+    console.warn('[vitrin] blog tazelemesi düştü, tamamı tazeleniyor:', (e as Error)?.message)
+    vitriniYenile()
+  }
+}
+
+/**
+ * Yalnız ürünün kendi sayfasını tazeler (19 Ara 2026). Kartta görünmeyen bir
+ * alan (açıklama) değiştiğinde liste sayfalarını ve ~430 ürün sayfasını
+ * yeniden ürettirmeye gerek yok. Kartı etkileyen alanlarda (ad, fiyat, görsel,
+ * rozet, malzeme) çağıran taraf `vitriniYenile`'yi kullanır.
+ */
+export function urunSayfasiTazele(slug: string): void {
+  try {
+    revalidatePath(`/urun/${slug}`)
+  } catch (e) {
+    console.warn('[vitrin] ürün sayfası tazelenemedi, tamamı tazeleniyor:', (e as Error)?.message)
+    vitriniYenile()
+  }
+}

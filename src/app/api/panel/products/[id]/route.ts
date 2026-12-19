@@ -3,7 +3,7 @@ import { isAdminRequest } from '@/lib/admin/requireAdmin'
 import { createServiceClient } from '@/lib/supabase/service'
 import { adAnahtari } from '@/lib/catalog/adAnahtari'
 import { getGroupKey } from '@/lib/catalog/variants'
-import { vitriniYenile } from '@/lib/cache/vitrin'
+import { vitriniYenile, urunSayfasiTazele } from '@/lib/cache/vitrin'
 
 /**
  * Panelden ürün düzenleme.
@@ -25,12 +25,18 @@ const WRITABLE = new Set([
   'note',
 ])
 
+/**
+ * Kartta ve liste sayfalarında görünmeyen alanlar (19 Ara 2026): yalnız bunlar
+ * değiştiyse yalnız ürünün kendi sayfası tazelenir. Ad, fiyat, görsel, rozet,
+ * malzeme gibi kartı etkileyen bir alan varsa bütün vitrin tazelenir — diğer
+ * ürün sayfalarındaki benzer ürün kartları da eskimesin.
+ */
+const YALNIZ_URUN_SAYFASI = new Set(['override_description', 'note'])
+
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   if (!(await isAdminRequest())) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
-  after(vitriniYenile) // yalnız yetkili istekte: vitrin önbelleğini yanıt sonrası tazeler (lib/cache/vitrin)
-
   const { id } = await params
   const body = await request.json().catch(() => null)
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
@@ -135,10 +141,14 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     .from('products')
     .update(patch)
     .eq('id', id)
-    .select('id')
+    .select('id, slug')
     .maybeSingle()
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
   if (!data) return NextResponse.json({ error: 'Ürün bulunamadı' }, { status: 404 })
+  // Önbellek yalnız başarılı kayıttan sonra tazelenir (lib/cache/vitrin).
+  const slug = (data as { slug?: string | null }).slug
+  if (slug && keys.every((k) => YALNIZ_URUN_SAYFASI.has(k))) after(() => urunSayfasiTazele(slug))
+  else after(vitriniYenile)
   return NextResponse.json({ ok: true })
 }

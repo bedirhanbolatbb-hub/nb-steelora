@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { adminIstegiMi } from '@/lib/admin/requireAdmin'
 import { createServiceClient } from '@/lib/supabase/service'
 import { makineleriBul } from '@/lib/analytics/makine'
+import { kaynakGrubu } from '@/lib/analytics/kaynak'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
@@ -261,6 +262,14 @@ export async function GET(request: Request) {
       (o) => o.path
     ),
     kaynaklar: sayHarita(pvler, (o) => o.referrer_host ?? 'doğrudan'),
+    // Dışarıdan gelen ziyaretin İNDİĞİ sayfa (19 Ara 2026): ChatGPT, Google ve
+    // Instagram ziyaretçisi hangi sayfaya giriyor — içerik işinin önceliği
+    // buradan seçilir. Site içi geçişlerde kaynak boş olduğu için dış kaynaklı
+    // sayfa görüntüleme = giriş sayfası.
+    girisSayfalari: sayHarita(
+      pvler.filter((o) => o.referrer_host && kaynakGrubu(o.referrer_host) !== 'ic'),
+      (o) => `${(o.referrer_host as string).toLowerCase().replace(/^www\./, '')} ${o.path ?? '?'}`
+    ),
     gunler: gunSatirlari,
     sizinti: {
       // Sayfa görüntüleme hiç yazılmadan ürün görüntülenen oturumlar: site içi

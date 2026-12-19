@@ -3,7 +3,7 @@ import { indexNowBildir } from '@/lib/indexnow'
 import { SITE_URL } from '@/lib/seo'
 import { isAdminRequest } from '@/lib/admin/requireAdmin'
 import { createServiceClient } from '@/lib/supabase/service'
-import { vitriniYenile } from '@/lib/cache/vitrin'
+import { blogTazele } from '@/lib/cache/vitrin'
 
 function slugla(title: string): string {
   return (
@@ -38,8 +38,6 @@ export async function POST(request: Request) {
   if (!(await isAdminRequest())) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
-  after(vitriniYenile) // yalnız yetkili istekte: vitrin önbelleğini yanıt sonrası tazeler (lib/cache/vitrin)
-
   const body = await request.json().catch(() => null)
   const id = typeof body?.id === 'string' ? body.id : null
   const title = typeof body?.title === 'string' ? body.title.trim() : ''
@@ -86,6 +84,8 @@ export async function POST(request: Request) {
       .maybeSingle()
     if (error) return NextResponse.json({ error: error.message }, { status: 500 })
     if (!data) return NextResponse.json({ error: 'Yazı bulunamadı' }, { status: 404 })
+    // Yalnız yazının göründüğü sayfalar tazelenir (lib/cache/vitrin blogTazele).
+    after(() => blogTazele(data.slug))
     if (alanlar.published) yayinlananiBildir(data.slug)
     return NextResponse.json({ ok: true, slug: data.slug })
   }
@@ -101,6 +101,7 @@ export async function POST(request: Request) {
     .select('id, slug')
     .single()
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  after(() => blogTazele(data.slug))
   if (alanlar.published) yayinlananiBildir(data.slug)
   return NextResponse.json({ ok: true, id: data.id, slug: data.slug })
 }
