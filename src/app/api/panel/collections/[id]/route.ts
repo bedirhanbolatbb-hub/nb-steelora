@@ -49,6 +49,15 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   }
 
   const supabase = createServiceClient()
+
+  // Panel her kayıtta adı da gönderir. Ad gerçekten değişmediyse alanı düşür:
+  // aksi hâlde açıklama düzeltmesi bile bütün vitrini tazelerdi (aşağıda).
+  if (typeof patch.name === 'string') {
+    const { data: mevcut } = await supabase.from('collections').select('name').eq('id', id).maybeSingle()
+    if ((mevcut as { name?: string } | null)?.name === patch.name) delete patch.name
+    if (Object.keys(patch).length === 0) return NextResponse.json({ ok: true })
+  }
+
   const { data, error } = await supabase
     .from('collections')
     .update(patch)
