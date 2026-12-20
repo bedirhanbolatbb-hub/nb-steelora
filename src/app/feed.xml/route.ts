@@ -1,4 +1,5 @@
 import { HAZIRLIK_IS_GUNU, TASIMA_IS_GUNU } from '@/lib/shipping'
+import { renkGrubu } from '@/lib/catalog/renk'
 import { createServiceClient } from '@/lib/supabase/service'
 import { groupProducts } from '@/lib/catalog/variants'
 import { cleanDescription, iddiaTemizle } from '@/lib/catalog/description'
@@ -106,13 +107,91 @@ function urunAciklamasi(p: any): string {
   return etiketi ? `${p.display_title} — ${etiketi}.` : String(p.display_title ?? '')
 }
 
+/**
+ * BESLEME 2. TUR (20 Ara 2026) — Merchant Center ölçümü: son 28 günde ücretsiz
+ * listelemeler 2,85 B gösterim, 4 tık. Kalemlerin başlığı vitrin adıydı
+ * ("Sevgili Kolye — Gold"): malzeme, cinsiyet, ürün tipi yoktu; aramayla
+ * eşleşmiyordu. Google'ın kendi önerisi (support.google.com/merchants/answer/7380908):
+ * önemli bilgiler başlığın başında, renk/cinsiyet/malzeme başlıkta; açıklama
+ * zengin; product_type 2–3 seviye; ek özellikler (product_highlight).
+ *
+ * Başlık artık sayfanın <title> etiketiyle AYNI kaynaktan: trendyol_title
+ * (17 Kas toplu içerik turunda kurallı yazıldı: renk, "Kadın", malzeme).
+ * İSTİSNA: adda çelik geçen ama malzeme beyanı çelik olmayan ürünler (BB'nin
+ * cevabını bekleyen 23 ürün) — orada vitrin adı kalır, beslemeye çelişki girmez.
+ */
+const TIP_ADI: Record<string, string> = {
+  'Çelik Kolye': 'Kolye',
+  'Bijuteri Kolye': 'Kolye',
+  'Çelik Küpe': 'Küpe',
+  'Bijuteri Küpe': 'Küpe',
+  'Çelik Bileklik': 'Bileklik',
+  'Bijuteri Bileklik': 'Bileklik',
+  Bilezik: 'Bileklik',
+  'Çelik Yüzük': 'Yüzük',
+  'Bijuteri Yüzük': 'Yüzük',
+  'Bijuteri Halhal': 'Halhal',
+  Piercing: 'Piercing',
+  'Bijuteri Set': 'Takı Seti',
+}
+
+function urunTipiYolu(kategori: unknown): string {
+  const k = String(kategori ?? '').trim()
+  if (!k) return 'Takı'
+  const tip = TIP_ADI[k]
+  return tip && tip !== k ? `Takı > ${tip} > ${k}` : `Takı > ${k}`
+}
+
+type BaslikKaynagi = { trendyol_title?: unknown; material_type?: unknown; display_title?: unknown }
+
+function malzemeCelisir(p: BaslikKaynagi): boolean {
+  const ad = String(p.trendyol_title ?? '').toLocaleLowerCase('tr')
+  return /(çelik|316l|paslanmaz)/.test(ad) && p.material_type !== 'stainless_steel'
+}
+
+function beslemeBasligi(p: BaslikKaynagi): string {
+  const ty = String(p.trendyol_title ?? '').trim()
+  if (!ty || malzemeCelisir(p)) return String(p.display_title ?? '')
+  return ty
+}
+
+/** Renk etiketi: Trendyol "Renk" özelliği; harf seçeneklerinde addaki renk. */
+function renkEtiketi(renk: string | null | undefined, ad: string | null | undefined): string {
+  const grup = renkGrubu(renk, ad)
+  if (grup === 'altin') return 'Altın rengi'
+  if (grup === 'gumus') return 'Gümüş rengi'
+  if (grup === 'diger') {
+    const r = String(renk ?? '').trim()
+    return r ? r.charAt(0).toLocaleUpperCase('tr') + r.slice(1) : ''
+  }
+  return ''
+}
+
+function ozellikSatiri(ad: string, deger: string): string {
+  if (!deger) return ''
+  return (
+    '    <g:product_detail>\n' +
+    '      <g:section_name>Genel</g:section_name>\n' +
+    `      <g:attribute_name>${esc(ad)}</g:attribute_name>\n` +
+    `      <g:attribute_value>${esc(deger)}</g:attribute_value>\n` +
+    '    </g:product_detail>\n'
+  )
+}
+
+/** Grup anahtarından kısa, kalıcı kimlik (Merchant item_group_id ≤ 50). */
+function grupKimligi(anahtar: string): string {
+  let h = 5381
+  for (let i = 0; i < anahtar.length; i++) h = ((h << 5) + h + anahtar.charCodeAt(i)) >>> 0
+  return `G${h.toString(36)}`
+}
+
 export async function GET() {
   const supabase = createServiceClient()
 
   const { data, error } = await supabase
     .from('products_display')
     .select(
-      'id, slug, display_title, display_price, display_images, trendyol_description, override_description, trendyol_category, trendyol_stock, trendyol_barcode, gender, created_at, variant_label, material_type'
+      'id, slug, display_title, trendyol_title, display_price, display_images, trendyol_description, override_description, trendyol_category, trendyol_stock, trendyol_barcode, gender, created_at, variant_label, material_type'
     )
     .limit(2000)
 
@@ -123,9 +202,39 @@ export async function GET() {
     })
   }
 
-  const kapaklar = groupProducts((data ?? []).filter((p: any) => p.slug) as any[]).map(
-    (g) => g.cover as any
-  )
+  // Renk: Trendyol "Renk" özelliği products tablosunda (görünümde yok).
+  const renkler = new Map<string, string>()
+  {
+    const { data: renkSatirlari } = await supabase
+      .from('products')
+      .select('id, trendyol_color, trendyol_title')
+      .eq('is_active', true)
+      .limit(2000)
+    for (const r of (renkSatirlari ?? []) as { id: string; trendyol_color: string | null; trendyol_title: string | null }[]) {
+      const etiketi = renkEtiketi(r.trendyol_color, r.trendyol_title)
+      if (etiketi) renkler.set(String(r.id), etiketi)
+    }
+  }
+
+  // Kapak + RENK VARYANTLARI (20 Ara): grubun üyeleri birbirinden yalnız
+  // renkle ayrılıyorsa (gold/gümüş gibi) hepsi item_group_id ve renkle gider;
+  // ayırt edilemeyen üyeler eskisi gibi gönderilmez (yukarıdaki not).
+  // Ölçüm: 19 grupta gümüş/gold eşi Google'a hiç gitmiyordu (ör. stoğu en
+  // yüksek NBB104 gümüş kelebek charm bileklik, kapağı gold NBB113 olduğu için).
+  const gruplar = groupProducts((data ?? []).filter((p: any) => p.slug) as any[])
+  const kapaklar: { p: any; grup: string | null }[] = []
+  for (const g of gruplar) {
+    const uyeler = g.members as any[]
+    const renkleri = uyeler.map((u) => renkler.get(String(u.id)) ?? '')
+    const renkleAyrisir =
+      uyeler.length > 1 && renkleri.every(Boolean) && new Set(renkleri).size === uyeler.length
+    if (renkleAyrisir) {
+      const kimlik = grupKimligi(g.key)
+      for (const u of uyeler) kapaklar.push({ p: u, grup: kimlik })
+    } else {
+      kapaklar.push({ p: g.cover as any, grup: null })
+    }
+  }
 
   // Vitrin fiyatının tek kaynağı: sayfada ne yazıyorsa beslemede o gider.
   const vitrin = await vitrinIndirimiGetir()
@@ -140,7 +249,7 @@ export async function GET() {
   }
 
   const kalemler = kapaklar
-    .map((p: any) => {
+    .map(({ p, grup }) => {
       const gorseller = (p.display_images as string[] | null) ?? []
       if (gorseller.length === 0) return ''
 
@@ -168,7 +277,7 @@ export async function GET() {
 
       let x = '  <item>\n'
       x += etiket('g:id', kimlik)
-      x += etiket('g:title', truncate(String(p.display_title ?? ''), 150))
+      x += etiket('g:title', truncate(beslemeBasligi(p), 150))
       x += etiket('g:description', urunAciklamasi(p))
       x += etiket('g:link', `${SITE_URL}/urun/${p.slug}`)
       x += etiket('g:image_link', gorseller[0])
@@ -187,11 +296,24 @@ export async function GET() {
         'g:google_product_category',
         GOOGLE_KATEGORI[String(p.trendyol_category ?? '')] ?? VARSAYILAN_KATEGORI
       )
-      x += etiket('g:product_type', p.trendyol_category)
+      x += etiket('g:product_type', urunTipiYolu(p.trendyol_category))
+      if (grup) x += etiket('g:item_group_id', grup)
+      const renk = renkler.get(String(p.id)) ?? ''
+      x += etiket('g:color', renk)
       x += etiket('g:age_group', 'adult')
       x += etiket('g:gender', cinsiyet)
       x += etiket('g:material', materialLabel(p.material_type))
       x += etiket('g:size', p.variant_label)
+      // Öne çıkan özellikler: yalnız ürünün kendisi (Google kuralı: kargo, iade
+      // ve kampanya cümlesi buraya yazılmaz — onlar shipping/iade ayarlarında).
+      const malzemeAdi = materialLabel(p.material_type)
+      const vurgular = [
+        malzemeAdi ? `Malzeme: ${malzemeAdi}` : '',
+        'Hediye kutusunda gönderilir',
+      ].filter(Boolean)
+      for (const v of vurgular) x += etiket('g:product_highlight', v)
+      x += ozellikSatiri('Malzeme', malzemeAdi ?? '')
+      x += ozellikSatiri('Renk', renk)
       // Kargo her siparişte ücretsiz (lib/shipping.ts tek kaynak).
       //
       // Süre alanları Merchant Center ürün veri şartnamesinde g:shipping'in
