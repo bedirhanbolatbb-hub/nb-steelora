@@ -309,6 +309,49 @@ export function webPageJsonLd(s: {
   return data
 }
 
+/**
+ * Liste sayfasının ürünleri (21 Ara 2026) — CollectionPage.mainEntity.
+ *
+ * Kategori ve koleksiyon sayfaları "seçki sayfası" olduğunu bildiriyordu ama
+ * içindeki ürünleri bildirmiyordu. Yalnız sayfada GERÇEKTEN görünen kartlar
+ * yazılır (sayfalı listede o sayfanınkiler); fiyat ve puan burada tekrar
+ * edilmez, ürünün kendi sayfası Product şemasını taşır.
+ */
+export function itemListJsonLd(urunler: { slug: string; ad: string }[]) {
+  return {
+    '@type': 'ItemList',
+    numberOfItems: urunler.length,
+    itemListElement: urunler.map((u, i) => ({
+      '@type': 'ListItem',
+      position: i + 1,
+      url: `${SITE_URL}/urun/${u.slug}`,
+      name: u.ad,
+    })),
+  }
+}
+
+/**
+ * Sayfanın kendi sık sorulan sorular bölümü (21 Ara 2026). Yalnız ekranda
+ * görünen sorular yazılır; metin sayfadakiyle birebir aynıdır.
+ */
+export function faqJsonLd(s: { path: string; ad: string; sorular: { soru: string; cevap: string }[] }) {
+  const url = `${SITE_URL}${s.path}`
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    '@id': `${url}#sss`,
+    url,
+    name: s.ad,
+    inLanguage: 'tr-TR',
+    isPartOf: { '@type': 'WebSite', '@id': `${SITE_URL}/#website`, name: ORG_NAME, url: SITE_URL },
+    mainEntity: s.sorular.map((q) => ({
+      '@type': 'Question',
+      name: q.soru,
+      acceptedAnswer: { '@type': 'Answer', text: q.cevap },
+    })),
+  }
+}
+
 export type ProductSeoInput = {
   slug: string
   title: string

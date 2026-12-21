@@ -88,6 +88,27 @@ const KATEGORI_METINLERI: Record<string, string[]> = {
     'Sade formlardan belirgin tasarımlara erkek takıları.',
     'Özel gün ve gündelik kullanım için erkek parçaları.',
   ],
+  // 21 Ara 2026: malzeme sayfaları (lib/catalog/categories MALZEME_SAYFALARI).
+  // İlk cümle sayfanın varsayılan tanıtımıdır; meta açıklamaya hizmet cümlesiyle
+  // birlikte sığması için 95 karakteri geçmez.
+  'celik-kolye': [
+    '316L paslanmaz çelik kolyeler: zincir, taşlı ve figürlü modeller, altın ve gümüş renkte.',
+    'Yalnız 316L paslanmaz çelikten kolyeler; kaplama pirinç modeller bu listede yok.',
+    'Altın ve gümüş renk seçenekleriyle 316L çelik zincir ve uçlu kolyeler.',
+    'Günlük kullanıma uygun 316L paslanmaz çelik kolye seçkisi.',
+  ],
+  'celik-bileklik': [
+    '316L paslanmaz çelik bileklikler: zincir ve charm modelleri, altın ve gümüş renkte.',
+    'Yalnız 316L paslanmaz çelikten bileklikler; kaplama pirinç modeller bu listede yok.',
+    'Altın ve gümüş renk seçenekleriyle 316L çelik zincir ve charm bileklikler.',
+    'Günlük kullanıma uygun 316L paslanmaz çelik bileklik seçkisi.',
+  ],
+  'celik-kupe': [
+    '316L paslanmaz çelik küpeler: halka, çivi ve sallantılı modeller, altın ve gümüş renkte.',
+    'Yalnız 316L paslanmaz çelikten küpeler; kaplama pirinç modeller bu listede yok.',
+    'Altın ve gümüş renk seçenekleriyle 316L çelik halka ve çivi küpeler.',
+    'Günlük kullanıma uygun 316L paslanmaz çelik küpe seçkisi.',
+  ],
   setler: [
     'Birlikte taşınmak üzere bir araya getirilmiş parçalar.',
     'Kombin yapmayı kolaylaştıran, bir arada sunulan set seçkisi.',
@@ -110,13 +131,20 @@ const KATEGORI_METINLERI: Record<string, string[]> = {
  * Yalnız sattığımız ürün türleri yazılır; listede olmayan tür eklenmez.
  */
 const KATEGORI_SEO_BASLIKLARI: Record<string, string> = {
-  kolye: 'Çelik Kolye Modelleri ve Fiyatları',
-  kupe: 'Çelik Küpe Modelleri ve Fiyatları',
-  bileklik: 'Bileklik Modelleri: Çelik ve Charm Bileklik',
-  yuzuk: 'Çelik Yüzük Modelleri ve Fiyatları',
+  // 21 Ara 2026: "Çelik …" başlıkları malzeme sayfalarına taşındı. Kolye,
+  // küpe ve yüzük kategorileri kaplama pirinci de listeliyor; başlıkta
+  // "çelik" yazması hem yanlış beyan riskiydi hem de aynı aramada iki
+  // sayfamızı birbirine rakip yapıyordu.
+  kolye: 'Kolye Modelleri ve Fiyatları',
+  kupe: 'Küpe Modelleri ve Fiyatları',
+  bileklik: 'Bileklik Modelleri: Charm ve Zincir Bileklik',
+  yuzuk: 'Yüzük Modelleri ve Fiyatları',
   piercing: 'Çelik Piercing Modelleri ve Fiyatları',
   erkek: 'Erkek Takı: Çelik Kolye, Bileklik ve Küpe',
   setler: 'Takı Setleri ve Kombin Setler',
+  'celik-kolye': 'Çelik Kolye Modelleri ve Fiyatları',
+  'celik-bileklik': 'Çelik Bileklik Modelleri ve Fiyatları',
+  'celik-kupe': 'Çelik Küpe Modelleri ve Fiyatları',
 }
 
 export function kategoriSeoBasligi(slug: string, baslik: string): string {

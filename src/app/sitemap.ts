@@ -1,7 +1,7 @@
 import { MetadataRoute } from 'next'
 import { createClient } from '@/lib/supabase/server'
 import { createServiceClient } from '@/lib/supabase/service'
-import { CATEGORIES } from '@/lib/catalog/categories'
+import { LISTE_SAYFALARI } from '@/lib/catalog/categories'
 import { getCollectionCards } from '@/lib/collections'
 import { groupProducts } from '@/lib/catalog/variants'
 
@@ -35,7 +35,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     // "yinelenen içerik" uyarısı üretiyordu.
   ]
 
-  const categoryPages: MetadataRoute.Sitemap = CATEGORIES.map((c) => ({
+  // 21 Ara 2026: malzeme sayfaları (çelik kolye/bileklik/küpe) dahil.
+  const categoryPages: MetadataRoute.Sitemap = LISTE_SAYFALARI.map((c) => ({
     url: `${baseUrl}/kategori/${c.slug}`,
     lastModified: now,
     changeFrequency: 'daily' as const,
@@ -68,7 +69,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     const { data } = await supabase
       .from('products_display')
       .select(
-        'id, slug, updated_at, display_title, display_price, trendyol_category, gender, trendyol_stock, created_at'
+        'id, slug, updated_at, display_title, display_price, display_images, trendyol_category, gender, trendyol_stock, created_at'
       )
       .limit(2000)
 
@@ -76,12 +77,21 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       (g) => g.cover as any
     )
 
-    productPages = kapaklar.map((p: any) => ({
-      url: `${baseUrl}/urun/${p.slug}`,
-      lastModified: p.updated_at ? new Date(p.updated_at) : now,
-      changeFrequency: 'weekly' as const,
-      priority: 0.7,
-    }))
+    // 21 Ara 2026: görsel haritası — ürün görselleri arama motoruna sayfasıyla
+    // birlikte bildirilir (takı aramalarında Görseller sekmesi büyük bir giriş
+    // kapısı). İlk üç görsel; adresler sayfada basılanla aynı.
+    productPages = kapaklar.map((p: any) => {
+      const gorseller = (Array.isArray(p.display_images) ? p.display_images : [])
+        .filter((g: unknown): g is string => typeof g === 'string' && /^https:\/\//.test(g))
+        .slice(0, 3)
+      return {
+        url: `${baseUrl}/urun/${p.slug}`,
+        lastModified: p.updated_at ? new Date(p.updated_at) : now,
+        changeFrequency: 'weekly' as const,
+        priority: 0.7,
+        ...(gorseller.length > 0 ? { images: gorseller } : {}),
+      }
+    })
   } catch {
     // Ürünler alınamazsa statik + kategori haritası yine yayınlanır.
   }

@@ -6,7 +6,7 @@ import ProductCardV2 from '@/components/store/ProductCardV2'
 import { aciklamaBol, getCollection } from '@/lib/collections'
 import { BLUR_PLACEHOLDER, IMAGE_QUALITY, isRemoteMedia } from '@/lib/images'
 import JsonLd from '@/components/seo/JsonLd'
-import { breadcrumbJsonLd, sayfaUstVerisi } from '@/lib/seo'
+import { breadcrumbJsonLd, itemListJsonLd, sayfaUstVerisi, webPageJsonLd } from '@/lib/seo'
 
 /**
  * Önbellekten verilir (24 Kas 2026) — ürün sayfasıyla aynı düzen: ilk
@@ -59,6 +59,21 @@ export default async function KoleksiyonPage({
 
   return (
     <div>
+      {/* 21 Ara 2026: seçki sayfası olduğunu ve içindeki ürünleri bildirir
+          (önceden yalnız kırıntı yolu vardı). */}
+      <JsonLd
+        data={{
+          ...webPageJsonLd({
+            tip: 'CollectionPage',
+            ad: collection.name,
+            aciklama: aciklama.giris,
+            path: `/koleksiyon/${slug}`,
+          }),
+          mainEntity: itemListJsonLd(
+            products.map((p) => ({ slug: String(p.slug), ad: String(p.display_title) }))
+          ),
+        }}
+      />
       <JsonLd
         data={breadcrumbJsonLd([
           { name: 'Ana Sayfa', path: '/' },

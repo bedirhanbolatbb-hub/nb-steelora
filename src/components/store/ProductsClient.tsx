@@ -39,6 +39,12 @@ interface ProductsClientProps {
   /** Liste üstünde gösterilen daraltma çipleri (ör. Bileklik sayfasında Halhal) */
   chips?: { value: string; label: string }[]
   /**
+   * Başlık altındaki kısa site içi bağlantılar (21 Ara 2026): üst kategoriden
+   * malzeme sayfasına, malzeme sayfasından üst kategoriye ve rehbere.
+   * Gerçek <a> — arama motoru izler.
+   */
+  baglantilar?: { href: string; label: string }[]
+  /**
    * Listenin üstüne basılacak sunucu içeriği — kırıntı yolu için.
    * Sunucuda üretilir çünkü JsonLd headers() okuyor; buraya prop olarak gelir.
    */
@@ -105,6 +111,7 @@ function ProductsInner({
   title = 'Tüm Ürünler',
   tanitim,
   chips,
+  baglantilar,
   ustSerit,
 }: ProductsClientProps) {
   const router = useRouter()
@@ -310,6 +317,21 @@ function ProductsInner({
           <p className="mt-2 max-w-2xl font-body text-[14px] leading-relaxed text-ink-soft line-clamp-2 sm:line-clamp-none">
             {tanitim}
           </p>
+        )}
+        {baglantilar && baglantilar.length > 0 && (
+          <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+            {baglantilar.map((b) => (
+              <li key={b.href}>
+                <Link
+                  prefetch={false}
+                  href={b.href}
+                  className="font-body text-[13px] text-ink underline decoration-accent underline-offset-4 transition-colors hover:text-accent-deep"
+                >
+                  {b.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
         )}
       </div>
 

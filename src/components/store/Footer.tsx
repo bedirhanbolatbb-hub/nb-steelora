@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { MARKA_ALT_SATIR_BUYUK } from '@/lib/metin/marka'
-import { CATEGORIES } from '@/lib/catalog/categories'
+import { LISTE_SAYFALARI } from '@/lib/catalog/categories'
 import type { CollectionCard } from '@/lib/collections'
 import { WHATSAPP_URL } from '@/lib/contact'
 import CerezTercihleriDugmesi from './CerezTercihleriDugmesi'
@@ -8,8 +8,10 @@ import OdemeLogolari from './OdemeLogolari'
 import HesapBaglantilari from './HesapBaglantilari'
 import { kunyeSatirlari } from '@/lib/layoutData'
 
-// Menüyle birebir aynı liste — tek kaynak src/lib/catalog/categories.ts
-const categories = CATEGORIES.map((c) => ({ href: `/kategori/${c.slug}`, label: c.title }))
+// Menüdeki kategoriler + malzeme sayfaları (21 Ara 2026: "Çelik Kolye",
+// "Çelik Bileklik", "Çelik Küpe" menüde yok; her sayfanın altından bağlanır).
+// Tek kaynak src/lib/catalog/categories.ts
+const categories = LISTE_SAYFALARI.map((c) => ({ href: `/kategori/${c.slug}`, label: c.title }))
 
 // 24 Kas 2026 tasarım denetimi: "Yardım" başlığı altında on bir bağlantı
 // vardı; yardım ile yasal metinler karışıktı. İki ayrı grup.

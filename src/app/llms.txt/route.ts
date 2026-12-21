@@ -1,4 +1,4 @@
-import { CATEGORIES } from '@/lib/catalog/categories'
+import { LISTE_SAYFALARI } from '@/lib/catalog/categories'
 import { createServiceClient } from '@/lib/supabase/service'
 import {
   CAYMA_SURESI_GUN,
@@ -78,7 +78,8 @@ export async function GET() {
     })
     .join('\n')
 
-  const kategoriler = CATEGORIES.map((c) => `- [${c.title}](${TABAN}/kategori/${c.slug})`).join('\n')
+  // 21 Ara 2026: malzeme sayfaları (yalnız 316L çelik) dahil.
+  const kategoriler = LISTE_SAYFALARI.map((c) => `- [${c.title}](${TABAN}/kategori/${c.slug})${c.malzeme ? ' (yalnız 316L paslanmaz çelik)' : ''}`).join('\n')
 
   const metin = `# NB Steelora
 

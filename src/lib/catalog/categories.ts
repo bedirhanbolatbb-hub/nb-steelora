@@ -29,6 +29,13 @@ export type CategoryDef = {
   titlePatterns?: string[]
   /** Liste üstünde gösterilen daraltma çipleri */
   chips?: CategoryChip[]
+  /**
+   * Sabit malzeme süzgeci (MALZEME_SUZGECI değeri, ör. 'celik'). Doluysa
+   * sayfa yalnız o malzemedeki ürünleri listeler ve malzeme süzgeci basılmaz.
+   */
+  malzeme?: string
+  /** Üst kategori slug'ı — kırıntı yolu için (ör. çelik kolye → kolye). */
+  ust?: string
 }
 
 export const CATEGORIES: CategoryDef[] = [
@@ -47,13 +54,33 @@ export const CATEGORIES: CategoryDef[] = [
   { slug: 'setler', title: 'Setler', titlePatterns: ['set'] },
 ]
 
+/**
+ * Malzeme sayfaları (21 Ara 2026) — "çelik kolye", "çelik bileklik", "çelik
+ * küpe" aramalarının karşılığı.
+ *
+ * Arama sonuçlarının ilk sayfasındaki sitelerin hepsinde aramayla birebir aynı
+ * adlı bir liste sayfası var; bizim kategori sayfalarımız çelik ve kaplama
+ * pirinci birlikte listelediği için bu aramaya dürüstçe karşılık veremiyordu.
+ * Bu sayfalar aynı kategori sorgusunu kullanır, üstüne malzeme süzgecini sabit
+ * uygular. MENÜDE, ana sayfa şeridinde ve panel seçimlerinde YOKTUR (CATEGORIES
+ * dışında tutulur); alt bilgiden, üst kategoriden ve rehberlerden bağlanır.
+ */
+export const MALZEME_SAYFALARI: CategoryDef[] = [
+  { slug: 'celik-kolye', title: 'Çelik Kolye', patterns: ['Kolye'], malzeme: 'celik', ust: 'kolye' },
+  { slug: 'celik-bileklik', title: 'Çelik Bileklik', patterns: ['Bileklik', 'Bilezik'], malzeme: 'celik', ust: 'bileklik' },
+  { slug: 'celik-kupe', title: 'Çelik Küpe', patterns: ['Küpe'], malzeme: 'celik', ust: 'kupe' },
+]
+
+/** Kategori + malzeme sayfaları — site haritası, llms.txt ve panel metinleri için. */
+export const LISTE_SAYFALARI: CategoryDef[] = [...CATEGORIES, ...MALZEME_SAYFALARI]
+
 export const MENU_LINKS = [
   ...CATEGORIES.map((c) => ({ href: `/kategori/${c.slug}`, label: c.title })),
   { href: '/blog', label: 'Blog' },
 ]
 
 export function getCategory(slug: string): CategoryDef | undefined {
-  return CATEGORIES.find((c) => c.slug === slug)
+  return LISTE_SAYFALARI.find((c) => c.slug === slug)
 }
 
 /** Sorguya uygulanacak filtre tanımı — Supabase tiplerinden bağımsız tutulur. */

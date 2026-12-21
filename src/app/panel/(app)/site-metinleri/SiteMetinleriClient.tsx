@@ -8,7 +8,7 @@ import MetinOner from '../_components/MetinOner'
 import MediaUpload from '../_components/MediaUpload'
 import { kategoriTanitimi } from '@/lib/metin/kategoriMetni'
 import { hediyeMetinleri, HEDIYE_VARSAYILAN } from '@/lib/metin/hediyeMetni'
-import { CATEGORIES } from '@/lib/catalog/categories'
+import { LISTE_SAYFALARI } from '@/lib/catalog/categories'
 import HeroCinema from '@/components/home/HeroCinema'
 import { SaticiPuaniKarti, SaticiPuaniSatiri } from '@/components/store/SaticiPuani'
 import {
@@ -63,10 +63,14 @@ type Grup = {
 
 const KATEGORI_TANITIM_ALANLARI: Alan[] = [
   { anahtar: 'kategori_tanitim_tum-urunler', etiket: 'Tüm ürünler', yardim: 'Tüm ürünler sayfasının başlığı altındaki tanıtım cümlesi.' },
-  ...CATEGORIES.map((c) => ({
+  // 21 Ara 2026: malzeme sayfaları (Çelik Kolye/Bileklik/Küpe) dahil — boş
+  // bırakılırsa sayfa kendi varsayılan cümlesini basar (lib/metin/kategoriRehberi).
+  ...LISTE_SAYFALARI.map((c) => ({
     anahtar: `kategori_tanitim_${c.slug}`,
     etiket: c.title,
-    yardim: `${c.title} kategorisi sayfasının başlığı altındaki tanıtım cümlesi.`,
+    yardim: c.malzeme
+      ? `${c.title} sayfasının (yalnız 316L çelik ürünler) başlığı altındaki tanıtım cümlesi.`
+      : `${c.title} kategorisi sayfasının başlığı altındaki tanıtım cümlesi.`,
   })),
 ]
 
@@ -371,7 +375,7 @@ function AlanKutusu({
           uret={() =>
             kategoriTanitimi(
               kategoriSlug,
-              CATEGORIES.find((c) => c.slug === kategoriSlug)?.title ?? alan.etiket
+              LISTE_SAYFALARI.find((c) => c.slug === kategoriSlug)?.title ?? alan.etiket
             )
           }
           onSec={(m) => onDegis(alan.anahtar, m)}

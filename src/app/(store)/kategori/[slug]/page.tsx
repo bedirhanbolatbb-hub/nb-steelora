@@ -19,7 +19,9 @@ import { fiyatKovalari, gosterilenFiyat, listeFiyatina } from '@/lib/catalog/fiy
 import { vitrinIndirimiGetir } from '@/lib/campaigns/vitrinIndirimi'
 import JsonLd from '@/components/seo/JsonLd'
 import { getSiteContent } from '@/lib/supabase/content'
-import { breadcrumbJsonLd, sayfaUstVerisi, webPageJsonLd } from '@/lib/seo'
+import { breadcrumbJsonLd, faqJsonLd, itemListJsonLd, sayfaUstVerisi, webPageJsonLd } from '@/lib/seo'
+import { kategoriRehberi, rehberDuzMetin } from '@/lib/metin/kategoriRehberi'
+import KategoriRehberi from '@/components/store/KategoriRehberi'
 
 /**
  * Kategori sayfası üst verisi (Faz 11A).
@@ -47,6 +49,7 @@ export async function generateMetadata({
   const icerik = await getSiteContent()
   const tanitim =
     (icerik[`kategori_tanitim_${slug}`] || '').trim() ||
+    kategoriRehberi(slug)?.giris ||
     kategoriTanitimi(slug, def.title)[0] ||
     `${def.title} modelleri.`
 
@@ -124,12 +127,17 @@ export default async function KategoriPage({
   const sayfa = parseInt(sp.sayfa || '1')
   // Renk haritası liste sorgusuyla birlikte istenir (lib/catalog/renkVerisi).
   const [{ data: hamUrunler }, renkHaritasi] = await Promise.all([query, renkHaritasiGetir()])
+  // 21 Ara 2026: malzeme sayfası (ör. /kategori/celik-kolye) aynı kategori
+  // sorgusunu kullanır, malzeme süzgecini SABİT uygular; malzeme seçeneği basılmaz.
+  const tabanUrunler = def.malzeme
+    ? malzemeyeGoreSuz((hamUrunler || []) as any[], def.malzeme)
+    : ((hamUrunler || []) as any[])
   // 24 Kas 2026: malzeme süzgeci (lib/catalog/listing) — ek sorgu yok.
-  const malzemeler = malzemeSecenekleri((hamUrunler || []) as any[])
+  const malzemeler = def.malzeme ? [] : malzemeSecenekleri(tabanUrunler)
   // Renk süzgeci aynı düzende (lib/catalog/renk).
-  const renkler = renkSecenekleri((hamUrunler || []) as any[], renkHaritasi)
+  const renkler = renkSecenekleri(tabanUrunler, renkHaritasi)
   const products = renkeGoreSuz(
-    malzemeyeGoreSuz((hamUrunler || []) as any[], sp.malzeme),
+    def.malzeme ? tabanUrunler : malzemeyeGoreSuz(tabanUrunler, sp.malzeme),
     renkHaritasi,
     sp.renk
   )
@@ -144,28 +152,51 @@ export default async function KategoriPage({
   // bildiriyordu, kategoriler bildirmiyordu — arama motoru sekiz kategoriyi de
   // türü belirsiz bir sayfa sayıyordu. Ad ve açıklama sayfanın kendi
   // metninden gelir; yeni cümle uydurulmaz.
+  const rehber = kategoriRehberi(slug)
   const tanitimMetni =
     (icerik[`kategori_tanitim_${slug}`] || '').trim() ||
+    rehber?.giris ||
     kategoriTanitimi(slug, def.title)[0] ||
     `${def.title} modelleri.`
+
+  // Rehber bölümü ve SSS şeması yalnız ilk sayfada: sayfalı listenin her
+  // sayfasında aynı metni basmak kendi kendini kopyalamak olurdu.
+  const ilkSayfa = !(sayfa > 1)
+  const ust = def.ust ? getCategory(def.ust) : undefined
 
   return (
     <>
       <JsonLd
-        data={webPageJsonLd({
-          tip: 'CollectionPage',
-          ad: kategoriSeoBasligi(slug, kategori),
-          aciklama: tanitimMetni,
-          path: `/kategori/${slug}`,
-        })}
+        data={{
+          ...webPageJsonLd({
+            tip: 'CollectionPage',
+            ad: kategoriSeoBasligi(slug, kategori),
+            aciklama: tanitimMetni,
+            path: `/kategori/${slug}`,
+          }),
+          // 21 Ara 2026: sayfada görünen kartlar (lib/seo itemListJsonLd).
+          mainEntity: itemListJsonLd(
+            cards.map((c) => ({ slug: String(c.product.slug), ad: String(c.product.display_title) }))
+          ),
+        }}
       />
       <JsonLd
         data={breadcrumbJsonLd([
           { name: 'Ana Sayfa', path: '/' },
           { name: 'Ürünler', path: '/urunler' },
+          ...(ust ? [{ name: ust.title, path: `/kategori/${ust.slug}` }] : []),
           { name: kategori, path: `/kategori/${slug}` },
         ])}
       />
+      {ilkSayfa && rehber && rehber.sss.length > 0 && (
+        <JsonLd
+          data={faqJsonLd({
+            path: `/kategori/${slug}`,
+            ad: rehber.h1,
+            sorular: rehber.sss.map((q) => ({ soru: q.soru, cevap: rehberDuzMetin(q.cevap) })),
+          })}
+        />
+      )}
       <ProductsClient
       cards={cards}
       total={total}
@@ -184,10 +215,12 @@ export default async function KategoriPage({
         malzeme: sp.malzeme || '',
         renk: sp.renk || '',
       }}
-      title={kategori}
-      tanitim={icerik[`kategori_tanitim_${slug}`] || undefined}
+      title={rehber?.h1 ?? kategori}
+      tanitim={icerik[`kategori_tanitim_${slug}`] || rehber?.giris || undefined}
+      baglantilar={rehber?.baglantilar}
       chips={def.chips?.map((c) => ({ value: c.value, label: c.label }))}
       />
+      {ilkSayfa && rehber && <KategoriRehberi rehber={rehber} />}
     </>
   )
 }

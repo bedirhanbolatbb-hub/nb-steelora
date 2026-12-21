@@ -1,0 +1,97 @@
+/**
+ * 21 Ara 2026 · Kategori ve malzeme sayfalarının rehber metinleri.
+ *
+ * Denetlenen: marka sesi yasakları (docs/marka-sesi.md), garanti dili,
+ * bağlantıların yalnız var olan site içi sayfalara gitmesi, malzeme
+ * sayfalarının başlık/tanıtım/meta uzunluğu.
+ */
+import { strict as assert } from 'node:assert'
+import { KATEGORI_REHBERLERI, rehberDuzMetin } from '@/lib/metin/kategoriRehberi'
+import { LISTE_SAYFALARI, MALZEME_SAYFALARI, getCategory } from '@/lib/catalog/categories'
+import { kategoriMetaAciklamasi, kategoriSeoBasligi, kategoriTanitimi } from '@/lib/metin/kategoriMetni'
+import { FREE_SHIPPING_LABEL } from '@/lib/shipping'
+import { CAYMA_SURESI_GUN } from '@/lib/legal/sozlesme'
+
+// 21 Ara 2026 itibarıyla yayında olan rehber ve seçki adresleri.
+const BLOG = [
+  'italyan-bileklik-anlami-ne-demek-neyi-simgeler', 'charm-bileklik-nedir', 'yuzuk-olcusu-nasil-belirlenir',
+  'kolye-zinciri-kac-santim-olmali', 'celik-kupe-nasil-secilir', 'en-iyi-gunluk-takilar',
+  'terletmeyen-taki-nasil-secilir', 'kararmayan-taki-nasil-anlasilir', 'celik-taki-saglikli-mi',
+  'bijuteri-ile-celik-taki-farki', 'en-iyi-suya-dayanikli-takilar', 'celik-bileklik-nasil-secilir',
+  'uzun-omurlu-kolye-nasil-secilir', 'celik-taki-kararir-mi', 'paslanmaz-celik-taki-nedir',
+  'premium-kaplama-taki-nedir', 'en-iyi-celik-taki-markalari',
+]
+const KOLEKSIYON = ['gunluk-zarafet', 'hediye-favorileri', 'statement-pieces', '316l-celik-takilar', 'charm-bileklikler', 'erkek-celik-takilar']
+const GECERLI = new Set([
+  ...BLOG.map((s) => `/blog/${s}`),
+  ...KOLEKSIYON.map((s) => `/koleksiyon/${s}`),
+  ...LISTE_SAYFALARI.map((c) => `/kategori/${c.slug}`),
+])
+
+const YASAK: [RegExp, string][] = [
+  [/!/, 'ünlem'],
+  [/\ben iyi\b/i, '"en iyi"'],
+  [/eşsiz|muhteşem|inanılmaz/i, 'kanıtlanamaz sıfat'],
+  [/\bşık\b|zarif/i, '"şık/zarif"'],
+  [/hemen|kaçırma|son şans|fırsat/i, 'baskı dili'],
+  [/garantilidir|garanti ediyoruz|asla kararmaz|hiç kararmaz|ömür boyu/i, 'garanti dili'],
+  [/tasarlıyoruz|üretiyoruz|özel tasarımımız/i, 'üretici iddiası'],
+]
+
+const BAGLANTI = /\[([^\]]+)\]\(([^)\s]*)\)/g
+let metinSayisi = 0
+let baglantiSayisi = 0
+
+for (const [slug, r] of Object.entries(KATEGORI_REHBERLERI)) {
+  assert.ok(getCategory(slug), `${slug}: rehberi var ama sayfa tanımı yok`)
+  const metinler = [
+    r.h1, r.giris ?? '', r.baslik,
+    ...r.bolumler.flatMap((b) => [b.baslik, ...b.paragraflar]),
+    ...r.sss.flatMap((q) => [q.soru, q.cevap]),
+    ...(r.baglantilar ?? []).map((b) => b.label),
+  ]
+  for (const m of metinler) {
+    metinSayisi++
+    for (const [re, ad] of YASAK) assert.ok(!re.test(m), `${slug}: ${ad} → "${m.slice(0, 80)}"`)
+    // "kararmaz" yalnız "kolay kararmaz" biçiminde (kesinlik yok).
+    for (const k of m.matchAll(/kararmaz/gi)) {
+      const once = m.slice(Math.max(0, (k.index ?? 0) - 6), k.index)
+      assert.equal(once.toLocaleLowerCase('tr-TR'), 'kolay ', `${slug}: kesin "kararmaz" → "${m.slice(0, 80)}"`)
+    }
+    for (const b of m.matchAll(BAGLANTI)) {
+      baglantiSayisi++
+      assert.ok(GECERLI.has(b[2]), `${slug}: bilinmeyen bağlantı ${b[2]}`)
+    }
+    assert.ok(!/\[[^\]]+\]\(/.test(rehberDuzMetin(m)), `${slug}: düz metinde bağlantı kaldı`)
+  }
+  for (const b of r.baglantilar ?? []) {
+    assert.ok(GECERLI.has(b.href), `${slug}: bilinmeyen kısa bağlantı ${b.href}`)
+    assert.notEqual(b.href, `/kategori/${slug}`, `${slug}: kendine bağlantı`)
+  }
+  // SSS cevapları sayfada ve şemada aynı; boş cevap yok.
+  for (const q of r.sss) assert.ok(q.soru.endsWith('?') && q.cevap.length > 40, `${slug}: eksik soru/cevap`)
+  console.log(`   ${slug.padEnd(16)} H1 "${r.h1}" · ${r.bolumler.length} bölüm · ${r.sss.length} soru`)
+}
+
+const hizmet = `${FREE_SHIPPING_LABEL}, hediye kutusu ve ${CAYMA_SURESI_GUN} gün iade.`
+for (const def of MALZEME_SAYFALARI) {
+  const r = KATEGORI_REHBERLERI[def.slug]
+  assert.ok(r, `${def.slug}: rehber yok`)
+  assert.ok(def.malzeme && def.ust && getCategory(def.ust), `${def.slug}: malzeme/üst eksik`)
+  const baslik = kategoriSeoBasligi(def.slug, def.title)
+  assert.ok(baslik.startsWith(def.title), `${def.slug}: arama başlığı "${baslik}"`)
+  assert.equal(kategoriTanitimi(def.slug, def.title)[0], r.giris, `${def.slug}: varsayılan tanıtım rehber girişiyle aynı olmalı`)
+  const meta = kategoriMetaAciklamasi(r.giris ?? '', hizmet)
+  assert.ok(meta.length <= 160 && meta.includes(FREE_SHIPPING_LABEL), `${def.slug}: meta ${meta.length} kr.`)
+  // Üst kategori malzeme sayfasına bağlanıyor (iç bağlantı).
+  const ust = KATEGORI_REHBERLERI[def.ust!]
+  assert.ok(ust?.baglantilar?.some((b) => b.href === `/kategori/${def.slug}`), `${def.ust}: ${def.slug} bağlantısı yok`)
+  console.log(`   ${def.slug.padEnd(16)} "${baslik}" · meta ${meta.length} kr.`)
+}
+
+// Kolye/küpe/yüzük kaplama pirinç de listeliyor: başlıkta "Çelik" yazmamalı.
+for (const s of ['kolye', 'kupe', 'yuzuk']) {
+  assert.ok(!/çelik/i.test(kategoriSeoBasligi(s, s)), `${s}: karışık malzemeli sayfanın başlığında "çelik"`)
+}
+
+console.log(`✓ ${Object.keys(KATEGORI_REHBERLERI).length} rehber, ${metinSayisi} metin, ${baglantiSayisi} bağlantı denetlendi`)
