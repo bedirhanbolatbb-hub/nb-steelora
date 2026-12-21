@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation'
 import { X } from 'lucide-react'
 import { useUyelikTesviki } from './UyelikTesvikContext'
 import { useOturumVar } from '@/hooks/useOturumVar'
+import { useCart } from '@/hooks/useCart'
 import { uyelikTesvikCumlesi } from '@/lib/campaigns/uyelikTesviki'
 
 const ANAHTAR = 'nb_hosgeldin_karti'
@@ -25,11 +26,14 @@ const GIZLI_YOLLAR = /^\/(kayit|giris|odeme|sepet|hesabim|siparis|sifre|auth|pan
 export default function HosGeldinKarti() {
   const tesvik = useUyelikTesviki()
   const oturum = useOturumVar()
+  // Sepeti dolu misafire teklif sepetin içinde söylenir; kart, açık sepetin
+  // üstüne binip "Ödemeye geç" düğmesini örtüyordu (22 Ara 2026).
+  const sepetDolu = useCart((s) => s.items.length > 0)
   const yol = usePathname() || '/'
   const [acik, setAcik] = useState(false)
 
   useEffect(() => {
-    if (!tesvik || oturum || GIZLI_YOLLAR.test(yol)) return
+    if (!tesvik || oturum || sepetDolu || GIZLI_YOLLAR.test(yol)) return
     try {
       if (window.localStorage.getItem(ANAHTAR)) return
     } catch {
@@ -40,9 +44,9 @@ export default function HosGeldinKarti() {
       if (rizaVar) setAcik(true)
     }, 10000)
     return () => window.clearTimeout(t)
-  }, [tesvik, oturum, yol])
+  }, [tesvik, oturum, sepetDolu, yol])
 
-  if (!acik || !tesvik || oturum || GIZLI_YOLLAR.test(yol)) return null
+  if (!acik || !tesvik || oturum || sepetDolu || GIZLI_YOLLAR.test(yol)) return null
 
   const kapat = () => {
     try {

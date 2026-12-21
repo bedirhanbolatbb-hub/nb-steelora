@@ -242,21 +242,23 @@ export async function musteriDurumu(
     // Ödenmemiş (pending), iptal ve iade edilmiş siparişler hakkı düşürmez.
     // Üyede hem hesaba bağlı hem aynı e-postayla verilmiş misafir siparişleri
     // sayılır.
-    let sorgu = supabase
-      .from('orders')
-      .select('id')
-      .not('status', 'in', '(pending,cancelled,refunded,failed)')
-      .limit(1)
+    //
+    // 22 Ara 2026: hesap ve e-posta AYRI sorgularla bakılır. Eskiden tek bir
+    // `or(...)` metnine yazılıyordu; e-postadaki virgül, parantez ve joker
+    // karakterler (% _ *) süzgecin anlamını değiştirebiliyordu.
+    const sipariste = () =>
+      supabase
+        .from('orders')
+        .select('id')
+        .not('status', 'in', '(pending,cancelled,refunded,failed)')
+        .limit(1)
     const eposta = (params.eposta ?? '').trim()
-    const epostaGuvenli = eposta && !/[,()]/.test(eposta)
-    if (params.userId && epostaGuvenli) {
-      sorgu = sorgu.or(`user_id.eq.${params.userId},guest_email.ilike.${eposta}`)
-    } else if (params.userId) sorgu = sorgu.eq('user_id', params.userId)
-    else if (epostaGuvenli) sorgu = sorgu.ilike('guest_email', eposta)
-    else return { uyeMi, oncekiTeslimatVar: false }
-
-    const { data } = await sorgu
-    oncekiTeslimatVar = Boolean(data?.length)
+    const epostaDeseni = eposta && !eposta.includes('*') ? eposta.replace(/[\\%_]/g, '\\$&') : null
+    const sonuclar = await Promise.all([
+      params.userId ? sipariste().eq('user_id', params.userId) : null,
+      epostaDeseni ? sipariste().ilike('guest_email', epostaDeseni) : null,
+    ])
+    oncekiTeslimatVar = sonuclar.some((r) => Boolean(r?.data?.length))
   } catch {
     // Sorgu başarısızsa müşteri lehine davran: ilk alışveriş sayılır.
   }

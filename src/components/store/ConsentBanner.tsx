@@ -175,7 +175,7 @@ export default function ConsentBanner() {
       ref={bantRef}
       role="dialog"
       aria-label="Çerez tercihleri"
-      className="fixed inset-x-0 bottom-0 z-[60] border-t border-line bg-bg motion-safe:animate-[nbConsentIn_.28s_ease-out]"
+      className="cerez-bandi fixed inset-x-0 bottom-0 z-[60] border-t border-line bg-bg motion-safe:animate-[nbConsentIn_.28s_ease-out]"
     >
       <div
         className={

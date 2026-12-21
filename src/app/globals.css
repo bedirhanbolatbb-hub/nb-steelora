@@ -516,6 +516,16 @@ body[data-overlay='open'] .whatsapp-fab {
   display: none;
 }
 
+/* Hoş geldiniz kartı (z-55) ve çerez bandı (z-60) açık sepetin (z-50) üstünde
+   kalıyor, "Ödemeye geç" düğmesini örtüyordu (22 Ara 2026). Katman kapanınca
+   bant olduğu gibi geri gelir; karar verilmeden ek ölçüm başlamaz. */
+body[data-overlay='open'] .hosgeldin-karti {
+  display: none;
+}
+body[data-overlay='open'] .cerez-bandi {
+  visibility: hidden;
+}
+
 /* WhatsApp düğmesinin dikey yeri TEK bir transform'da toplanır: çerez bandı
    yüksekliği + yapışkan çubuk payı. Eskiden çerez bandı `bottom` değerini
    değiştiriyordu; düğme 139px sıçrıyor ve bu düzen kayması olarak sayılıyordu

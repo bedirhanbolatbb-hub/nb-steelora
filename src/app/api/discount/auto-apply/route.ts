@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { cokFazlaIstek, hizSiniri, istekKimligi } from '@/lib/guvenlik/hizSiniri'
+import { oturumKimligi } from '@/lib/auth/oturumKimligi'
 import { createServiceClient } from '@/lib/supabase/service'
 import { sepetOzetiHesapla, musteriDurumu } from '@/lib/campaigns/sepetOzeti'
 import { ilkSiparisDuyurusu } from '@/lib/campaigns/ilkSiparisKuponu'
@@ -46,17 +47,21 @@ export async function POST(request: Request) {
   }
 
   const supabase = createServiceClient()
-  const musteri = await musteriDurumu(supabase, {
-    userId: typeof body?.userId === 'string' ? body.userId : null,
-    eposta: typeof body?.eposta === 'string' ? body.eposta : null,
-  })
+  // 22 Ara 2026: üyelik OTURUMDAN çözülür — kart ve havale uçlarıyla aynı yol.
+  // Eskiden gövdedeki `userId` bekleniyordu ama hiçbir ekran göndermiyordu:
+  // "yalnız üyelere" kampanyası başlayınca ekran tam fiyatı gösterdi, ödeme
+  // uçları indirimli tutarı hesapladı ve üyenin her denemesi 409 ile döndü.
+  // Gövdeden kimlik okunmaz: istemci üyelik iddia edemez.
+  const oturum = await oturumKimligi()
+  const eposta = oturum.eposta ?? (typeof body?.eposta === 'string' ? body.eposta.trim() : null)
+  const musteri = await musteriDurumu(supabase, { userId: oturum.userId, eposta })
 
   const { ozet, kodHatasi, kuponDurumu, kalemler, gecersizler } = await sepetOzetiHesapla(supabase, {
     items,
     kod,
     // Kişiye özel kuponun sahiplik kontrolü için: kupon yalnız kendi
     // adresinde çalışır.
-    musteriEpostasi: typeof body?.eposta === 'string' ? body.eposta : null,
+    musteriEpostasi: eposta,
     musteri,
   })
   // Kupon kutusunun altında gösterilecek hatırlatma. Otomatik bir vitrin

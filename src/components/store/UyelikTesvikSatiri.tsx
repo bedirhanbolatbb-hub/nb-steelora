@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { useUyelikTesviki } from './UyelikTesvikContext'
+import { useOturumVar } from '@/hooks/useOturumVar'
 import { uyelikTesvikCumlesi } from '@/lib/campaigns/uyelikTesviki'
 
 /**
@@ -21,7 +22,9 @@ export default function UyelikTesvikSatiri({
   gizliyseGosterme?: boolean
 }) {
   const tesvik = useUyelikTesviki()
-  if (!tesvik || gizliyseGosterme) return null
+  // Üyeye "üye olun" denmez; indirimi zaten sepette uygulanır (22 Ara 2026).
+  const oturum = useOturumVar()
+  if (!tesvik || gizliyseGosterme || oturum) return null
 
   const cumle = uyelikTesvikCumlesi(tesvik, baglam)
 

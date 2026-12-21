@@ -446,7 +446,7 @@ export async function PATCH(
   try {
     const { data: order } = await service
       .from('orders')
-      .select('order_number, guest_email, total, payment_refunded_at, iyzico_payment_id')
+      .select('order_number, guest_email, total, payment_refunded_at, iyzico_payment_id, metadata')
       .eq('id', row.order_id)
       .maybeSingle()
     if (order) {
