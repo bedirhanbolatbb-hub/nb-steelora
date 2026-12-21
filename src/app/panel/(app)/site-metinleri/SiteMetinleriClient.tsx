@@ -171,6 +171,13 @@ const GRUPLAR: Grup[] = [
     alanlar: [
       { anahtar: 'instagram_url', etiket: 'Instagram', yardim: 'Tam adres. Örnek: https://instagram.com/nbsteelora' },
       { anahtar: 'tiktok_url', etiket: 'TikTok', yardim: 'Tam adres. Örnek: https://www.tiktok.com/@nbsteelora' },
+      { anahtar: 'pinterest_url', etiket: 'Pinterest', yardim: 'Tam adres. Örnek: https://tr.pinterest.com/nbsteelora' },
+      {
+        anahtar: 'pinterest_dogrulama',
+        etiket: 'Pinterest doğrulama kodu',
+        yardim:
+          'Pinterest → Ayarlar → Sahiplenilen hesaplar → web sitesi → HTML etiketi seçeneğindeki content değeri (yalnız harf ve rakam). Sitenin sayfalarına görünmez bir etiket olarak eklenir.',
+      },
       { anahtar: 'facebook_url', etiket: 'Facebook', yardim: 'Tam adres.' },
       { anahtar: 'x_url', etiket: 'X', yardim: 'Tam adres.' },
     ],

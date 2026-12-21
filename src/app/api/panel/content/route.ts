@@ -9,7 +9,7 @@ import { vitriniYenile } from '@/lib/cache/vitrin'
  * ilk kayıtta oluşturulur; geri kalan her anahtar için kural aynı: anahtar
  * mevcutsa yazar, yeni anahtar üretmez (yazım hatası tabloyu kirletmesin).
  */
-const ILK_KAYITTA_OLUSUR = new Set<string>(['tiktok_url', ...Object.values(SATICI_PUANI_ANAHTARLARI)])
+const ILK_KAYITTA_OLUSUR = new Set<string>(['tiktok_url', 'pinterest_url', 'pinterest_dogrulama', ...Object.values(SATICI_PUANI_ANAHTARLARI)])
 
 /** Site metni güncelleme — anahtar mevcutsa yazar, yeni anahtar üretmez. */
 export async function PATCH(request: Request) {

@@ -15,6 +15,19 @@ import { KadrajSaglayici } from '@/components/store/KadrajContext'
 import { kadrajAyariniOku } from '@/lib/gorsel/kadrajAyari'
 import { SaticiPuaniSaglayici } from '@/components/store/SaticiPuaniContext'
 import { saticiPuaniOku } from '@/lib/metin/saticiPuani'
+import type { Metadata } from 'next'
+
+/**
+ * Pinterest site doğrulaması (21 Ara 2026). Kod panelden girilir (Site
+ * Metinleri → Sosyal hesaplar → Pinterest doğrulama kodu); yeni yayın
+ * gerektirmez. Boşsa ya da biçimi tutmuyorsa etiket basılmaz. Veri vitrinin
+ * ortak önbelleğinden gelir (getLayoutData) — ek sorgu yok.
+ */
+export async function generateMetadata(): Promise<Metadata> {
+  const { content } = await getLayoutData()
+  const kod = (content.pinterest_dogrulama || '').trim()
+  return /^[a-z0-9]{16,64}$/i.test(kod) ? { other: { 'p:domain_verify': kod } } : {}
+}
 
 export default async function StoreLayout({
   children,

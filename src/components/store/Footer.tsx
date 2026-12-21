@@ -91,6 +91,15 @@ export default function Footer({
       ),
     },
     {
+      // 21 Ara 2026: Pinterest mağaza hesabı (takı aramalarında Pinterest
+      // sayfaları Google'ın ilk sıralarında çıkıyor).
+      label: 'Pinterest',
+      href: (content.pinterest_url || '').trim(),
+      icon: (
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><path d="M10.6 17.6l1.5-6.8"/><path d="M9.3 12.7c-.3-.5-.5-1.1-.5-1.7 0-2 1.6-3.6 3.7-3.6 1.9 0 3.3 1.3 3.3 3.1 0 2.1-1.1 3.8-2.6 3.8-.9 0-1.5-.7-1.3-1.5"/></svg>
+      ),
+    },
+    {
       label: 'TikTok',
       href: (content.tiktok_url || '').trim(),
       icon: (
