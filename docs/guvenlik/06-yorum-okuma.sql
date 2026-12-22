@@ -1,4 +1,5 @@
 -- 06 — Değerlendirme tablosunun dışarıdan okunması kapatılır (22 Ara 2026).
+-- ÇALIŞTIRILDI: 22 Ara 2026 ~10.45, canlı veritabanı, BB onayıyla ("Evet").
 --
 -- SORUN: "Anyone can read approved reviews" kuralı onaylı satırı BÜTÜN
 -- kolonlarıyla açıyor: yazanın e-postası (guest_email) ve tam adı dahil.

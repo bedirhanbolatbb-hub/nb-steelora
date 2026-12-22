@@ -115,9 +115,10 @@ const IDDIA_DESENLERI: [RegExp, string][] = [
   [/\s+ve\s+(figürlü|detaylı)(?=[\s,.]|$)/gi, ' $1'],
   [/\bitalyan\b/g, 'İtalyan'],
   // Ad ve bilgi tablosu "Altın rengi" yazar; "gold" altın kaplama sanılabiliyordu (360 ürün).
-  [/,\s*gold(?=[\s,.;]|$)/gi, ', altın rengi'],
+  // "gold renk" önce: yalın "gold" önce çevrilince setlerde "altın rengi renk" kalıyordu.
   [/(^|[\s,])gold renk(?=[\s,.;]|$)/gi, '$1altın rengi'],
   [/(^|[\s,])gümüş renk(?=[\s,.;]|$)/gi, '$1gümüş rengi'],
+  [/,\s*gold(?=[\s,.;]|$)/gi, ', altın rengi'],
 ]
 
 export function iddiaTemizle(line: string): string {

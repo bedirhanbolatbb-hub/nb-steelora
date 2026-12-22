@@ -1,4 +1,5 @@
 -- 08 · Dışarıdan ve üye oturumuyla okuma/yazma: yalnız sitenin kullandığı kadar (22 Ara 2026)
+-- ÇALIŞTIRILDI: 22 Ara 2026 ~10.45, canlı veritabanı, BB onayıyla ("Evet").
 --
 -- KUSUR 1: üye, siparişinin `metadata` alanını veritabanı arayüzünden okuyabiliyor;
 --          orada mağazanın kendi sipariş notları ve ödeme izi duruyor.

@@ -21,8 +21,13 @@ import { plainText, truncate } from '@/lib/seo'
  *   · Kargo, iade, kampanya, mağaza bilgisi yazılmaz (Google ürün veri şartnamesi).
  */
 
-/** Kendi şablonumuz mu? Değilse metin beslemeye alınmaz. */
-const SABLON = /(?:^|>|\n)\s*(?:Set içeriği|Ürün bilgileri|Kullanım ve bakım):?\s*(?:<|\n|$)/i
+/**
+ * Kendi şablonumuz mu? Değilse metin beslemeye alınmaz. Başlık HTML'de kendi
+ * paragrafında, düz metinde ";" ile ayrılmış satırda durur (Trendyol ürün
+ * sayfasının ilk sekmesi yalnız düz metni gösteriyor; 22 Ara 2026'dan beri
+ * ilanlar düz metinle güncelleniyor).
+ */
+const SABLON = /(?:^|>|\n|;)\s*(?:Set içeriği|Ürün bilgileri|Kullanım ve bakım):?\s*(?:<|\n|;|$)/i
 
 /** Ürünü anlatmayan cümleler: kutu, seçenek yönlendirmesi; malzeme ve renk alanlardan kurulur. */
 const ATILAN = [

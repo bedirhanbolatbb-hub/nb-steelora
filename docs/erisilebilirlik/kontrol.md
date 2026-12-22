@@ -40,3 +40,4 @@ yol. Sonuç tarihiyle bu dosyanın sonuna yazılır.
 
 | tarih | sınanan | sonuç |
 |---|---|---|
+| 22 Ara 2026 | klavye yolu, %200 yazı, 320 px, yavaş bağlantı | geçti; ekran okuyucu henüz denenmedi (son gün Haziran 2027) |

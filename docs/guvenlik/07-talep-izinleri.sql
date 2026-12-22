@@ -1,4 +1,5 @@
 -- 07 · İade/iptal talebi tablosu: üye doğrudan satır ekleyemez (22 Ara 2026)
+-- ÇALIŞTIRILDI: 22 Ara 2026 ~10.45, canlı veritabanı, BB onayıyla ("Evet").
 --
 -- KUSUR: "Users can insert own requests" politikası, üyenin veritabanı arayüzünden
 -- kendi siparişine istediği DURUMDA talep eklemesine izin veriyordu. 14 gün, tek
