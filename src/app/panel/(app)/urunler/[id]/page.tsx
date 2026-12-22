@@ -5,7 +5,7 @@ import { createServiceClient } from '@/lib/supabase/service'
 import { modelKoduKolonuVar } from '@/lib/catalog/urunKodlari'
 import UrunDetayClient from './UrunDetayClient'
 import VitrinKadraji from './VitrinKadraji'
-import { KADRAJ_ANAHTARI, KADRAJ_KAPALI_ANAHTARI, kadrajAyariniOku } from '@/lib/gorsel/kadrajAyari'
+import { KADRAJ_ANAHTARI, ODAK_ANAHTARI, gorselKimligi, odakHaritasi } from '@/lib/gorsel/vitrinOdagi'
 
 export const metadata: Metadata = { title: 'Ürün düzenle' }
 export const dynamic = 'force-dynamic'
@@ -57,12 +57,12 @@ export default async function PanelUrunDetayPage({
 
   if (!p) notFound()
 
-  // Faz 35: vitrin kadrajı ayarı (genel + bu ürün)
+  // Vitrin kadrajı: genel anahtar + bu fotoğrafın değeri
   const { data: kadrajSatirlari } = await supabase
     .from('site_content')
     .select('key, value')
-    .in('key', [KADRAJ_ANAHTARI, KADRAJ_KAPALI_ANAHTARI])
-  const kadraj = kadrajAyariniOku(Object.fromEntries((kadrajSatirlari ?? []).map((r) => [r.key, r.value])))
+    .in('key', [KADRAJ_ANAHTARI, ODAK_ANAHTARI])
+  const kadraj = Object.fromEntries((kadrajSatirlari ?? []).map((r) => [r.key, r.value ?? '']))
   const ilkGorsel =
     ((p.override_images as string[] | null) ?? [])[0] ?? ((p.trendyol_images as string[] | null) ?? [])[0] ?? null
 
@@ -70,10 +70,9 @@ export default async function PanelUrunDetayPage({
     <UrunDetayClient
       kadrajKarti={
         <VitrinKadraji
-          urunId={p.id}
           gorsel={ilkGorsel}
-          genelAcik={kadraj.acik}
-          urundeKapali={kadraj.kapaliIdler.includes(p.id)}
+          genelAcik={kadraj[KADRAJ_ANAHTARI] !== 'kapali'}
+          odak={odakHaritasi(kadraj[ODAK_ANAHTARI])[gorselKimligi(ilkGorsel) ?? '']}
         />
       }
       urun={{

@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { createServiceClient } from '@/lib/supabase/service'
+import { okunmusOlmali } from '@/lib/panel/veri'
 import { uyeleriGetir } from '@/lib/uyeler/liste'
 import UyelerClient, { type Satir } from './UyelerClient'
 
@@ -12,7 +13,9 @@ export default async function PanelUyelerPage() {
 
   // Sipariş sayısı e-posta üzerinden eşleşir: sipariş tablosunda üye kimliği
   // tutulmuyor, misafir çıkış da aynı adresle yapılabiliyor.
-  const { data: siparisler } = await supabase.from('orders').select('guest_email, total, status')
+  const siparisSonuc = await supabase.from('orders').select('guest_email, total, status')
+  okunmusOlmali(siparisSonuc)
+  const siparisler = siparisSonuc.data
   const siparisOzet = new Map<string, { adet: number; ciro: number }>()
   for (const o of siparisler ?? []) {
     const e = (o as any).guest_email?.toLowerCase()

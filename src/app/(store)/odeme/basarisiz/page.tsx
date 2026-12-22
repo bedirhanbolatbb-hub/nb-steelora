@@ -1,36 +1,59 @@
 import Link from 'next/link'
+import { redirect } from 'next/navigation'
+import KartDenemesiniSil from '@/components/store/odeme/KartDenemesiniSil'
 import { dugmeSinifi } from '@/components/ui/Button'
 import { Clock, XCircle } from 'lucide-react'
+import { whatsappUrl } from '@/lib/contact'
+import type { SiparisSatiri } from '@/lib/orders/siparisTipi'
+import { createServiceClient } from '@/lib/supabase/service'
 import { bankaYanitiAciklamasi } from '@/lib/tosla/bankaYaniti'
+import { KART_SIPARIS_DESENI } from '@/lib/tosla/ortak'
+
+export const dynamic = 'force-dynamic'
+
+async function siparisiOku(no: string): Promise<Pick<SiparisSatiri, 'status' | 'metadata'> | null> {
+  try {
+    const { data } = await createServiceClient()
+      .from('orders')
+      .select('status, metadata')
+      .eq('order_number', no)
+      .maybeSingle()
+    return data as Pick<SiparisSatiri, 'status' | 'metadata'> | null
+  } catch {
+    return null
+  }
+}
 
 /**
  * Kartla ödeme sonucu (12 Kas 2026 · Tosla).
  *
  * İki ayrı durum, iki ayrı söz:
  *  - Banka reddetti / ödeme tamamlanmadı → "tekrar deneyin".
- *  - `durum=kontrol` → ödeme alınmış OLABİLİR (dönüş yarıda kaldı, sorgu
- *    cevap vermedi, tutar incelemede). Müşteriye "tekrar deneyin" denirse
- *    ikinci kez ödeyebilir; bu yüzden "kontrol ediyoruz, size yazacağız"
- *    denir. Gecelik süpürge siparişi Tosla'ya yeniden sorar.
+ *  - Sonuç belirsiz (dönüş yarıda kaldı, sorgu cevap vermedi, tutar
+ *    incelemede) → ödeme alınmış OLABİLİR. "Tekrar deneyin" denirse müşteri
+ *    ikinci kez ödeyebilir; bu yüzden önce sonucu kontrol etmesi istenir.
  *
- * `neden` bankanın mesajıdır (Tosla'dan gelir, 120 karakterle sınırlı);
- * React metni kaçırarak basar.
+ * 22 Ara 2026: karar ve bankanın yanıtı sipariş KAYDINDAN okunur (metadata.kart).
+ * Eskiden adresle taşınıyordu: herkes mağaza adına metin bastırabiliyordu.
+ * Kontrol ekranı müşteriyi ertesi sabaha kadar bekletiyor, hiç gitmeyen bir
+ * e-postayı da vaat ediyordu; artık sonucu o anda soran düğme var.
  */
 export default async function BasarisizPage({
   searchParams,
 }: {
-  searchParams: Promise<{ durum?: string; neden?: string; siparis?: string; kod?: string }>
+  searchParams: Promise<{ durum?: string; siparis?: string }>
 }) {
-  const { durum, neden, siparis, kod } = await searchParams
-  const kontrol = durum === 'kontrol'
-  const siparisNo = siparis && /^NBS-\d{13}$/.test(siparis) ? siparis : null
-  const bankaNedeni = !kontrol && neden ? neden.slice(0, 120) : null
-  const bankaKodu = !kontrol && kod && /^[0-9A-Za-z]{1,4}$/.test(kod) ? kod : null
-  // 21 Kas 2026: bankanın İngilizce kısa yanıtı ("Transaction is not valid.")
-  // müşteriye ne yapacağını söylemiyordu; Türkçe açıklama önce gelir.
-  const aciklama = !kontrol ? bankaYanitiAciklamasi(bankaKodu, bankaNedeni) : null
+  const { durum, siparis } = await searchParams
+  const siparisNo = typeof siparis === 'string' && KART_SIPARIS_DESENI.test(siparis) ? siparis : null
+  const order = siparisNo ? await siparisiOku(siparisNo) : null
+  const kart = order?.metadata?.kart ?? null
+  if (siparisNo && order && !['pending', 'cancelled'].includes(String(order.status))) {
+    redirect(`/siparis-tamamlandi?siparis=${siparisNo}&odeme=kart`)
+  }
 
-  if (kontrol) {
+  const reddedildi = kart?.durum === 'basarisiz'
+  const inceleme = kart?.durum === 'inceleme'
+  if (!reddedildi && order?.status !== 'cancelled' && (durum === 'kontrol' || kart)) {
     return (
       <div className="max-w-lg mx-auto px-4 py-20 text-center">
         <div className="w-16 h-16 bg-amber-50 rounded-full flex items-center justify-center mx-auto mb-6">
@@ -38,37 +61,56 @@ export default async function BasarisizPage({
         </div>
         <h1 className="font-heading text-[32px] text-ink mb-3">Ödemeniz Kontrol Ediliyor</h1>
         <p className="text-[15px] font-body text-ink-soft mb-4 leading-relaxed">
-          Ödemenizin sonucunu bankadan henüz kesin olarak alamadık. Lütfen tekrar ödeme
-          yapmayın: kartınızdan çekim yapıldıysa siparişiniz onaylanır ve size e-posta
-          göndeririz. Çekim yapılmadıysa da e-postayla bilgilendiririz.
+          {inceleme
+            ? 'Ödemenizin sonucunu inceliyoruz. Yeni bir ödeme yapmayın; sonucu öğrenmek için sipariş numaranızla bize yazabilirsiniz.'
+            : `Ödemenizin sonucunu bankadan henüz alamadık. ${
+                siparisNo ? 'Birkaç saniye bekleyip aşağıdaki düğmeyle yeniden kontrol edin. ' : ''
+              }Ödemeyi tamamladıysanız yeniden ödemeyin; sonuç gelince siparişiniz onaylanır ve size e-posta göndeririz. Tamamlamadan çıktıysanız sepetinizden yeniden sipariş verebilirsiniz.`}
         </p>
         {siparisNo && (
           <p className="text-[13px] font-body text-ink-soft mb-8">
             Sipariş numaranız: <span className="font-mono text-ink">{siparisNo}</span>
           </p>
         )}
-        <div className="flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center">
-          <Link
-            prefetch={false}
-            href="/iletisim"
+        <div className="mx-auto flex max-w-[340px] flex-col items-stretch gap-3">
+          {siparisNo && !inceleme && (
+            /* Düz bağlantı: bankaya soran uç, önceden yüklenmemeli. */
+            <a
+              href={`/api/payment/tosla-donus?OrderId=${siparisNo}`}
+              className={dugmeSinifi('primary', 'md')}
+            >
+              Sonucu şimdi kontrol et
+            </a>
+          )}
+          <a
+            href={whatsappUrl(siparisNo ? `Ödememin sonucunu öğrenmek istiyorum. Sipariş numaram: ${siparisNo}` : undefined)}
+            target="_blank"
+            rel="noopener noreferrer"
             className={dugmeSinifi('outline', 'md')}
           >
-            Bize Ulaşın
-          </Link>
+            WhatsApp&apos;tan yazın
+          </a>
           <Link
             prefetch={false}
             href="/urunler"
             className={dugmeSinifi('ghost', 'md', 'underline underline-offset-4')}
           >
-            Alışverişe Dön
+            Alışverişe devam et
           </Link>
         </div>
       </div>
     )
   }
 
+  // 21 Kas 2026: bankanın İngilizce kısa yanıtı ("Transaction is not valid.")
+  // müşteriye ne yapacağını söylemiyordu; Türkçe açıklama önce gelir.
+  const bankaNedeni = kart?.banka_mesaji ?? null
+  const bankaKodu = kart?.banka_kodu ?? null
+  const aciklama = bankaYanitiAciklamasi(bankaKodu, bankaNedeni)
+
   return (
     <div className="max-w-lg mx-auto px-4 py-20 text-center">
+      {(reddedildi || order?.status === 'cancelled') && <KartDenemesiniSil />}
       <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-6">
         <XCircle size={32} className="text-red-600" />
       </div>
@@ -76,7 +118,7 @@ export default async function BasarisizPage({
         Ödeme Başarısız
       </h1>
       <p className="text-[15px] font-body text-ink-soft mb-3 leading-relaxed">
-        Ödeme işlemi tamamlanamadı; kartınızdan çekim yapılmadı. Kart bilgilerinizi kontrol
+        Ödeme işlemi tamamlanamadı{reddedildi ? '; kartınızdan çekim yapılmadı' : ''}. Kart bilgilerinizi kontrol
         edip tekrar deneyebilir, farklı bir kart kullanabilir ya da havale/EFT ile ödeyebilirsiniz.
       </p>
       {aciklama && (
@@ -105,12 +147,24 @@ export default async function BasarisizPage({
         >
           Havale / EFT ile öde
         </Link>
+        <a
+          href={whatsappUrl(
+            siparisNo
+              ? `Kartla ödeme yapamadım. Sipariş numaram: ${siparisNo}`
+              : 'Kartla ödeme yapamadım, yardımcı olur musunuz?'
+          )}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={dugmeSinifi('ghost', 'md', 'underline underline-offset-4')}
+        >
+          Yardım için WhatsApp&apos;tan yazın
+        </a>
         <Link
           prefetch={false}
           href="/urunler"
           className={dugmeSinifi('ghost', 'md', 'underline underline-offset-4')}
         >
-          Alışverişe Dön
+          Alışverişe devam et
         </Link>
       </div>
     </div>

@@ -4,7 +4,8 @@ import { createServiceClient } from '@/lib/supabase/service'
 import { getBlurDataURL } from '@/lib/blur'
 import { varyantUret } from '@/lib/gorselVaryant'
 import { CATEGORIES } from '@/lib/catalog/categories'
-import { vitriniYenile } from '@/lib/cache/vitrin'
+import { anaSayfaTazele } from '@/lib/cache/vitrin'
+import { slaytGunuOku } from '@/lib/home/slaytGunu'
 
 // Kayıt anında her görsel için beş kopya üretilir (lib/gorselVaryant).
 export const maxDuration = 60
@@ -22,7 +23,6 @@ export async function POST(request: Request) {
   if (!(await isAdminRequest())) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
-  after(vitriniYenile) // yalnız yetkili istekte: vitrin önbelleğini yanıt sonrası tazeler (lib/cache/vitrin)
 
   const body = await request.json().catch(() => null)
   const gelen = body?.slides
@@ -98,6 +98,15 @@ export async function POST(request: Request) {
       uyarilar.push(`Slayt ${i + 1}: kategori tanınmadı — link üretilmez`)
     }
 
+    if (target_type === 'url' && target_value && !/^(\/|https:\/\/)/.test(target_value)) {
+      uyarilar.push(`Slayt ${i + 1}: adres / ya da https:// ile başlamalı — link üretilmez`)
+    }
+    const baslangic = slaytGunuOku(s?.baslangic)
+    const bitis = slaytGunuOku(s?.bitis)
+    if (baslangic && bitis && bitis < baslangic) {
+      return NextResponse.json({ error: `Slayt ${i + 1}: son gün ilk günden önce olamaz` }, { status: 400 })
+    }
+
     const image_blur = eskiBlur.get(image_url) ?? (await getBlurDataURL(image_url))
     const image_varyant = eskiVaryant.get(image_url) ?? (await varyantUret(image_url))
     // Kadraj odağı (Faz 12): fotoğrafta takının durduğu yer. Ölçülen kusur:
@@ -136,6 +145,8 @@ export async function POST(request: Request) {
       target_type,
       target_value,
       is_active: s?.is_active !== false,
+      baslangic,
+      bitis,
     })
   }
 
@@ -149,5 +160,6 @@ export async function POST(request: Request) {
         .insert({ section: 'hero_slides', product_ids: [], payload: { slides }, updated_at: new Date().toISOString() })
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  after(anaSayfaTazele) // yalnız başarılı kayıttan sonra; bu kayıtlar yalnız ana sayfada görünür
   return NextResponse.json({ ok: true, uyarilar })
 }

@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, useCallback, useContext, useSyncExternalStore } from 'react'
+import { createContext, useCallback, useContext, useMemo, useSyncExternalStore } from 'react'
 import type { VitrinIndirimi } from '@/lib/campaigns/vitrinIndirimi'
 
 const Kampanya = createContext<VitrinIndirimi | null>(null)
@@ -16,8 +16,15 @@ export function KampanyaSaglayici({
   // 14 Kas 2026: sayfalar önbellekten geldiği için kampanya bitişi burada
   // izlenir — bitiş anı geçince indirim kartlardan, sepet panelinden ve ürün
   // fiyatından aynı anda düşer (ödeme zaten sunucuda hesaplanıyor).
+  // Yanındaki üyelik teklifinin (`uyelik`) bitişi ayrıdır; biri biterse öteki kalır.
   const bitti = useBittiMi(indirim?.bitis ?? null)
-  return <Kampanya.Provider value={bitti ? null : indirim}>{children}</Kampanya.Provider>
+  const uyelikBitti = useBittiMi(indirim?.uyelik?.bitis ?? null)
+  const gecerli = useMemo(() => {
+    const uyelik = uyelikBitti ? null : (indirim?.uyelik ?? null)
+    if (!indirim || bitti) return uyelik
+    return uyelik === indirim.uyelik ? indirim : { ...indirim, uyelik }
+  }, [indirim, bitti, uyelikBitti])
+  return <Kampanya.Provider value={gecerli}>{children}</Kampanya.Provider>
 }
 
 export function useVitrinIndirimi() {

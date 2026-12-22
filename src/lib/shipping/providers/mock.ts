@@ -24,7 +24,8 @@ import type {
 const DURUM_ESLEME: Record<string, KargoDurumu> = {
   draft: 'hazirlaniyor',
   ready: 'hazirlaniyor',
-  created: 'kargoya_verildi',
+  // Gerçek sağlayıcıdaki gibi: etiket basıldı, paket hâlâ mağazada.
+  created: 'hazirlaniyor',
   in_transit: 'yolda',
   out_for_delivery: 'dagitimda',
   delivered: 'teslim_edildi',
@@ -142,7 +143,7 @@ export class MockProvider implements CarrierProvider {
       firmaSlug: firma.firmaSlug,
       fiyat: secili.fiyat,
       takipKodu,
-      durum: 'kargoya_verildi',
+      durum: this.mapStatus('created'),
       durumHam: 'created',
     }
   }

@@ -2,13 +2,13 @@ import { NextResponse } from 'next/server'
 import { isAdminRequest } from '@/lib/admin/requireAdmin'
 import { createServiceClient } from '@/lib/supabase/service'
 import { getCarrierProvider } from '@/lib/shipping/providers'
-import { gonderiKaydet, gonderiGetir } from '@/lib/shipping/shipments'
+import { gonderiGetir, gonderiGuncelle, gonderiKaydet } from '@/lib/shipping/shipments'
 import { bolgeEslestir } from '@/lib/shipping/geo'
 
 /**
- * Gönderi oluşturma (panel).
- * Sipariş durumu ve mail tetikleri BURADA çalışmaz — panel gönderiyi
- * oluşturduktan sonra mevcut /api/admin/orders/[id] ucunu çağırır.
+ * Gönderi oluşturma (panel). Ödemesi alınmış sipariş "Hazırlanıyor"a geçer;
+ * sonrasını kargo olayı ilerletir (lib/orders/otomatikDurum), müşteri postaları
+ * da oradan gider.
  */
 export async function POST(request: Request) {
   if (!(await isAdminRequest())) {
@@ -22,7 +22,7 @@ export async function POST(request: Request) {
   const supabase = createServiceClient()
   const { data: order } = await supabase
     .from('orders')
-    .select('id, order_number, shipping_address, items, status')
+    .select('id, order_number, shipping_address, items, status, metadata')
     .eq('id', orderId)
     .maybeSingle()
   if (!order) return NextResponse.json({ error: 'Sipariş bulunamadı' }, { status: 404 })
@@ -41,7 +41,9 @@ export async function POST(request: Request) {
   }
 
   const mevcut = await gonderiGetir(orderId)
-  if (mevcut && mevcut.status !== 'iptal') {
+  // Kayıp ya da mağazaya dönen paketin yerine yenisi gönderilebilir.
+  const yenidenGonderim = mevcut?.status === 'kayip' || mevcut?.status === 'iade_surecinde'
+  if (mevcut && mevcut.status !== 'iptal' && !yenidenGonderim) {
     return NextResponse.json({ error: 'Bu siparişin zaten bir gönderisi var' }, { status: 409 })
   }
 
@@ -98,6 +100,30 @@ export async function POST(request: Request) {
       desi,
       packageCount: 1,
     })
+    if (mevcut && yenidenGonderim) {
+      // Eski gönderi kapanır; "kargoda" damgası silinir ki yeni takip kodu müşteriye
+      // gitsin. Sipariş yeniden "hazırlanıyor" olur ve ölü takip kodu silinir: müşteri
+      // eski kodu görüyor, eski gönderinin geç gelen olayı da eski kodla posta atıp
+      // damgayı dolduruyor, yeni paketin postası hiç gitmiyordu (22 Ara 2026).
+      await gonderiGuncelle(mevcut.id, { cancelled_at: new Date().toISOString() })
+      const meta = (order.metadata ?? {}) as { bildirim?: Record<string, unknown> }
+      const { kargo: _eski, ...bildirim } = meta.bildirim ?? {}
+      await supabase
+        .from('orders')
+        .update({
+          metadata: { ...meta, bildirim },
+          status: 'preparing',
+          tracking_number: null,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', orderId)
+        .in('status', ['paid', 'preparing', 'shipped'])
+    }
+    await supabase
+      .from('orders')
+      .update({ status: 'preparing', updated_at: new Date().toISOString() })
+      .eq('id', orderId)
+      .eq('status', 'paid')
 
     return NextResponse.json({ ok: true, shipment: kayit })
   } catch (e: any) {

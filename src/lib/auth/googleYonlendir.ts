@@ -1,3 +1,4 @@
+import { guvenliDonus } from './donusYolu'
 import { GOOGLE_ISTEMCI_KIMLIGI } from './google'
 
 /**
@@ -46,16 +47,11 @@ async function sha256Hex(metin: string): Promise<string> {
   return Array.from(new Uint8Array(ozet), (b) => b.toString(16).padStart(2, '0')).join('')
 }
 
-/** Yalnız site içi yol (açık yönlendirme yok). */
-function guvenliYol(yol: string | null): string | null {
-  return yol && yol.startsWith('/') && !yol.startsWith('//') ? yol : null
-}
-
 /** Müşteriyi Google'ın hesap seçme sayfasına gönderir. */
 export async function googleaYonlen(baglam: GoogleBaglam, donus: string | null): Promise<void> {
   const state = rastgele(16)
   const nonce = rastgele(32)
-  const kayit: Kayit = { state, nonce, donus: guvenliYol(donus), baglam, t: Date.now() }
+  const kayit: Kayit = { state, nonce, donus: guvenliDonus(donus), baglam, t: Date.now() }
   sessionStorage.setItem(ANAHTAR, JSON.stringify(kayit))
   const p = new URLSearchParams({
     client_id: GOOGLE_ISTEMCI_KIMLIGI,
@@ -96,5 +92,5 @@ export function googleDonusunuOku(): GoogleDonusu {
   if (!kayit || !token || hash.get('state') !== kayit.state || Date.now() - kayit.t > GECERLILIK_MS) {
     return { hata: 'gecersiz' }
   }
-  return { token, nonce: kayit.nonce, donus: guvenliYol(kayit.donus), baglam: kayit.baglam }
+  return { token, nonce: kayit.nonce, donus: guvenliDonus(kayit.donus), baglam: kayit.baglam }
 }

@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server'
 import { isAdminRequest } from '@/lib/admin/requireAdmin'
+import { getCategory, kategoriyeUyuyor } from '@/lib/catalog/categories'
+import { okunan } from '@/lib/panel/sayi'
 import { createServiceClient } from '@/lib/supabase/service'
 
 export const dynamic = 'force-dynamic'
@@ -21,10 +23,7 @@ export async function POST(request: Request) {
 
   const body = await request.json().catch(() => null)
   const kapsam = String(body?.scope ?? '')
-  const sayi = (v: unknown) => {
-    const n = Number(v)
-    return Number.isFinite(n) && n > 0 ? n : null
-  }
+  const sayi = (v: unknown) => okunan(v) || null
 
   const supabase = createServiceClient()
   let sorgu = supabase
@@ -44,7 +43,16 @@ export async function POST(request: Request) {
   } else if (kapsam === 'category') {
     const hedefler: string[] = Array.isArray(body?.targets) ? body.targets : []
     if (hedefler.length === 0) return NextResponse.json({ ok: true, adet: 0 })
-    sorgu = sorgu.or(hedefler.map((h) => `trendyol_category.ilike.%${h}%`).join(','))
+    // Motorla aynı kural (hesap.ts kalemKapsamda): kategori sayfasındaki ürünler.
+    const { data, error } = await supabase
+      .from('products_display')
+      .select('gender, display_title, trendyol_title, trendyol_category')
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    const tanimlar = hedefler.flatMap((h) => getCategory(h) ?? [])
+    return NextResponse.json({
+      ok: true,
+      adet: (data ?? []).filter((u) => tanimlar.some((t) => kategoriyeUyuyor(t, u))).length,
+    })
   } else {
     return NextResponse.json({ ok: true, adet: null, not: 'bu kapsamda anlık sayım yok' })
   }

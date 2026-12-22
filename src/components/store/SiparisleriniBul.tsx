@@ -50,7 +50,7 @@ export default function SiparisleriniBul() {
         <form onSubmit={gonder} className="space-y-2">
           <p className="font-body text-[12px] leading-relaxed text-ink-soft">
             E-posta adresinizi girin; bu adrese kayıtlı siparişlerin numaralarını ve takip
-            bağlantılarını size mail ile gönderelim.
+            bağlantılarını size e-postayla gönderelim.
           </p>
           <div className="flex gap-2">
             <input

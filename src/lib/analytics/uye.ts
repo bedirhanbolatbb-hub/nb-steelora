@@ -5,7 +5,9 @@ import { createClient } from '@/lib/supabase/server'
  *
  * KVKK kapısı: aydınlatma metnindeki "Üyeler için" paragrafı, 13 aylık
  * saklama, hesapla birlikte silinme (ON DELETE CASCADE) ve panelden silme
- * düğmesi hazır olmadan bu bağlantı kurulmaz.
+ * düğmesi hazır olmadan bu bağlantı kurulmaz. 22 Ara 2026: çağıran taraf
+ * önce rızaya bakar (istektenKimlik → consentVar); "Reddet" diyen üyenin
+ * hareketleri hesabına yazılmaz.
  *
  * Çerezden `sub` iddiasını okumak bir ağ gidiş-dönüşü kazandırırdı ama
  * doğrulanmamış olurdu; uydurulmuş bir çerez hareketleri BAŞKA bir üyenin

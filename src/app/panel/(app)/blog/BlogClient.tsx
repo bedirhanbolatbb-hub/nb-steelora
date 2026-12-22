@@ -8,6 +8,7 @@ import { ExternalLink, Lock, Plus } from 'lucide-react'
 import { PBadge, PButton, PInput, PTextarea, PSayfaNotu } from '../_components/ui'
 import { PTabs, useToast } from '../_components/overlays'
 import MediaUpload from '../_components/MediaUpload'
+import { birakilsinMi, useKaydedilmemis } from '../_components/useKaydedilmemis'
 
 export type YaziSatiri = {
   id: string
@@ -26,7 +27,7 @@ export type YaziSatiri = {
 
 type Form = Pick<
   YaziSatiri,
-  'title' | 'excerpt' | 'content' | 'coverImage' | 'readTime' | 'published' | 'metaTitle' | 'metaDescription'
+  'title' | 'excerpt' | 'content' | 'coverImage' | 'published' | 'metaTitle' | 'metaDescription'
 > & {
   publishedAt: string
 }
@@ -40,6 +41,10 @@ export default function BlogClient({ yazilar }: { yazilar: YaziSatiri[] }) {
   const [arama, setArama] = useState('')
   const [acik, setAcik] = useState<string | 'yeni' | null>(null)
   const [form, setForm] = useState<Form | null>(null)
+  /** Yazı açıldığı andaki hâl: kaydedilmemiş değişiklik buna bakılarak anlaşılır. */
+  const [acilis, setAcilis] = useState('')
+  const degisti = form !== null && acik !== null && JSON.stringify(form) !== acilis
+  useKaydedilmemis(degisti)
   const [sekme, setSekme] = useState('duzenle')
   const [kaydediliyor, setKaydediliyor] = useState(false)
 
@@ -53,36 +58,32 @@ export default function BlogClient({ yazilar }: { yazilar: YaziSatiri[] }) {
 
   const ac = (y: YaziSatiri | null) => {
     setSekme('duzenle')
-    if (!y) {
-      setAcik('yeni')
-      setForm({
-        title: '',
-        excerpt: '',
-        content: '',
-        coverImage: '',
-        readTime: 4,
-        published: true,
-        publishedAt: dLocal(null),
-        metaTitle: '',
-        metaDescription: '',
-      })
-      return
+    const ilk: Form = {
+      title: y?.title ?? '',
+      excerpt: y?.excerpt ?? '',
+      content: y?.content ?? '',
+      coverImage: y?.coverImage ?? '',
+      published: y?.published ?? true,
+      publishedAt: dLocal(y?.publishedAt ?? null),
+      metaTitle: y?.metaTitle ?? '',
+      metaDescription: y?.metaDescription ?? '',
     }
-    setAcik(y.id)
-    setForm({
-      title: y.title,
-      excerpt: y.excerpt,
-      content: y.content,
-      coverImage: y.coverImage,
-      readTime: y.readTime,
-      published: y.published,
-      publishedAt: dLocal(y.publishedAt),
-      metaTitle: y.metaTitle,
-      metaDescription: y.metaDescription,
-    })
+    setAcik(y ? y.id : 'yeni')
+    setForm(ilk)
+    setAcilis(JSON.stringify(ilk))
+  }
+
+  const listeyeDon = () => {
+    if (degisti && !birakilsinMi()) return
+    setAcik(null)
+    setForm(null)
   }
 
   const kaydet = async () => {
+    if (form && !form.publishedAt) {
+      toast('Yayın tarihini seçin', 'danger')
+      return
+    }
     if (!form) return
     setKaydediliyor(true)
     try {
@@ -95,7 +96,6 @@ export default function BlogClient({ yazilar }: { yazilar: YaziSatiri[] }) {
           excerpt: form.excerpt,
           content: form.content,
           cover_image: form.coverImage,
-          read_time: form.readTime,
           published: form.published,
           published_at: new Date(`${form.publishedAt}T09:00:00+03:00`).toISOString(),
           meta_title: form.metaTitle,
@@ -161,7 +161,7 @@ export default function BlogClient({ yazilar }: { yazilar: YaziSatiri[] }) {
         form && (
           <div className="space-y-4">
             <div className="flex flex-wrap items-center gap-2">
-              <button onClick={() => setAcik(null)} className="min-h-[44px] text-[13px] text-[var(--p-muted)] hover:text-[var(--p-ink)]">
+              <button onClick={listeyeDon} className="min-h-[44px] text-[13px] text-[var(--p-muted)] hover:text-[var(--p-ink)]">
                 ← Yazılar
               </button>
               {seciliYazi && (
@@ -186,7 +186,7 @@ export default function BlogClient({ yazilar }: { yazilar: YaziSatiri[] }) {
                 <label className="mb-1 block text-[12px] font-medium text-[var(--p-ink-soft)]">Başlık</label>
                 <PInput value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} />
                 {acik === 'yeni' && (
-                  <p className="mt-1 text-[11px] text-[var(--p-muted)]">Slug başlıktan otomatik üretilir, sonrasında kilitlenir.</p>
+                  <p className="mt-1 text-[11px] text-[var(--p-muted)]">Sayfa adresi başlıktan üretilir, sonradan değişmez.</p>
                 )}
               </div>
               <div className="sm:col-span-2">
@@ -238,10 +238,6 @@ export default function BlogClient({ yazilar }: { yazilar: YaziSatiri[] }) {
                   <label className="mb-1 block text-[12px] font-medium text-[var(--p-ink-soft)]">Tarih</label>
                   <PInput type="date" value={form.publishedAt} onChange={(e) => setForm({ ...form, publishedAt: e.target.value })} />
                 </div>
-                <div>
-                  <label className="mb-1 block text-[12px] font-medium text-[var(--p-ink-soft)]">Okuma (dk)</label>
-                  <PInput inputMode="numeric" value={String(form.readTime)} onChange={(e) => setForm({ ...form, readTime: Number(e.target.value) || 1 })} />
-                </div>
                 <label className="col-span-2 flex min-h-[44px] cursor-pointer items-center gap-2 text-[13px]">
                   <input type="checkbox" checked={form.published} onChange={(e) => setForm({ ...form, published: e.target.checked })} className="h-4 w-4 accent-[var(--p-accent-line)]" />
                   Yayında
@@ -273,7 +269,8 @@ export default function BlogClient({ yazilar }: { yazilar: YaziSatiri[] }) {
                 />
               )}
               <p className="mt-1 text-[11px] text-[var(--p-muted)]">
-                Yazılar vitrinde HTML olarak basılır; önizleme aynı stil sınıfını kullanır.
+                Yazılar vitrinde HTML olarak basılır; önizleme aynı stil sınıfını kullanır. Yazının ürünlerini seçmek için
+                içeriğin herhangi bir yerine [urunler: NBB013, NBK197] yazın; yazılmazsa başlıktaki konuya göre seçilir.
               </p>
             </div>
 

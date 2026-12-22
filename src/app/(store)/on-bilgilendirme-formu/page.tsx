@@ -3,8 +3,9 @@ import LegalPageLayout from '@/components/store/LegalPageLayout'
 import SaticiKunyesi from '@/components/store/SaticiKunyesi'
 import { kunyeGetir } from '@/lib/legal/veriSorumlusu'
 import { getSiteContent } from '@/lib/supabase/content'
-import { AYIP_ISPAT_AY, AYIP_ZAMANASIMI_YIL, AZAMI_TESLIM_GUN, BANKA_YANSIMA_LABEL, CAYMA_SURESI_GUN, GERI_GONDERME_GUN, GERI_ODEME_GUN, HAKEM_HEYETI_SINIRI_TL, HAKEM_HEYETI_YILI, ONARIM_DEGISIM_IS_GUNU, SOZLESME_SURUMU, SOZLESME_YOLLARI, URUN_TOLERANS_KISA } from '@/lib/legal/sozlesme'
+import { AYIP_ISPAT_AY, AYIP_ZAMANASIMI_YIL, AZAMI_TESLIM_GUN, BANKA_YANSIMA_LABEL, CAYMA_SURESI_GUN, GERI_GONDERME_GUN, GERI_ODEME_GUN, HAKEM_HEYETI_SINIRI_TL, HAKEM_HEYETI_YILI, ONARIM_DEGISIM_IS_GUNU, SOZLESME_KOPYASI, SOZLESME_SURUMU, SOZLESME_YOLLARI, URUN_TOLERANS_KISA } from '@/lib/legal/sozlesme'
 import { FREE_SHIPPING_LABEL, HAZIRLIK_LABEL, TASIMA_LABEL } from '@/lib/shipping'
+import { IADE_TASIYICI_LISTESI } from '@/lib/shipping/firmalar'
 import { ORG_EMAIL, sayfaUstVerisi } from '@/lib/seo'
 import Link from 'next/link'
 
@@ -13,7 +14,7 @@ export const metadata: Metadata = sayfaUstVerisi({
   aciklama: 'Sipariş öncesi zorunlu ön bilgilendirme: satıcı künyesi, ürün bedeli, ödeme ve teslimat koşulları, cayma hakkının kullanımı.',
   yol: '/on-bilgilendirme-formu',
 })
-export const dynamic = 'force-dynamic'
+export const revalidate = 86400
 
 /**
  * Ön Bilgilendirme Formu — Mesafeli Sözleşmeler Yönetmeliği m.5.
@@ -28,8 +29,8 @@ export default async function OnBilgilendirmeFormuPage() {
   const [kunye, icerik] = await Promise.all([kunyeGetir(), getSiteContent()])
 
   // İade taşıyıcısı m.5/1(g) uyarınca ZORUNLU ön bilgilendirme unsuru oldu
-  // (Değişik: RG-24/5/2025-32909). Panelden girilir; girilmediyse uydurma
-  // firma adı yazmak yerine dürüst bir bekleme cümlesi kurulur.
+  // (Değişik: RG-24/5/2025-32909). Panelden tek firma girildiyse o yazılır;
+  // girilmediyse çalışılan firmaların listesi (lib/shipping/firmalar) basılır.
   const iadeFirmasi = (icerik.iade_kargo_firmasi ?? '').trim()
   const iadeKodu = (icerik.iade_kargo_kodu ?? '').trim()
 
@@ -52,9 +53,10 @@ export default async function OnBilgilendirmeFormuPage() {
         ve birim fiyatı ayrıca belirtilir.
       </p>
       <p>
-        <strong>Ürün görseli ve üretim toleransı.</strong> {URUN_TOLERANS_KISA} Ürün
-        görselleri temsilidir; ekran ve aydınlatma farklılıkları nedeniyle renk algısı
-        değişebilir. Bu madde, ayıplı maldan doğan sorumluluğumuzu sınırlamaz.
+        <strong>Ürün görseli ve üretim toleransı.</strong> {URUN_TOLERANS_KISA} Fotoğraflar
+        satılan ürünü gösterir; ekran ve aydınlatma farklılıkları nedeniyle renk algısı
+        değişebilir. Yapay zekâ ile üretilen görseller, görselin üzerinde ayrıca belirtilir.
+        Bu madde, ayıplı maldan doğan sorumluluğumuzu sınırlamaz.
       </p>
 
       <h2>3. Toplam Fiyat ve Ödeme</h2>
@@ -112,7 +114,7 @@ export default async function OnBilgilendirmeFormuPage() {
 
       <h2>5. Cayma Hakkı</h2>
       <p>
-        Ürünü siz ya da belirlediğiniz üçüncü kişi teslim aldığı günden itibaren{' '}
+        Ürünü sizin ya da belirlediğiniz üçüncü kişinin teslim aldığı günden itibaren{' '}
         <strong>{CAYMA_SURESI_GUN} gün</strong> içinde, hiçbir gerekçe göstermeden ve cezai
         şart ödemeden sözleşmeden cayabilirsiniz. Sözleşmenin kurulmasından teslime kadar
         geçen sürede de cayabilirsiniz. Tek siparişle ayrı ayrı teslim edilen ürünlerde son
@@ -120,7 +122,9 @@ export default async function OnBilgilendirmeFormuPage() {
         alınır. Ürünün kargoya verilmesi teslim sayılmaz.
       </p>
       <p>
-        <strong>Cayma usulü.</strong> Hesabım → Siparişlerim ekranından iade talebi
+        <strong>Cayma usulü.</strong> Üye olmanız gerekmez:{' '}
+        <Link prefetch={false} href="/kargo-takip">kargo takip sayfasından</Link> sipariş numaranız ve
+        e-posta adresinizle, üyeyseniz Hesabım → Siparişlerim ekranından iade talebi
         oluşturabilir,{' '}
         <Link prefetch={false} href={SOZLESME_YOLLARI.caymaFormu}>örnek cayma formunu</Link> doldurup
         gönderebilir veya açık bir cayma beyanını yazılı olarak ya da kalıcı veri
@@ -150,9 +154,11 @@ export default async function OnBilgilendirmeFormuPage() {
           </>
         ) : (
           <>
-            İade talebinizi onayladığımızda kullanacağınız kargo firmasını ve iade kodunu
-            size e-posta ile bildiririz. İade kargo ücretini hiçbir hâlde sizden talep
-            etmeyiz.
+            İade gönderiniz için {IADE_TASIYICI_LISTESI} kullanılır. Bunlardan hangisiyle
+            göndereceğinizi ve iade kodunu, talebinizi onayladığımızda size e-posta ile
+            bildiririz; bu taşıyıcıyla gönderdiğinizde iade masrafından sorumlu
+            tutulmazsınız. Bulunduğunuz yerde bu firmanın şubesi yoksa, ürünü hiçbir ilave
+            masraf talep etmeksizin adresinizden aldırırız.
           </>
         )}
       </p>
@@ -180,7 +186,8 @@ export default async function OnBilgilendirmeFormuPage() {
         <li>
           <strong>m.15/1(b)</strong> — İstekleriniz veya kişisel ihtiyaçlarınız
           doğrultusunda hazırlanan ürünler (isim, harf, tarih yazdırılan ya da özel ölçüye
-          göre üretilen kişiselleştirilmiş ürünler).
+          göre üretilen kişiselleştirilmiş ürünler; hazır harf kolye ve küpeler bu gruba
+          girmez).
         </li>
       </ul>
       <p>
@@ -235,7 +242,9 @@ export default async function OnBilgilendirmeFormuPage() {
       <h2>10. Bu Metnin Sürümü</h2>
       <p>
         Yürürlükteki sürüm: <strong>{SOZLESME_SURUMU}</strong>. Siparişinizde onayladığınız
-        sürüm, sipariş kaydınıza damgalanır ve sipariş onay e-postanızda belirtilir.
+        sürüm, sipariş kaydınıza damgalanır ve sipariş onay e-postanızda belirtilir. Bu
+        sürümün <a href={SOZLESME_KOPYASI}>değişmeyen kopyasını</a> dilediğiniz zaman açıp
+        saklayabilirsiniz.
       </p>
     </LegalPageLayout>
   )

@@ -3,7 +3,7 @@
 import Image from 'next/image'
 import MetinOner from '../../_components/MetinOner'
 import { urunAciklamasiVaryantlari } from '@/lib/metin/urunAciklamasi'
-import { materialCare, materialLabel } from '@/lib/catalog/material'
+import { materialLabel } from '@/lib/catalog/material'
 import { MALZEME_SECENEKLERI, type BeyanEdilenMalzeme } from '@/lib/catalog/material'
 import { isRemoteMedia } from '@/lib/images'
 import Link from 'next/link'
@@ -11,8 +11,11 @@ import { useRouter } from 'next/navigation'
 import { useMemo, useState } from 'react'
 import { ArrowDown, ArrowLeft, ArrowUp, ExternalLink, Trash2 } from 'lucide-react'
 import { formatPrice } from '@/lib/utils'
+import { ROZET_SECENEKLERI } from '@/lib/catalog/badge'
+import { panelSayisi } from '@/lib/panel/sayi'
 import { PBadge, PButton, PCard, PInput, PSelect, PTextarea } from '../../_components/ui'
 import { useToast } from '../../_components/overlays'
+import { useKaydedilmemis } from '../../_components/useKaydedilmemis'
 import MediaUpload from '../../_components/MediaUpload'
 
 export type UrunDetay = {
@@ -82,9 +85,12 @@ export default function UrunDetayClient({ urun, kadrajKarti }: { urun: UrunDetay
   // Yalnız değişen alanlar gönderilir.
   const degisenler = useMemo(() => {
     const patch: Record<string, unknown> = {}
-    if (form.overrideTitle !== ilk.overrideTitle) patch.override_title = form.overrideTitle
-    if (form.customPrice !== ilk.customPrice) patch.override_price = form.customPrice.trim() || null
-    if (form.overrideDescription !== ilk.overrideDescription)
+    // Sunucu metni kırpar; sondaki boşluk kayıttan sonra "değişti" sayılmasın.
+    if (form.overrideTitle.trim() !== ilk.overrideTitle.trim()) patch.override_title = form.overrideTitle
+    // "399,90" ile kayıttan dönen "399.9" aynı fiyattır.
+    if (!Object.is(panelSayisi(form.customPrice), panelSayisi(ilk.customPrice)))
+      patch.override_price = form.customPrice.trim() || null
+    if (form.overrideDescription.trim() !== ilk.overrideDescription.trim())
       patch.override_description = form.overrideDescription
     if (JSON.stringify(form.overrideImages) !== JSON.stringify(ilk.overrideImages))
       patch.override_images = form.overrideImages
@@ -92,9 +98,10 @@ export default function UrunDetayClient({ urun, kadrajKarti }: { urun: UrunDetay
     if (form.isFeatured !== ilk.isFeatured) patch.is_featured = form.isFeatured
     if (form.materialType !== ilk.materialType) patch.material_type = form.materialType || null
     if (form.gender !== ilk.gender) patch.gender = form.gender || null
-    if (form.note !== ilk.note) patch.note = form.note
+    if (form.note.trim() !== ilk.note.trim()) patch.note = form.note
     return patch
   }, [form, ilk])
+  useKaydedilmemis(Object.keys(degisenler).length > 0)
 
   const kaydet = async () => {
     if (Object.keys(degisenler).length === 0) return
@@ -177,7 +184,7 @@ export default function UrunDetayClient({ urun, kadrajKarti }: { urun: UrunDetay
             {gorseller === null ? (
               <div className="space-y-3">
                 <p className="text-[13px] text-[var(--p-muted)]">
-                  Trendyol görselleri kullanılıyor — vitrin, sync&apos;in getirdiği sırayla basar.
+                  Trendyol&apos;daki fotoğraf sırası kullanılıyor.
                 </p>
                 <PButton variant="ghost" onClick={() => set('overrideImages', [...urun.trendyolImages])}>
                   Özel sıra oluştur
@@ -243,16 +250,16 @@ export default function UrunDetayClient({ urun, kadrajKarti }: { urun: UrunDetay
           <PCard title="Vitrin alanları">
             <div className="space-y-4">
               <div>
-                <label className="mb-1 block text-[12px] font-medium text-[var(--p-ink-soft)]">Görünen ad (override_title)</label>
+                <label className="mb-1 block text-[12px] font-medium text-[var(--p-ink-soft)]">Sitede görünen ad</label>
                 <PInput value={form.overrideTitle} onChange={(e) => set('overrideTitle', e.target.value)} placeholder={urun.trendyolTitle} />
                 <p className="mt-1 text-[11px] text-[var(--p-muted)]">
                   {form.overrideTitle
-                    ? '🔒 Doluyken isim kampanyası ve sync bu ada dokunmaz.'
+                    ? "Doluyken Trendyol'dan gelen ad bu adın yerine geçmez."
                     : 'Boş bırakılırsa vitrinde Trendyol adı görünür.'}
                 </p>
               </div>
               <div>
-                <label className="mb-1 block text-[12px] font-medium text-[var(--p-ink-soft)]">Açıklama (override_description)</label>
+                <label className="mb-1 block text-[12px] font-medium text-[var(--p-ink-soft)]">Açıklama</label>
                 <PTextarea rows={4} value={form.overrideDescription} onChange={(e) => set('overrideDescription', e.target.value)} />
                 {/* Faz 21: açıklama YALNIZ veriden üretilir — kategori,
                     malzeme, başlıktaki renk/taş ve ölçü. Özellik uydurulmaz;
@@ -270,7 +277,7 @@ export default function UrunDetayClient({ urun, kadrajKarti }: { urun: UrunDetay
                       baslik: `${urun.trendyolTitle ?? ''} ${urun.overrideTitle ?? ''}`.trim(),
                       kategori: urun.trendyolCategory,
                       malzeme: materialLabel(form.materialType || null),
-                      bakim: form.materialType ? materialCare(form.materialType) : null,
+                      bakim: null, // ürün sayfasında kendi bölümünde yazar
                       olcu: urun.variantLabel,
                     })
                   }}
@@ -278,7 +285,7 @@ export default function UrunDetayClient({ urun, kadrajKarti }: { urun: UrunDetay
                 />
                 {!form.overrideDescription && (
                   <p className="mt-1 text-[11px] text-[var(--p-muted)]">
-                    Boş — vitrinde Trendyol açıklaması sanitize edilerek gösteriliyor.
+                    Boşken sitede Trendyol açıklaması gösterilir.
                   </p>
                 )}
               </div>
@@ -291,13 +298,16 @@ export default function UrunDetayClient({ urun, kadrajKarti }: { urun: UrunDetay
                     onChange={(e) => set('customPrice', e.target.value)}
                     placeholder={`boş = ${formatPrice(urun.trendyolPrice)}`}
                   />
-                  <p className="mt-1 text-[11px] text-[var(--p-muted)]">
-                    Doluysa vitrinde bu fiyat basılır, sync fiyatı üstü çizili görünür.
-                  </p>
+                  <FiyatNotu ham={form.customPrice} trendyol={urun.trendyolPrice} />
                 </div>
                 <div>
                   <label className="mb-1 block text-[12px] font-medium text-[var(--p-ink-soft)]">Rozet</label>
-                  <PInput value={form.badge} onChange={(e) => set('badge', e.target.value)} maxLength={24} placeholder="boş = rozet yok" />
+                  <PSelect value={form.badge} onChange={(e) => set('badge', e.target.value)}>
+                    <option value="">Rozet yok</option>
+                    {ROZET_SECENEKLERI.map((r) => (
+                      <option key={r.value} value={r.value}>{r.label}</option>
+                    ))}
+                  </PSelect>
                 </div>
                 <div>
                   <label className="mb-1 block text-[12px] font-medium text-[var(--p-ink-soft)]">Öne çıkan</label>
@@ -318,7 +328,7 @@ export default function UrunDetayClient({ urun, kadrajKarti }: { urun: UrunDetay
                   </PSelect>
                 </div>
                 <div>
-                  <label className="mb-1 block text-[12px] font-medium text-[var(--p-ink-soft)]">Gender</label>
+                  <label className="mb-1 block text-[12px] font-medium text-[var(--p-ink-soft)]">Kadın / Erkek</label>
                   <PSelect value={form.gender} onChange={(e) => set('gender', e.target.value as Form['gender'])}>
                     <option value="">Boş</option>
                     <option value="women">Kadın</option>
@@ -346,7 +356,7 @@ export default function UrunDetayClient({ urun, kadrajKarti }: { urun: UrunDetay
               <div><dt className="text-[11px] uppercase tracking-[0.08em] text-[var(--p-muted)]">Barkod</dt><dd className="tabular-nums">{urun.trendyolBarcode ?? '—'}</dd></div>
               <div><dt className="text-[11px] uppercase tracking-[0.08em] text-[var(--p-muted)]">Model kodu</dt><dd className="tabular-nums">{urun.trendyolModelCode ?? '—'}</dd></div>
               <div><dt className="text-[11px] uppercase tracking-[0.08em] text-[var(--p-muted)]">Varyant etiketi</dt><dd>{urun.variantLabel ?? '—'}</dd></div>
-              <div><dt className="text-[11px] uppercase tracking-[0.08em] text-[var(--p-muted)]">Son sync</dt><dd>{sonSync}</dd></div>
+              <div><dt className="text-[11px] uppercase tracking-[0.08em] text-[var(--p-muted)]">Trendyol&apos;dan son güncelleme</dt><dd>{sonSync}</dd></div>
             </dl>
             <p className="mt-3 rounded-[4px] bg-[var(--p-bg)] px-3 py-2 text-[12px] text-[var(--p-muted)]">
               Bu alanlar Trendyol&apos;dan gelir, panelden değişmez.
@@ -367,5 +377,26 @@ export default function UrunDetayClient({ urun, kadrajKarti }: { urun: UrunDetay
         </div>
       </div>
     </div>
+  )
+}
+
+/**
+ * Yazılan fiyatın sitede nasıl görüneceğini kaydetmeden önce söyler: "1.299"
+ * ile "1,299" ayrımı ve Trendyol fiyatıyla fark burada fark edilir.
+ */
+function FiyatNotu({ ham, trendyol }: { ham: string; trendyol: number }) {
+  const n = panelSayisi(ham)
+  if (n === null) {
+    return <p className="mt-1 text-[11px] text-[var(--p-muted)]">Boşken sitede Trendyol fiyatı geçerlidir.</p>
+  }
+  if (!Number.isFinite(n) || n <= 0) {
+    return <p className="mt-1 text-[11px] text-[var(--p-danger)]">Fiyat sayı olarak okunamadı. Örnek: 399,90</p>
+  }
+  const fark = trendyol > 0 ? Math.round((n / trendyol - 1) * 100) : 0
+  return (
+    <p className={`mt-1 text-[11px] ${Math.abs(fark) >= 30 ? 'text-[var(--p-warning)]' : 'text-[var(--p-muted)]'}`}>
+      Sitede {formatPrice(n)} yazacak · Trendyol {formatPrice(trendyol)}
+      {fark !== 0 && ` (site %${Math.abs(fark)} ${fark > 0 ? 'pahalı' : 'ucuz'})`}
+    </p>
   )
 }

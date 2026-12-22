@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { ExternalLink, Star } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { PBadge, PButton, PSayfaNotu } from '../_components/ui'
+import { PBadge, PButton, PSayfaNotu, PTextarea } from '../_components/ui'
 import { PDialog, PTabs, useToast } from '../_components/overlays'
 
 export type YorumSatiri = {
@@ -31,6 +31,7 @@ export default function YorumlarClient({ satirlar }: { satirlar: YorumSatiri[] }
   const [tab, setTab] = useState('bekleyen')
   const [secili, setSecili] = useState<Set<string>>(new Set())
   const [silinecek, setSilinecek] = useState<string[] | null>(null)
+  const [gerekce, setGerekce] = useState('')
   const [isleniyor, setIsleniyor] = useState(false)
 
   const liste = satirlar.filter((y) => (tab === 'bekleyen' ? !y.onayli : y.onayli))
@@ -49,38 +50,67 @@ export default function YorumlarClient({ satirlar }: { satirlar: YorumSatiri[] }
   const onayla = async (ids: string[]) => {
     setIsleniyor(true)
     let ok = 0
+    let hata = ''
     for (const id of ids) {
       const res = await fetch(`/api/admin/campaigns/${id}?type=review`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ is_approved: true }),
-      })
-      if (res.ok) ok++
+      }).catch(() => null)
+      if (res?.ok) ok++
+      else hata = (await res?.json().catch(() => null))?.error ?? 'Onaylanamadı. Bağlantınızı kontrol edip yeniden deneyin.'
     }
-    toast(`${ok} yorum onaylandı — ürün sayfalarında görünür`, ok > 0 ? 'success' : 'danger')
-    setSecili(new Set())
-    router.refresh()
+    if (hata) toast(ids.length > 1 ? `${ids.length - ok} yorum onaylanmadı: ${hata}` : hata, 'danger')
+    if (ok > 0) {
+      toast(`${ok} yorum onaylandı — ürün sayfalarında görünür`, 'success')
+      setSecili(new Set())
+      // Hiçbiri onaylanmadıysa tazelenmez: bağlantı yokken tazeleme sayfayı düşürüyordu.
+      router.refresh()
+    }
     setIsleniyor(false)
+  }
+
+  // Gerekçe her silmede baştan yazılır: vazgeçilen yorumunki sonrakinin yazarına gidiyordu.
+  const silmeyiSor = (ids: string[]) => {
+    setGerekce('')
+    setSilinecek(ids)
   }
 
   const sil = async (ids: string[]) => {
     setIsleniyor(true)
     let ok = 0
+    let bildirilen = 0
+    let hata = ''
     for (const id of ids) {
-      const res = await fetch(`/api/admin/campaigns/${id}?type=review`, { method: 'DELETE' })
-      if (res.ok) ok++
+      const res = await fetch(`/api/admin/campaigns/${id}?type=review`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ gerekce }),
+      }).catch(() => null)
+      const d = await res?.json().catch(() => null)
+      if (res?.ok) {
+        ok++
+        if (d?.bildirildi) bildirilen++
+      } else hata = d?.error ?? 'Silinemedi'
     }
-    toast(`${ok} yorum silindi`, ok > 0 ? 'success' : 'danger')
+    setIsleniyor(false)
+    if (hata) toast(hata, 'danger')
+    // Hiçbiri silinmediyse pencere ve yazılan gerekçe yerinde kalır.
+    if (ok === 0) return
+    toast(
+      `${ok} yorum silindi${bildirilen > 0 ? ', yazana bildirildi' : gerekce.trim() ? '; yazana e-posta gönderilemedi' : ''}`,
+      'success'
+    )
     setSilinecek(null)
     setSecili(new Set())
     router.refresh()
-    setIsleniyor(false)
   }
 
   return (
     <div className="mx-auto max-w-4xl space-y-4">
       <PSayfaNotu>
-        Müşterilerin bıraktığı ürün yorumları önce burada bekler; onayladığınız yorum ürün sayfasında görünür, uygunsuz olanı silersiniz.
+        Müşterilerin bıraktığı ürün yorumları önce burada bekler; onayladığınız yorum ürün sayfasında görünür.
+        Yasa gereği yalnız ürünü siteden satın alanların yorumu yayınlanır; olumsuz diye yorum silinmez.
       </PSayfaNotu>
       <PTabs
         tabs={[
@@ -102,7 +132,7 @@ export default function YorumlarClient({ satirlar }: { satirlar: YorumSatiri[] }
               Toplu onayla
             </PButton>
           )}
-          <PButton variant="danger" disabled={isleniyor} onClick={() => setSilinecek([...secili])}>
+          <PButton variant="danger" disabled={isleniyor} onClick={() => silmeyiSor([...secili])}>
             Toplu sil
           </PButton>
           <button onClick={() => setSecili(new Set())} className="ml-auto text-[12px] text-[var(--p-muted)]">
@@ -153,7 +183,11 @@ export default function YorumlarClient({ satirlar }: { satirlar: YorumSatiri[] }
                       <Star key={i} size={12} fill="currentColor" />
                     ))}
                   </span>
-                  {y.dogrulanmis && <PBadge tone="success">doğrulanmış alışveriş</PBadge>}
+                  {y.dogrulanmis ? (
+                    <PBadge tone="success">doğrulanmış alışveriş</PBadge>
+                  ) : (
+                    <PBadge tone="warning">satın alım bulunamadı</PBadge>
+                  )}
                 </div>
                 {y.baslik && <p className="mt-1 text-[13px] font-medium">{y.baslik}</p>}
                 <p className="mt-0.5 text-[13px] leading-relaxed text-[var(--p-ink-soft)]">{y.metin}</p>
@@ -176,7 +210,7 @@ export default function YorumlarClient({ satirlar }: { satirlar: YorumSatiri[] }
                     Onayla
                   </PButton>
                 )}
-                <PButton variant="danger" disabled={isleniyor} onClick={() => setSilinecek([y.id])}>
+                <PButton variant="danger" disabled={isleniyor} onClick={() => silmeyiSor([y.id])}>
                   Sil
                 </PButton>
               </div>
@@ -199,6 +233,24 @@ export default function YorumlarClient({ satirlar }: { satirlar: YorumSatiri[] }
         }
       >
         <p>Silme geri alınamaz; ürünün puan özeti yeniden hesaplanır.</p>
+        {satirlar.some((y) => y.onayli && silinecek?.includes(y.id)) && (
+          <p className="mt-2 text-[var(--p-danger)]">
+            Yayındaki yorumun en az bir yıl yayında kalması gerekir; yalnız kurallara aykırıysa silin.
+          </p>
+        )}
+        <label htmlFor="yorum-gerekce" className="mb-1 mt-3 block text-[12px] font-medium text-[var(--p-ink-soft)]">
+          Gerekçe (yazana e-postayla gider)
+        </label>
+        <PTextarea
+          id="yorum-gerekce"
+          rows={2}
+          value={gerekce}
+          onChange={(e) => setGerekce(e.target.value)}
+        />
+        <p className="mt-1 text-[11px] leading-relaxed text-[var(--p-muted)]">
+          Müşteri yorumunu kurallara aykırı bulup yayınlamıyorsanız nedenini yazın. İstenmeyen ileti (reklam,
+          anlamsız metin) için boş bırakın; o zaman e-posta gitmez.
+        </p>
       </PDialog>
     </div>
   )

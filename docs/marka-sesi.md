@@ -13,7 +13,7 @@ bilgilendirilmiş hissetmeli.
 Üç ilke:
 
 1. **Kısa cümle.** Bir cümlede tek fikir. Virgülle uzatmak yerine nokta koy.
-2. **Somut fayda.** "Şık" değil, "316L çelik — suya ve terlemeye dayanıklı".
+2. **Somut fayda.** "Şık" değil, "316L paslanmaz çelik, zincir 45 cm". Dayanım ya da kararmama sözü verilmez.
 3. **Baskı yok.** Aciliyet uydurmak müşteriye değil, satıcıya hizmet eder.
 
 ## Yasaklar
@@ -38,15 +38,25 @@ bilgilendirilmiş hissetmeli.
 | "2 alana 1 bedava!!!" | "İki alın, üçüncüsü bizden" |
 | "Sepetiniz bomboş 😢" | "Sepetiniz henüz boş." |
 | "Aradığınız ürün bulunamadı!" | "Bu aramaya uygun ürün bulamadık." |
-| "Yaz geldi, indirim başladı!" | "Yaza zarif bir başlangıç — tüm ürünlerde %25" |
+| "Yaz geldi, indirim başladı!" | "Yaz indirimi: 1–30 Haziran, tüm ürünlerde %25" |
 
 ## Sayı ve oran yazımı
 
 - Yüzde işareti **önde ve bitişik**: `%30` (asla `30%` ya da `% 30`).
-- Para: `1.250₺` — binlik ayracı nokta, simge bitişik ve sonda.
+- Para: `₺1.250`, kuruşlu `₺499,90` — simge önde ve bitişik, binlik ayracı nokta.
 - "%25'e varan" gibi eklerde **okunuşa göre** ünlü uyumu: `%20'ye`, `%25'e`,
   `%30'a`. Kütüphane bunu kendisi hesaplar.
 - Tarih: `31 Ağustos` (yıl ancak gerekliyse).
+
+## Düğme ve bağlantı yazıları
+
+- Müşterinin kendi işi olan düğme **yalın fiil**: "Sepete ekle", "Ödemeye geç",
+  "Üye ol", "Giriş yap", "Alışverişe devam et" (boş sepette "Alışverişe başla").
+- Cümle içi bağlantı ve davet **siz**: "Üye değil misiniz? Üye olun",
+  "Tüm ürünleri görün".
+- Bölüm adı tektir: rehber yazıları her yerde "Takı Rehberi" (üst menüde yer
+  dar olduğu için "Rehber").
+- Üç nokta tek karakter: `…`
 
 ## Kategori adları
 

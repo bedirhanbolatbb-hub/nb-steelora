@@ -8,6 +8,8 @@ import { PBadge, PButton, PCard, PInput, PSayfaNotu } from '../_components/ui'
 import type { Rapor, UrunSatiri } from '@/lib/analytics/report'
 import type { TarayiciRaporu } from '@/lib/izleme/tarayiciRaporu'
 import UrunBaglantisi from '../_components/UrunBaglantisi'
+import HuniKartlari from './HuniKartlari'
+import { gunSaat, sayi } from './bicim'
 
 const DONEMLER = [
   ['bugun', 'Bugün'],
@@ -19,22 +21,6 @@ const DONEMLER = [
   ['buyil', 'Bu yıl'],
   ['ozel', 'Özel'],
 ] as const
-
-const sayi = (n: number) => n.toLocaleString('tr-TR')
-
-/** "24 Kas 14.20" — panel saatleri İstanbul'a göre. */
-const gunSaat = (iso: string | null) =>
-  iso
-    ? new Date(iso)
-        .toLocaleString('tr-TR', {
-          timeZone: 'Europe/Istanbul',
-          day: 'numeric',
-          month: 'short',
-          hour: '2-digit',
-          minute: '2-digit',
-        })
-        .replace(':', '.')
-    : '—'
 
 const TARAYICI_GRUPLARI = [
   { grup: 'asistan', baslik: 'Asistanlar ve yapay zekâ araması' },
@@ -240,7 +226,7 @@ export default function AnalizClient({
       ['İptal/iade', rapor.metrikler.iptalIade, rapor.onceki.iptalIade],
       ['Dönüşüm oranı %', rapor.metrikler.donusumOrani, rapor.onceki.donusumOrani],
       [],
-      ['Trafik kaynağı', 'Sayfa görüntüleme', 'Pay %'],
+      ['Trafik kaynağı', 'Ziyaretçi', 'Pay %'],
       ...rapor.kaynakGruplari.map((k) => [k.ad, k.adet, k.oran]),
       [],
       ['Ürün', 'Görüntüleme', 'Sepete ekleme', 'Satış', 'Görüntüleme→satış %'],
@@ -331,9 +317,9 @@ export default function AnalizClient({
       <p className="text-[12px] leading-relaxed text-[var(--p-muted)]">
         Ziyaretçi sayımı çerezsizdir:{' '}
         <strong className="font-medium text-[var(--p-ink)]">aynı ziyaretçi aynı gün</strong> kaç kez
-        gelirse gelsin bir kez sayılır, ertesi gün yeniden sayılır. Bu yüzden haftalık toplam,
-        günlük sayıların toplamı değildir. Ciro ve dönüşümden iptal/iade edilen siparişler
-        düşülür.
+        gelirse gelsin bir kez, ertesi gün gelirse yeniden sayılır. Haftalık sayı günlük
+        sayıların toplamıdır; kaç farklı kişi geldiğini göstermez. Ciro ve dönüşümden
+        iptal/iade edilen siparişler düşülür.
       </p>
 
       {/* Faz 32: ölçümün kendi sağlığı. Tarama robotlarının trafiği ayıklanıyor;
@@ -351,9 +337,10 @@ export default function AnalizClient({
         )}
         {rapor.olcumSagligi.dogrulamaGecerli ? (
           <>
-            <strong className="font-medium text-[var(--p-ink)]">Gerçek tarayıcı</strong> sayısı,
-            JavaScript çalıştırdığı doğrulanan ziyaretçileri gösterir; gerçek ziyaretçi sayısı bu
-            sayı ile günlük tekil ziyaretçi arasındadır.
+            <strong className="font-medium text-[var(--p-ink)]">Yeni açılış</strong>, siteyi o gün
+            yeni açan ziyaretçileri gösterir. Günlük tekil ziyaretçiyle arasındaki fark; gece yarısını
+            geçen, internet bağlantısı değişen ya da açık kalmış sekmesine dönen kişilerdir (14 Kasım
+            2026 öncesinde robotlar da bu farktadır).
           </>
         ) : (
           <>
@@ -367,14 +354,14 @@ export default function AnalizClient({
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Kart baslik="Günlük tekil ziyaretçi" deger={sayi(m.ziyaretci)} simdi={m.ziyaretci} onceki={o.ziyaretci} oncekiVeriVar={rapor.oncekiVeriVar} not="aynı gün tekrar gelen tek sayılır" />
         <Kart
-          baslik="Gerçek tarayıcı"
+          baslik="Yeni açılış"
           deger={rapor.olcumSagligi.dogrulamaGecerli ? sayi(m.dogrulanmisZiyaretci) : '—'}
           simdi={m.dogrulanmisZiyaretci}
           onceki={o.dogrulanmisZiyaretci}
           oncekiVeriVar={rapor.oncekiVeriVar && rapor.olcumSagligi.dogrulamaGecerli}
           not={
             rapor.olcumSagligi.dogrulamaGecerli
-              ? 'robot olmadığı doğrulanan ziyaretçi'
+              ? 'siteyi o gün yeni açanlar'
               : 'bu dönem doğrulamadan önce'
           }
         />
@@ -390,15 +377,17 @@ export default function AnalizClient({
         <Kart baslik="Dönüşüm oranı" deger={yuzde(m.donusumOrani)} simdi={m.donusumOrani} onceki={o.donusumOrani} oncekiVeriVar={rapor.oncekiVeriVar} not="sipariş / günlük tekil ziyaretçi" />
         <Kart baslik="Sepete ekleme oranı" deger={yuzde(m.sepeteEklemeOrani)} simdi={m.sepeteEklemeOrani} onceki={o.sepeteEklemeOrani} oncekiVeriVar={rapor.oncekiVeriVar} not="sepet / ürün görünt." />
         <Kart baslik="Sepetten ödemeye" deger={yuzde(m.sepettenOdemeOrani)} simdi={m.sepettenOdemeOrani} onceki={o.sepettenOdemeOrani} oncekiVeriVar={rapor.oncekiVeriVar} not="ödeme / sepet" />
-        <Kart baslik="Tek sayfada ayrılan" deger={yuzde(m.tekHareketOrani)} simdi={m.tekHareketOrani} onceki={o.tekHareketOrani} oncekiVeriVar={rapor.oncekiVeriVar} not="tek hareket yapıp çıkanlar" />
+        <Kart baslik="Tek sayfada ayrılan" deger={yuzde(m.tekSayfaOrani)} simdi={m.tekSayfaOrani} onceki={o.tekSayfaOrani} oncekiVeriVar={rapor.oncekiVeriVar} not="tek sayfa görüp çıkanlar" />
       </div>
 
       <PCard title={`Ziyaretçi ve ciro — ${rapor.donem.etiket}`}>
         <Seri seri={rapor.seri} />
       </PCard>
 
-      {/* Huni */}
-      <PCard title="Dönüşüm hunisi">
+      <HuniKartlari huni={rapor.kisiHunisi} adlar={adlar} />
+
+      {/* Huni — hareket sayar; kişi sayan huni yukarıdaki karttadır. */}
+      <PCard title="Dönüşüm hunisi (hareket sayısı)">
         <ul className="space-y-2 p-4">
           {rapor.huni.map((a, i) => {
             const oncekiAdet = i === 0 ? a.adet : rapor.huni[i - 1].adet
@@ -444,7 +433,7 @@ export default function AnalizClient({
                   ) / 10
                 : 0
             )}
-            not="giriş yapmış ziyaretçiler"
+            not="yalnız gelişmiş analitiğe izin veren üyeler"
           />
         </div>
       )}
@@ -543,18 +532,7 @@ export default function AnalizClient({
         </ul>
       </PCard>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <PCard title="Cihaz">
-          <ul className="divide-y divide-[var(--p-line)] text-[12px]">
-            {rapor.cihazlar.length === 0 && <li className="px-4 py-6 text-center text-[var(--p-muted)]">Veri yok.</li>}
-            {rapor.cihazlar.map((c) => (
-              <li key={c.ad} className="flex justify-between px-4 py-2">
-                <span className="text-[var(--p-ink)]">{c.ad}</span>
-                <span className="tabular-nums">{sayi(c.adet)}</span>
-              </li>
-            ))}
-          </ul>
-        </PCard>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <PCard title="Trafik kaynağı">
           {/* Faz 23-B: önce grup, sonra ham alan adı. Eskiden yalnız ham liste
               vardı ve `api.iyzipay.com` (ödeme dönüşü) ile `nbsteelora.com.`
@@ -579,7 +557,7 @@ export default function AnalizClient({
           </ul>
           {rapor.kaynaklar.length > 0 && (
             <details className="border-t border-[var(--p-line)] px-4 py-2 text-[12px]">
-              <summary className="cursor-pointer text-[var(--p-muted)]">Alan adı ayrıntısı</summary>
+              <summary className="cursor-pointer text-[var(--p-muted)]">Kaynak ayrıntısı</summary>
               <ul className="mt-2 space-y-1">
                 {rapor.kaynaklar.map((k) => (
                   <li key={k.ad} className="flex justify-between gap-2">
@@ -589,13 +567,14 @@ export default function AnalizClient({
                 ))}
               </ul>
               <p className="mt-2 text-[11px] leading-relaxed text-[var(--p-muted)]">
-                Site içi dönüşler (ödeme sağlayıcısı, kendi alan adımız) yukarıdaki gruplara
-                sayılmaz ama burada görünür.
+                Aynı kanal tek adla toplanır: instagram.com, l.instagram.com ve “ig” etiketi
+                Instagram satırındadır. Tanınmayan alan adı olduğu gibi yazılır.
               </p>
             </details>
           )}
         </PCard>
         <PCard title="Aramalar">
+          <p className="px-4 pb-2 text-[11px] text-[var(--p-muted)]">Sonuç bulunamayan aramalar önce gelir.</p>
           <ul className="divide-y divide-[var(--p-line)] text-[12px]">
             {rapor.aramalar.length === 0 && <li className="px-4 py-6 text-center text-[var(--p-muted)]">Veri yok.</li>}
             {rapor.aramalar.map((a) => (

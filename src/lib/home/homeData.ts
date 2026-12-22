@@ -1,7 +1,12 @@
+import { cache } from 'react'
 import { createServiceClient } from '@/lib/supabase/service'
+import { kisaAd } from '@/lib/yorum/yorumlar'
 import { MAX_SECTION_ITEMS } from './sections'
-import { LISTING_COLUMNS } from '@/lib/catalog/listing'
-import { CATEGORIES } from '@/lib/catalog/categories'
+import { slaytDurumu } from './slaytGunu'
+import { LISTING_COLUMNS, kartAlanlari } from '@/lib/catalog/listing'
+import { CATEGORIES, kategoriyeUyuyor } from '@/lib/catalog/categories'
+import { secenekSayisiEkle } from '@/lib/catalog/variants'
+import { okumaSuresi } from '@/lib/blog/kategori'
 import { firstSentence, type CollectionCard } from '@/lib/collections'
 import { vitrinIndirimiGetir, type VitrinIndirimi } from '@/lib/campaigns/vitrinIndirimi'
 
@@ -50,6 +55,9 @@ export type HeroSlide = {
   target_type: 'collection' | 'category' | 'product' | 'url'
   target_value: string
   is_active: boolean
+  /** Gösterileceği günler (lib/home/slaytGunu); boşsa sınırsız. */
+  baslangic?: string | null
+  bitis?: string | null
 }
 
 export type HomeData = {
@@ -86,22 +94,6 @@ export type VitrinYorumu = {
   urunSlug: string | null
 }
 
-const TTL_MS = 5 * 60_000
-
-type CacheBox = { at: number; veri: HomeData; surum: string } | null
-const g = globalThis as unknown as { __nbHomeCache?: CacheBox }
-
-/** Kategori tanımını üründe yerelde uygular (tek sorguluk kapak çözümü için). */
-function kategoriyeUyuyor(def: (typeof CATEGORIES)[number], p: any): boolean {
-  if (def.gender) return p.gender === def.gender
-  if (def.titlePatterns) {
-    const ad = String(p.display_title || '').toLocaleLowerCase('tr')
-    return def.titlePatterns.some((t) => ad.includes(t.toLocaleLowerCase('tr')))
-  }
-  const kat = String(p.trendyol_category || '')
-  return (def.patterns || []).some((pt) => kat.includes(pt))
-}
-
 /** Slayt hedefini vitrin adresine çevirir; geçersiz hedef null (link üretilmez). */
 function hedefHref(
   slide: HeroSlide,
@@ -124,7 +116,6 @@ function hedefHref(
 
 async function yukle(): Promise<HomeData> {
   const supabase = createServiceClient()
-  const now = new Date().toISOString()
 
   // Vitrin bandı ve kart fiyatları AYNI kaynaktan (Faz 20): kod gerektiren
   // ve kişiye özel kupon şablonları burada zaten elenmiş oluyor.
@@ -153,7 +144,7 @@ async function yukle(): Promise<HomeData> {
       .order('sort_order', { ascending: true }),
     supabase
       .from('blog_posts')
-      .select('id, title, slug, cover_image, read_time, published_at')
+      .select('id, title, slug, cover_image, content')
       .eq('published', true)
       .order('published_at', { ascending: false })
       .limit(3),
@@ -161,13 +152,21 @@ async function yukle(): Promise<HomeData> {
       .from('reviews')
       .select('id, guest_name, rating, title, body, is_verified_purchase, created_at, products(slug, override_title, trendyol_title)')
       .eq('is_approved', true)
+      .eq('is_verified_purchase', true)
       .order('created_at', { ascending: false })
       .limit(9),
   ])
 
+  // 22 Ara 2026: okunamayan havuz "ürün yok" sayılınca ana sayfa bir saat boş
+  // kalıyordu. Hata fırlatılırsa Next son sağlam sayfayı sunmayı sürdürür.
+  const hata = contentRes.error ?? settingsRes.error ?? poolRes.error
+  if (hata) throw new Error(`Ana sayfa verisi okunamadı: ${hata.message}`)
+
   const content = Object.fromEntries((contentRes.data || []).map((r: any) => [r.key, r.value ?? '']))
   const pool: any[] = poolRes.data || []
   const poolById = new Map(pool.map((p) => [p.id, p]))
+  // Kartlara yalnız kart alanları ve seçenek sayısı gider.
+  const kartlar = new Map(secenekSayisiEkle(pool.map(kartAlanlari), pool).map((p) => [p.id, p]))
 
   const settings = new Map<string, { product_ids: string[]; payload: any }>()
   for (const row of settingsRes.data || []) {
@@ -193,7 +192,7 @@ async function yukle(): Promise<HomeData> {
   // (page.tsx length > 0 koşuluyla zaten gizliyor).
   const bolumSec = (section: string): any[] => {
     const curated = (settings.get(section)?.product_ids || []).slice(0, MAX_SECTION_ITEMS)
-    return curated.map((id) => poolById.get(id)).filter(Boolean)
+    return curated.map((id) => kartlar.get(id)).filter(Boolean)
   }
 
   const featured = bolumSec('featured')
@@ -245,7 +244,7 @@ async function yukle(): Promise<HomeData> {
   const aktifKoleksiyonlar = new Set(collections.map((c) => c.slug))
   const aktifUrunSluglari = new Set(pool.map((p) => p.slug as string))
   const slides = hamSlaytlar
-    .filter((s) => s.is_active && s.image_url)
+    .filter((s) => s.is_active && s.image_url && slaytDurumu(s) === 'gosteriliyor')
     .slice(0, 4)
     .map((s) => ({ ...s, href: hedefHref(s, aktifKoleksiyonlar, aktifUrunSluglari) }))
 
@@ -256,7 +255,7 @@ async function yukle(): Promise<HomeData> {
   type HamYorum = { id: string; guest_name?: string | null; rating?: number | null; title?: string | null; body?: string | null; is_verified_purchase?: boolean | null; products?: { slug?: string | null; override_title?: string | null; trendyol_title?: string | null } | null }
   const hamYorumlar: VitrinYorumu[] = (((yorumRes.data ?? []) as unknown) as HamYorum[]).map((r) => ({
     id: r.id,
-    ad: String(r.guest_name ?? '').trim() || 'Müşteri',
+    ad: kisaAd(r.guest_name),
     puan: Number(r.rating) || 0,
     baslik: r.title ?? null,
     metin: String(r.body ?? ''),
@@ -273,7 +272,7 @@ async function yukle(): Promise<HomeData> {
         Number(b.avg_rating ?? 0) - Number(a.avg_rating ?? 0) ||
         Number(b.review_count ?? 0) - Number(a.review_count ?? 0)
     )
-  const cokBegenilenler = puanlilar.length >= 8 ? puanlilar.slice(0, 8) : []
+  const cokBegenilenler = puanlilar.length >= 8 ? puanlilar.slice(0, 8).map((p) => kartlar.get(p.id)) : []
 
   // ── Instagram duvarı: panelden (homepage_settings.instagram.payload.items) ──
   const igHam = settings.get('instagram')?.payload?.items
@@ -301,58 +300,15 @@ async function yukle(): Promise<HomeData> {
     bant: vitrin ? { metin: vitrin.metin, hedef: vitrin.hedef, bitis: vitrin.bitis } : null,
     kampanya: vitrin ?? null,
     categoryImages,
-    blogPosts: blogRes.data || [],
+    blogPosts: (blogRes.data || []).map(({ content, ...yazi }) => ({ ...yazi, okuma: okumaSuresi(content) })),
     yorumlar,
     cokBegenilenler,
     instagram,
   }
 }
 
-/**
- * Vitrin sürümü: panel kaydetmelerinin damgası (Faz 11B-ek).
- *
- * KUSUR: önbellek yalnız 5 dakikalık TTL'e bakıyordu; BB panelden kürasyonu
- * kaydedip siteyi açtığında eski listeyi görüyor, "panelle site uyuşmuyor"
- * oluyordu. Her sunucu kopyasının kendi süreç içi önbelleği olduğu için
- * kaydetme ucundan süreç içi temizlik de İŞE YARAMAZDI (farklı süreçler).
- *
- * Çözüm: iki ucuz sorguyla (en yeni updated_at) bir sürüm imzası üretilir.
- * Önbellek 15 saniyeden gençse doğrudan servis edilir (ard arda isteklerde
- * sorgu maliyeti yok); daha yaşlıysa sürüm karşılaştırılır — panel bir şey
- * kaydettiyse imza değişmiştir ve veri yeniden yüklenir. Ürün/stok değişimi
- * bu damgaları oynatmaz; onlar için 5 dakikalık TTL yedek olarak duruyor.
- */
-const SURUM_ESIGI_MS = 15_000
-
-async function vitrinSurumu(): Promise<string> {
-  const supabase = createServiceClient()
-  const [ayar, icerik] = await Promise.all([
-    supabase
-      .from('homepage_settings')
-      .select('updated_at')
-      .order('updated_at', { ascending: false })
-      .limit(1),
-    supabase
-      .from('site_content')
-      .select('updated_at')
-      .order('updated_at', { ascending: false })
-      .limit(1),
-  ])
-  return `${ayar.data?.[0]?.updated_at ?? ''}|${icerik.data?.[0]?.updated_at ?? ''}`
-}
-
-export async function getHomeData(): Promise<HomeData> {
-  const cached = g.__nbHomeCache
-  const yas = cached ? Date.now() - cached.at : Infinity
-  if (cached && yas < SURUM_ESIGI_MS) return cached.veri
-  if (cached && yas < TTL_MS) {
-    const surum = await vitrinSurumu().catch(() => null)
-    if (surum !== null && surum === cached.surum) return cached.veri
-  }
-  const [veri, surum] = await Promise.all([yukle(), vitrinSurumu().catch(() => '')])
-  g.__nbHomeCache = { at: Date.now(), veri, surum }
-  return veri
-}
+/** Aynı çizim içinde tek okuma; ana sayfanın kendisi önbellekten verilir (app/(store)/page.tsx). */
+export const getHomeData = cache(yukle)
 
 export function firstSentenceOf(text: string | null): string {
   return firstSentence(text)

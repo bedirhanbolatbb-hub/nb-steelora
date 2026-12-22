@@ -30,7 +30,7 @@ export const KUNYE_ANAHTARLARI = [
   {
     key: 'veri_sorumlusu_telefon',
     etiket: 'Telefon',
-    ipucu: 'Yalnız telefon numarası (ör. 0505 198 4646).',
+    ipucu: 'Yalnız telefon numarası (ör. 0505 198 46 46).',
     zorunlu: true,
   },
   {
@@ -61,6 +61,13 @@ export const KUNYE_ANAHTARLARI = [
     key: 'veri_sorumlusu_etbis',
     etiket: 'ETBİS kayıt/doğrulama',
     ipucu: 'ETBİS kayıt numarası ya da doğrulama bağlantısı (https://...)',
+    zorunlu: false,
+  },
+  {
+    // E-ticaret Yönetmeliği m.5/1: iletişim bilgilerinde üye olunan meslek odası yazar.
+    key: 'veri_sorumlusu_oda',
+    etiket: 'Meslek odası',
+    ipucu: 'Üye olunan esnaf ya da ticaret odasının tam adı; yoksa boş bırakın',
     zorunlu: false,
   },
 ] as const
@@ -94,6 +101,7 @@ export type Kunye = {
   vergiDairesi: string
   mersis: string
   etbis: string
+  oda: string
   /** Doldurulması gereken ama boş kalan zorunlu anahtarlar. */
   eksikler: string[]
   /** Künyede gösterilecek en az bir alan var mı? */
@@ -102,10 +110,11 @@ export type Kunye = {
 
 export async function kunyeGetir(): Promise<Kunye> {
   const supabase = createServiceClient()
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('site_content')
     .select('key, value')
     .in('key', KUNYE_ANAHTARLARI.map((k) => k.key))
+  if (error) throw new Error(`satıcı künyesi okunamadı: ${error.message}`)
 
   const harita = Object.fromEntries((data || []).map((r: any) => [r.key, (r.value || '').trim()]))
   const al = (k: string) => harita[k] || ''
@@ -124,6 +133,7 @@ export async function kunyeGetir(): Promise<Kunye> {
     vergiDairesi: al('veri_sorumlusu_vergi_dairesi'),
     mersis: al('veri_sorumlusu_mersis'),
     etbis: al('veri_sorumlusu_etbis'),
+    oda: al('veri_sorumlusu_oda'),
     eksikler,
     doluMu: Boolean(
       al('veri_sorumlusu_unvan') ||

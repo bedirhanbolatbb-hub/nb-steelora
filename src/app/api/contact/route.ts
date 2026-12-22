@@ -37,9 +37,12 @@ export async function POST(request: Request) {
   const konu = metinAlani(govde?.subject, AZAMI_KONU)
   const mesaj = metinAlani(govde?.message, AZAMI_MESAJ)
 
-  if (!ad || !eposta || !mesaj) {
+  if (!ad || !mesaj) {
+    return NextResponse.json({ error: 'Ad, e-posta ve mesaj alanları zorunludur.' }, { status: 400 })
+  }
+  if (!eposta) {
     return NextResponse.json(
-      { error: 'Ad, e-posta ve mesaj alanları zorunludur.' },
+      { error: 'E-posta adresinizi kontrol edin; örnek: ad@eposta.com' },
       { status: 400 }
     )
   }
@@ -61,6 +64,8 @@ export async function POST(request: Request) {
       subject: `İletişim formu: ${konu || ad}`,
       html: govdeHtml,
       label: '[iletişim]',
+      // Mağaza "Yanıtla"ya basınca yanıt müşteriye gitsin.
+      yanitAdresi: eposta,
     })
 
     if (sonuc.error) throw new Error(sonuc.error)

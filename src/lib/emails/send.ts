@@ -11,6 +11,9 @@ import { MAIL_FROM } from './templates'
  */
 export function duzMetin(html: string): string {
   return html
+    // Başlık bölümü ve gizli gelen kutusu önizlemesi gövde metni değildir.
+    .replace(/<head[\s\S]*?<\/head>/gi, ' ')
+    .replace(/<div data-onizleme[\s\S]*?<\/div>/gi, ' ')
     .replace(/<style[\s\S]*?<\/style>/gi, ' ')
     .replace(/<\/(p|div|tr|h[1-6]|li|table)>/gi, '\n')
     .replace(/<br\s*\/?>/gi, '\n')
@@ -20,9 +23,11 @@ export function duzMetin(html: string): string {
     })
     .replace(/<[^>]+>/g, ' ')
     .replace(/&nbsp;/g, ' ')
-    .replace(/&amp;/g, '&')
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&')
     .replace(/[ \t]+/g, ' ')
     .replace(/ ?\n ?/g, '\n')
     .replace(/\n{3,}/g, '\n\n')
@@ -38,8 +43,15 @@ export async function sendMail(params: {
   subject: string
   html: string
   label: string
-  /** Ek dosya (yalnız fatura PDF'i için; 30 Kas 2026). */
+  /** Ek dosya: fatura PDF'i (30 Kas 2026) ve onaylanan sözleşmenin PDF'i (22 Ara 2026). */
   attachments?: { filename: string; content: Buffer }[]
+  /**
+   * "Yanıtla"ya basınca açılacak adres (22 Ara 2026). Mağazaya düşen
+   * bildirimlerde (iletişim formu, yeni sipariş, iade talebi) müşterinin
+   * adresi verilir: yanıt yine mağazanın kendisine düşüyor, müşteri hiç cevap
+   * almıyordu. Verilmezse sitede yayınlanan iletişim adresi.
+   */
+  yanitAdresi?: string | null
 }): Promise<{ id: string | null; error: string | null }> {
   try {
     const { Resend } = await import('resend')
@@ -52,11 +64,15 @@ export async function sendMail(params: {
       html: params.html,
       // Düz metin alternatifi: salt-HTML mail spam sinyalidir (Faz 11C).
       text: duzMetin(params.html),
-      ...(params.attachments?.length ? { attachments: params.attachments } : {}),
+      // Buffer doğrudan verilirse istek gövdesine sayı dizisi olarak yazılır (dört
+      // kat büyük); base64 metin aynı dosyadır.
+      ...(params.attachments?.length
+        ? { attachments: params.attachments.map((e) => ({ filename: e.filename, content: e.content.toString('base64') })) }
+        : {}),
       // Yanıtlar sitede yayınlanan iletişim adresine düşsün; siparis@ yalnız
       // gönderim kimliği. (BB: Cloudflare Email Routing'de info@ kuralının
       // açık olduğunu doğrula.)
-      replyTo: 'info@nbsteelora.com',
+      replyTo: params.yanitAdresi?.trim() || 'info@nbsteelora.com',
     })
 
     if (result.error) {

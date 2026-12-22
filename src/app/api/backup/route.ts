@@ -30,8 +30,11 @@ const SAKLANAN_HAFTA = 8
 const SAYFA = 1000
 
 
-/** PostgREST OpenAPI kökünden tablo adları (RPC'ler ve view'lar hariç). */
-async function tablolariKesfet(): Promise<string[]> {
+type Tablo = { ad: string; anahtarlar: string[] }
+type SemaTanimi = { properties?: Record<string, { description?: string }> }
+
+/** PostgREST OpenAPI kökünden tablolar ve birincil anahtarları (RPC'ler ve view'lar hariç). */
+async function tablolariKesfet(): Promise<Tablo[]> {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL!
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY!
   const res = await fetch(`${url}/rest/v1/`, {
@@ -40,7 +43,7 @@ async function tablolariKesfet(): Promise<string[]> {
     signal: AbortSignal.timeout(20_000),
   })
   if (!res.ok) throw new Error(`Şema okunamadı: HTTP ${res.status}`)
-  const sema: any = await res.json()
+  const sema: { paths?: Record<string, unknown>; definitions?: Record<string, SemaTanimi> } = await res.json()
 
   return Object.keys(sema.paths ?? {})
     .filter((yol) => yol.startsWith('/') && yol.length > 1)
@@ -50,21 +53,58 @@ async function tablolariKesfet(): Promise<string[]> {
     // products_display bir VIEW: products'tan türüyor, yedekte yer kaplamasın.
     .filter((ad) => ad !== 'products_display')
     .sort()
+    .map((ad) => ({
+      ad,
+      // PostgREST birincil anahtarı sütun açıklamasında "<pk/>" ile işaretler.
+      anahtarlar: Object.entries(sema.definitions?.[ad]?.properties ?? {})
+        .filter(([, sutun]) => sutun.description?.includes('<pk/>'))
+        .map(([sutunAdi]) => sutunAdi),
+    }))
 }
 
-/** Bir tablonun tamamı — 1000'lik sayfalarla. */
+/**
+ * Bir tablonun tamamı — 1000'lik sayfalarla, birincil anahtar sırasında
+ * (22 Ara 2026): sıra verilmezse veritabanı sayfaları farklı sırada dönebilir,
+ * bir satır iki kez gelirken bir başkası yedeğe hiç girmezdi.
+ */
 async function tabloyuDok(
   supabase: ReturnType<typeof createServiceClient>,
-  tablo: string
+  tablo: Tablo
 ): Promise<any[]> {
   const satirlar: any[] = []
   for (let bas = 0; ; bas += SAYFA) {
-    const { data, error } = await supabase.from(tablo).select('*').range(bas, bas + SAYFA - 1)
-    if (error) throw new Error(`${tablo}: ${error.message}`)
+    let sorgu = supabase.from(tablo.ad).select('*')
+    for (const anahtar of tablo.anahtarlar) sorgu = sorgu.order(anahtar)
+    const { data, error } = await sorgu.range(bas, bas + SAYFA - 1)
+    if (error) throw new Error(`${tablo.ad}: ${error.message}`)
     satirlar.push(...(data ?? []))
     if (!data || data.length < SAYFA) break
   }
   return satirlar
+}
+
+/**
+ * Üyelerin giriş kaydı `auth` şemasında durur, tablo listesine girmez. Parola
+ * özeti API'den gelmez: geri yüklemede üyeler şifrelerini yeniler.
+ */
+async function uyeleriDok(supabase: ReturnType<typeof createServiceClient>): Promise<Record<string, unknown>[]> {
+  const hepsi: Record<string, unknown>[] = []
+  for (let sayfa = 1; ; sayfa++) {
+    const { data, error } = await supabase.auth.admin.listUsers({ page: sayfa, perPage: 200 })
+    if (error) throw new Error(`üye girişleri: ${error.message}`)
+    for (const u of data.users) {
+      hepsi.push({
+        id: u.id,
+        email: u.email,
+        created_at: u.created_at,
+        email_confirmed_at: u.email_confirmed_at,
+        last_sign_in_at: u.last_sign_in_at,
+        saglayicilar: u.app_metadata?.providers ?? [],
+        user_metadata: u.user_metadata,
+      })
+    }
+    if (data.users.length < 200) return hepsi
+  }
 }
 
 /** 8 haftadan eski yedekleri siler. */
@@ -95,13 +135,20 @@ async function yedekAl() {
   for (const tablo of tablolar) {
     try {
       const satirlar = await tabloyuDok(supabase, tablo)
-      dokum[tablo] = satirlar
-      sayimlar[tablo] = satirlar.length
+      dokum[tablo.ad] = satirlar
+      sayimlar[tablo.ad] = satirlar.length
     } catch (e: any) {
       // Bir tablo okunamazsa yedeğin tamamı çöpe gitmesin; eksik olan
       // rapora ve dosyanın içine yazılır.
-      hatalar[tablo] = e?.message ?? 'bilinmeyen hata'
+      hatalar[tablo.ad] = e?.message ?? 'bilinmeyen hata'
     }
+  }
+
+  try {
+    dokum.auth_uyeler = await uyeleriDok(supabase)
+    sayimlar.auth_uyeler = dokum.auth_uyeler.length
+  } catch (e) {
+    hatalar.auth_uyeler = e instanceof Error ? e.message : 'bilinmeyen hata'
   }
 
   const uretildi = new Date()
@@ -117,7 +164,9 @@ async function yedekAl() {
 
   const ham = Buffer.from(JSON.stringify(govde), 'utf-8')
   const sikistirilmis = gzipSync(ham, { level: 9 })
-  const ad = `${uretildi.toISOString().slice(0, 10)}-${uretildi.getTime()}.json.gz`
+  // Eksik yedek adından belli olur; sabah raporu da buna bakar (api/health/rapor).
+  const eksik = Object.keys(hatalar).length > 0 ? '-EKSIK' : ''
+  const ad = `${uretildi.toISOString().slice(0, 10)}-${uretildi.getTime()}${eksik}.json.gz`
 
   const { error: yuklemeHatasi } = await supabase.storage.from(BUCKET).upload(ad, sikistirilmis, {
     contentType: 'application/gzip',

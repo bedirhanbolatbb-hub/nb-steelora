@@ -37,7 +37,6 @@ export default function WishlistButton({
       }
       title={inWishlist ? 'Favorilerden çıkar' : 'Favorilere ekle'}
       aria-label={inWishlist ? 'Favorilerden çıkar' : 'Favorilere ekle'}
-      aria-pressed={inWishlist}
     >
       <svg
         /* Faz 11A-FIX (F8): sınıf `stroke-text-muted` yazılmıştı — palette

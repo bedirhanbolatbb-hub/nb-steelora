@@ -1,9 +1,20 @@
-/** Admin-allowed order status transitions (payment callback sets pending→paid separately). */
+/**
+ * Panelden seçilebilen durum geçişleri. "Ödendi" burada YOK (22 Ara 2026):
+ * bankanın reddettiği kart siparişi tek dokunuşla "Ödendi" olabiliyordu; stok
+ * düşmüyor, müşteriye onay gitmiyor, faturası kesiliyordu. Ödenmiş sayılmanın iki
+ * yolu var: kartta Tosla sorgusu (lib/tosla/kartOdemesi), havalede "Ödeme
+ * geldi, onayla" düğmesi.
+ *
+ * shipped → cancelled (22 Ara 2026): kargo firması yanlış seçilip gönderi iptal
+ * edilince sipariş "Kargoda"da kilitleniyor, ne iptal ne para iadesi
+ * yapılabiliyordu. Açık gönderisi olan sipariş yine iptal edilemez
+ * (lib/admin/executeOrderCancellation).
+ */
 const ALLOWED: Record<string, Set<string>> = {
-  pending: new Set(['pending', 'paid', 'cancelled']),
+  pending: new Set(['pending', 'cancelled']),
   paid: new Set(['paid', 'preparing', 'cancelled']),
   preparing: new Set(['preparing', 'shipped', 'cancelled']),
-  shipped: new Set(['shipped', 'delivered']),
+  shipped: new Set(['shipped', 'delivered', 'cancelled']),
   delivered: new Set(['delivered']),
   cancelled: new Set(['cancelled']),
 }
@@ -30,7 +41,7 @@ export function validateOrderStatusTransition(from: string | null | undefined, t
   if (f === to) return null
   const allowed = ALLOWED[f]
   if (!allowed || !allowed.has(to)) {
-    return `Geçersiz durum geçişi: ${f} → ${to}`
+    return 'Sipariş bu duruma geçirilemez. Durumu bu sırada değişmiş olabilir; sayfayı yenileyip yeniden deneyin.'
   }
   return null
 }

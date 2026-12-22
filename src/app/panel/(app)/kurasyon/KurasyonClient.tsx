@@ -7,8 +7,10 @@ import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { ArrowDown, ArrowUp, Plus, RefreshCcw, Trash2 } from 'lucide-react'
 import { CATEGORIES } from '@/lib/catalog/categories'
+import { slaytDurumu } from '@/lib/home/slaytGunu'
 import { PBadge, PButton, PCard, PInput, PSelect, PSayfaNotu } from '../_components/ui'
 import { useToast } from '../_components/overlays'
+import { useKaydedilmemis } from '../_components/useKaydedilmemis'
 import ProductPicker, { type PickerUrun } from '../_components/ProductPicker'
 import UrunBaglantisi from '../_components/UrunBaglantisi'
 import MediaUpload from '../_components/MediaUpload'
@@ -22,6 +24,28 @@ export type KurasyonUrun = {
   stock: number
   active: boolean
 }
+
+/** Kaydedilecek alanlar sabit sırayla: kayıttan dönen satırın alan sırası farklıdır. */
+const slaytImzasi = (liste: PanelSlayt[]) =>
+  JSON.stringify(
+    liste.map((s) => [
+      s.id,
+      (s.image_url ?? '').trim(),
+      s.image_mobil_url || null,
+      (s.eyebrow ?? '').trim(),
+      (s.title ?? '').trim(),
+      (s.subtitle ?? '').trim(),
+      (s.cta_label ?? '').trim(),
+      s.target_type,
+      (s.target_value ?? '').trim(),
+      s.is_active,
+      s.odak ?? 'orta',
+      s.yerlesim ?? 'bolunmus',
+      s.yapay_zeka ?? false,
+      s.baslangic || null,
+      s.bitis || null,
+    ])
+  )
 
 export type PanelSlayt = {
   id: string
@@ -44,6 +68,9 @@ export type PanelSlayt = {
   image_mobil_url?: string | null
   /** Kasım 2026: görsel yapay zekâ ile üretildiyse vitrinde açıklama notu. */
   yapay_zeka?: boolean
+  /** Gösterileceği günler (lib/home/slaytGunu); boşsa sınırsız. */
+  baslangic?: string | null
+  bitis?: string | null
 }
 
 const KATEGORILER = [
@@ -73,7 +100,7 @@ const COKLU = [
     label: 'Öne Çıkanlar',
     aciklama:
       `Vitrinde SEÇTİĞİNİZ KADAR kart basılır (en fazla ${TAVAN_SLOT}) — ilk 2'si büyük ` +
-      `editorial kart. Hiç ürün seçmezseniz bölüm vitrinde görünmez.`,
+      `kart. Hiç ürün seçmezseniz bölüm vitrinde görünmez.`,
   },
   {
     key: 'new_arrivals',
@@ -158,7 +185,7 @@ export default function KurasyonClient({
   const [slides, setSlides] = useState<PanelSlayt[]>(slaytlar)
   const [slaytKaydediliyor, setSlaytKaydediliyor] = useState(false)
   const [urunHedefIcin, setUrunHedefIcin] = useState<string | null>(null)
-  const slaytDegisti = JSON.stringify(slides) !== JSON.stringify(slaytlar)
+  const slaytDegisti = slaytImzasi(slides) !== slaytImzasi(slaytlar)
 
   const slaytGuncelle = (id: string, patch: Partial<PanelSlayt>) =>
     setSlides((list) => list.map((s) => (s.id === id ? { ...s, ...patch } : s)))
@@ -194,6 +221,7 @@ export default function KurasyonClient({
   const degisti = (key: string) =>
     JSON.stringify(state[key]) !== JSON.stringify(bolumler[key]) ||
     (key.startsWith('category_') && (katGorsel[key] ?? null) !== (kategoriGorselleri[key] ?? null))
+  useKaydedilmemis(slaytDegisti || igDegisti || Object.keys(state).some(degisti))
 
   const kaydet = async (key: string) => {
     setKaydedilen(key)
@@ -286,7 +314,7 @@ export default function KurasyonClient({
       >
         <p className="mb-3 text-[12px] leading-relaxed text-[var(--p-muted)]">
           Anasayfada 1–4 slayt gösterilir; yalnız «aktif» ve görseli olan slaytlar basılır.
-          {slides.length > 1 && ' Ziyaretçi ok, nokta, klavye ve kaydırmayla gezer — otomatik dönme yok.'}
+          {slides.length > 1 && ' Slaytlar kendiliğinden geçer; ziyaretçi durdurabilir, ok, nokta ve kaydırmayla gezer.'}
         </p>
         <p className="mb-3 text-[12px] leading-relaxed text-[var(--p-muted)]">
           Tüm ürünlerde geçerli bir indirim (Kampanyalar → sepet indirimi, koşulsuz) yürürlükteyken
@@ -300,7 +328,7 @@ export default function KurasyonClient({
             </p>
             <p className="mx-auto mt-1.5 max-w-[46ch] text-[12px] leading-relaxed text-[var(--p-muted)]">
               Slayt yokken anasayfada tipografik hero görünür (boş sayfa açılmaz, hiçbir yere
-              link vermez). Otomatik dönme bilinçli olarak yok; ziyaretçi okla/kaydırmayla gezer.
+              link vermez).
             </p>
           </div>
         ) : (
@@ -343,11 +371,11 @@ export default function KurasyonClient({
                   {/* Alanlar */}
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div>
-                      <label className="mb-1 block text-[12px] text-[var(--p-muted)]">Eyebrow</label>
+                      <label className="mb-1 block text-[12px] text-[var(--p-muted)]">Üst satır</label>
                       <PInput value={s.eyebrow} onChange={(e) => slaytGuncelle(s.id, { eyebrow: e.target.value })} placeholder="Yeni Koleksiyon" />
                     </div>
                     <div>
-                      <label className="mb-1 block text-[12px] text-[var(--p-muted)]">CTA metni</label>
+                      <label className="mb-1 block text-[12px] text-[var(--p-muted)]">Düğme yazısı</label>
                       <PInput value={s.cta_label} onChange={(e) => slaytGuncelle(s.id, { cta_label: e.target.value })} />
                     </div>
                     <div className="sm:col-span-2">
@@ -483,6 +511,31 @@ export default function KurasyonClient({
                     />
                     Aktif
                   </label>
+                  <label className="flex items-center gap-1.5 text-[12px] text-[var(--p-ink-soft)]">
+                    İlk gün
+                    <PInput
+                      type="date"
+                      value={s.baslangic ?? ''}
+                      onChange={(e) => slaytGuncelle(s.id, { baslangic: e.target.value || null })}
+                      className="w-[9.5rem]"
+                    />
+                  </label>
+                  <label className="flex items-center gap-1.5 text-[12px] text-[var(--p-ink-soft)]">
+                    Son gün
+                    <PInput
+                      type="date"
+                      value={s.bitis ?? ''}
+                      onChange={(e) => slaytGuncelle(s.id, { bitis: e.target.value || null })}
+                      className="w-[9.5rem]"
+                    />
+                  </label>
+                  <span className="text-[11px] text-[var(--p-muted)]">
+                    {s.is_active && slaytDurumu(s) === 'baslamadi'
+                      ? 'Günü gelmedi, sitede görünmüyor.'
+                      : s.is_active && slaytDurumu(s) === 'bitti'
+                        ? 'Günü geçti, sitede görünmüyor.'
+                        : 'Boş bırakılan taraf sınırsız; son gün dâhil.'}
+                  </span>
                   <span className="ml-auto flex items-center gap-1">
                     <button onClick={() => slaytTasi(i, -1)} disabled={i === 0} aria-label="Yukarı" className="flex h-9 w-9 items-center justify-center rounded-[4px] border border-[var(--p-line)] disabled:opacity-30 hover:border-[var(--p-ink)]"><ArrowUp size={14} /></button>
                     <button onClick={() => slaytTasi(i, 1)} disabled={i === slides.length - 1} aria-label="Aşağı" className="flex h-9 w-9 items-center justify-center rounded-[4px] border border-[var(--p-line)] disabled:opacity-30 hover:border-[var(--p-ink)]"><ArrowDown size={14} /></button>
@@ -649,6 +702,7 @@ export default function KurasyonClient({
                     <span className="absolute left-1.5 top-1.5"><PBadge tone="accent">yüklenen</PBadge></span>
                   )}
                 </div>
+                {!yuklenen && <UrunUyari u={u} />}
                 <MediaUpload etiket="Kapak yükle" onUploaded={(url) => setKatGorsel((g) => ({ ...g, [t.key]: url }))} />
                 {yuklenen && (
                   <button

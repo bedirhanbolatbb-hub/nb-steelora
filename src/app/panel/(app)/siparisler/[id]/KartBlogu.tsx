@@ -1,4 +1,9 @@
-import { PBadge, PCard } from '../../_components/ui'
+'use client'
+
+import { useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { PBadge, PButton, PCard } from '../../_components/ui'
+import { useToast } from '../../_components/overlays'
 import type { BadgeTone } from '../../_components/ui'
 import { bankaYanitiAciklamasi } from '@/lib/tosla/bankaYaniti'
 
@@ -30,7 +35,7 @@ const DURUM: Record<string, { etiket: string; ton: BadgeTone; aciklama: string }
     etiket: 'Sonuç bekleniyor',
     ton: 'warning',
     aciklama:
-      'Müşteri ödeme sayfasına geçti, sonuç henüz gelmedi. Sonuç gelince sipariş kendiliğinden ödendi olur; gelmezse gece kontrolü Tosla’ya yeniden sorar, 24 saatte tamamlanmayan deneme kapanır.',
+      'Müşteri ödeme sayfasına geçti, sonuç henüz gelmedi. Sonuç gelince sipariş kendiliğinden ödendi olur; gelmezse günde birkaç kez Tosla’ya yeniden sorulur, 24 saatte tamamlanmayan deneme kapanır.',
   },
   basarisiz: {
     etiket: 'Ödeme tamamlanmadı',
@@ -49,11 +54,38 @@ const DURUM: Record<string, { etiket: string; ton: BadgeTone; aciklama: string }
 /**
  * Panel · kartla ödeme (Tosla, 12 Kas 2026).
  *
- * Yalnız gösterir: ödeme kararı ve iade akışı sunucudadır (lib/tosla).
+ * Ödeme kararı ve iade akışı sunucudadır (lib/tosla). Ödenmemiş siparişte
+ * tek eylem "Tosla'ya yeniden sor": elle "Ödendi" yapmanın yerine (22 Ara 2026).
  * Deneme ortamında açılmış sipariş ayrıca işaretlenir — gerçek para değildir,
  * kargoya verilmemelidir.
  */
-export default function KartBlogu({ k }: { k: KartBilgisi }) {
+export default function KartBlogu({ k, siparisId, odenmedi }: { k: KartBilgisi; siparisId: string; odenmedi: boolean }) {
+  const router = useRouter()
+  const { push: toast } = useToast()
+  const [soruluyor, setSoruluyor] = useState(false)
+  const toslayaSor = async () => {
+    setSoruluyor(true)
+    try {
+      const res = await fetch(`/api/admin/orders/${siparisId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ islem: 'tosla_sor' }),
+      })
+      const y: { error?: string; sonuc?: string; neden?: string | null } = await res.json()
+      if (!res.ok) throw new Error(y.error || 'Sorulamadı')
+      const ek = y.neden ? ` (${y.neden})` : ''
+      if (y.sonuc === 'odendi') toast('Ödeme Tosla’da var: sipariş açıldı, stok düştü, müşteriye onay gidiyor', 'success')
+      else if (y.sonuc === 'zaten') toast('Bu siparişin ödemesi zaten işlenmiş', 'success')
+      else if (y.sonuc === 'bekliyor') toast('Tosla henüz sonuç vermedi; müşteri ödeme sayfasında olabilir', 'danger')
+      else if (y.sonuc === 'basarisiz') toast(`Tosla’da ödeme yok${ek}`, 'danger')
+      else if (y.sonuc === 'inceleme') toast(`Tutar ya da kayıt uyuşmuyor${ek}. Tosla İşim panelinden kontrol edin`, 'danger')
+      else toast(`Tosla’ya sorulamadı${ek}. Birkaç dakika sonra yeniden deneyin`, 'danger')
+      router.refresh()
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'Sorulamadı', 'danger')
+    }
+    setSoruluyor(false)
+  }
   const d = DURUM[k.durum] ?? { etiket: k.durum || 'Bilinmiyor', ton: 'neutral' as BadgeTone, aciklama: '' }
   const satir = (ad: string, deger: string) => (
     <div className="flex justify-between gap-3">
@@ -82,6 +114,11 @@ export default function KartBlogu({ k }: { k: KartBilgisi }) {
       </dl>
       {aciklama && <p className="mt-3 text-[12px]">{aciklama}</p>}
       {d.aciklama && <p className="mt-3 text-[12px] text-[var(--p-muted)]">{d.aciklama}</p>}
+      {odenmedi && k.durum !== 'inceleme' && (
+        <PButton variant="ghost" className="mt-3" onClick={toslayaSor} disabled={soruluyor}>
+          {soruluyor ? 'Soruluyor…' : 'Tosla’ya yeniden sor'}
+        </PButton>
+      )}
     </PCard>
   )
 }

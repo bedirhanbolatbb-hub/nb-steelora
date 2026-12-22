@@ -13,10 +13,9 @@ export const BOS_DURUM = {
     metin: 'Beğendiğiniz parçaları kalp simgesiyle burada saklayabilirsiniz.',
     eylem: 'Koleksiyona göz atın',
   },
+  /** Yanında WhatsApp yolu ve kısayollar basılır (SearchModal, AramaSonuclari). */
   arama: {
     baslik: 'Bu aramaya uygun ürün bulamadık',
-    metin: 'Farklı bir kelime deneyebilir ya da kategorilere göz atabilirsiniz.',
-    eylem: 'Tüm ürünler',
   },
   kategori: {
     baslik: 'Bu kategoride şu an ürün yok',

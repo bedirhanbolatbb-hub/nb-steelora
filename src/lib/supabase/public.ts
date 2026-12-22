@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js'
+import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 
 /**
  * Herkese açık okumalar için çerezsiz istemci (14 Kas 2026).
@@ -12,8 +12,11 @@ import { createClient } from '@supabase/supabase-js'
  *
  * Kişiye özel ya da yazma yapan her iş sunucu istemcisinde kalır.
  */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+let istemci: SupabaseClient<any, any, any> | undefined
+
 export function createPublicClient() {
-  return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+  return (istemci ??= createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-  })
+  }))
 }

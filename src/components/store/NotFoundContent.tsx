@@ -42,7 +42,7 @@ export default function NotFoundContent() {
           href="/urunler"
           className="basis inline-flex min-h-[52px] w-full items-center justify-center rounded-[4px] bg-ink px-8 font-body text-[13px] font-semibold uppercase tracking-[0.1em] text-white hover:bg-accent-deep sm:w-auto"
         >
-          Tüm Ürünler
+          Tüm ürünleri görün
         </Link>
         <Link
           prefetch={false}

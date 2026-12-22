@@ -1,4 +1,3 @@
-import * as Sentry from '@sentry/nextjs'
 import { createServiceClient } from '@/lib/supabase/service'
 import { sendMail } from '@/lib/emails/send'
 import { bildirimAdresi } from '@/lib/emails/bildirim'
@@ -27,9 +26,10 @@ export type UyariTipi = 'odeme_baslatma' | 'sync_basarisiz' | 'webhook_imza' | '
  * Uyarıyı Sentry'ye taşır. Sentry kurulu değilse (DSN yok) hiçbir şey yapmaz;
  * bu çağrı ASLA çağıranı düşürmez — ödeme akışının içinden çalışıyor.
  */
-function sentryeBildir(params: { tip: UyariTipi; baslik: string; mesaj: string; detay?: Record<string, unknown> }) {
+async function sentryeBildir(params: { tip: UyariTipi; baslik: string; mesaj: string; detay?: Record<string, unknown> }) {
   try {
-    Sentry.captureException(new Error(`[${params.tip}] ${params.baslik}: ${params.mesaj}`), {
+    const { sentrySunucu } = await import('./sentrySunucu')
+    sentrySunucu().captureException(new Error(`[${params.tip}] ${params.baslik}: ${params.mesaj}`), {
       level: 'error',
       tags: { uyari_tipi: params.tip },
       extra: params.detay,
@@ -131,7 +131,7 @@ export async function kritikUyari(params: {
   //
   // Olay lib/izleme/gizlilik.ts süzgecinden geçer; buradaki `detay` sipariş
   // numarası ve tutar taşıyabilir, e-posta/adres taşısa bile silinir.
-  sentryeBildir(params)
+  await sentryeBildir(params)
 
   try {
     const parmakIzi = parmakIziUret(params.mesaj)

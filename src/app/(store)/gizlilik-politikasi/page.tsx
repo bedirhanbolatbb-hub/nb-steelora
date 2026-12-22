@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import Link from 'next/link'
 import { sayfaUstVerisi } from '@/lib/seo'
 import LegalPageLayout from '@/components/store/LegalPageLayout'
 
@@ -35,13 +36,23 @@ export default function GizlilikPolitikasiPage() {
       </ul>
 
       <h2>3. Bilgilerin Kullanım Amacı</h2>
-      <p>Toplanan bilgiler yalnızca aşağıdaki amaçlarla kullanılır:</p>
+      <p>Toplanan bilgiler aşağıdaki amaçlarla kullanılır:</p>
       <ul>
         <li>Siparişlerin işlenmesi ve teslimatı</li>
         <li>Müşteri destek taleplerinin yanıtlanması</li>
         <li>Sipariş durumu bildirimleri</li>
         <li>Yasal yükümlülüklerin yerine getirilmesi</li>
+        <li>Üyelik hesabınızın açılması ve girişin sağlanması</li>
+        <li>Site güvenliği ve hataların giderilmesi</li>
+        <li>Yalnız izin verdiyseniz: bülten gönderimi ve gelişmiş site içi ölçüm</li>
       </ul>
+      <p>
+        Hukuki sebepleri ve saklama sürelerini{' '}
+        <Link prefetch={false} href="/kvkk">
+          KVKK Aydınlatma Metni
+        </Link>{' '}
+        açıklar.
+      </p>
       <p>
         Kişisel bilgileriniz pazarlama amacıyla üçüncü taraflarla paylaşılmaz veya satılmaz.
       </p>
@@ -58,8 +69,12 @@ export default function GizlilikPolitikasiPage() {
       <ul>
         <li><strong>Aköde Elektronik Para ve Ödeme Hizmetleri A.Ş. (Tosla):</strong> Kartla ödemelerin alınması (bu yöntem sunulduğunda)</li>
         <li><strong>Bankalar:</strong> Havale/EFT ödemeleri</li>
-        <li><strong>Kargo firmaları:</strong> Teslimat hizmetleri</li>
+        <li><strong>Kargonomi ve kargo firmaları:</strong> Gönderilerin açılması, takibi ve teslimi</li>
         <li><strong>Supabase:</strong> Veri depolama altyapısı</li>
+        <li><strong>Vercel:</strong> Sitenin barındırılması</li>
+        <li><strong>Cloudflare:</strong> Alan adı yönlendirmesi, içerik dağıtımı ve güvenlik</li>
+        <li><strong>Resend:</strong> Sipariş ve bildirim e-postalarının gönderilmesi</li>
+        <li><strong>Sentry:</strong> Site hatalarının izlenmesi; ad, e-posta, telefon ve adres gönderilmeden önce silinir</li>
         <li><strong>Google:</strong> Yalnız &quot;Google ile devam edin&quot; seçeneğini kullanırsanız kimliğinizin doğrulanması; Google&apos;dan adınız, e-posta adresiniz ve profil fotoğrafı bağlantınız alınır, şifreniz bize ulaşmaz</li>
       </ul>
 

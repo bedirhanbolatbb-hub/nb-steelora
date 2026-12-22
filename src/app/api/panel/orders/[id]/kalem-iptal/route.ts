@@ -12,6 +12,10 @@ export const maxDuration = 60
  *
  * Para iadesi, stok geri ekleme, sipariş güncellemesi ve müşteri maili tek
  * motordan (lib/orders/kismiIptal.ts) geçer.
+ *
+ * `gorusuldu` zorunludur (22 Ara 2026): ön bilgilendirme formu "sizinle
+ * iletişime geçeriz, tek taraflı iptal etmeyiz" diyor; ürün ancak müşteri kabul
+ * ettikten sonra çıkarılır.
  */
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   if (!(await isAdminRequest())) {
@@ -25,6 +29,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   if (!productId) {
     return NextResponse.json({ error: 'productId gerekli' }, { status: 400 })
+  }
+  if (body?.gorusuldu !== true) {
+    return NextResponse.json(
+      { error: 'Önce müşteriyle görüşün; ürünün çıkarılmasını kabul ettiyse kutuyu işaretleyin.' },
+      { status: 400 }
+    )
   }
 
   const sonuc = await kalemIptalEt(createServiceClient(), id, productId, sebep)

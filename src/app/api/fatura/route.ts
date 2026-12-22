@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server'
+import { after, NextResponse } from 'next/server'
 import { adminIstegiMi, cronIstegiMi } from '@/lib/admin/requireAdmin'
 import { faturaIsi } from '@/lib/fatura/is'
 import { ozetiGonder } from '@/lib/fatura/ozet'
@@ -6,6 +6,8 @@ import { pdfOnizlemesi } from '@/lib/fatura/yukleme'
 import { yuklemeAcikMi, yuklemeyiAyarla } from '@/lib/fatura/anahtar'
 import { trendyolDosyasiniOku } from '@/lib/fatura/dosyaDogrula'
 import { siparisPaketleri } from '@/lib/fatura/trendyolSiparis'
+import { kartSupurgesiniBaslat } from '@/lib/odeme/kartSupurgesi'
+import { gonderileriYokla } from '@/lib/shipping/yoklama'
 
 /**
  * Otomatik fatura — ayrıntı: lib/fatura/is.ts, docs/fatura-otomatik.md.
@@ -29,6 +31,13 @@ export const maxDuration = 60
 
 export async function GET(request: Request) {
   if (cronIstegiMi(request)) {
+    kartSupurgesiniBaslat('[fatura]')
+    // Kargo firmasının anlık bildirimi gelmezse akşam yola çıkan paketin postası
+    // ertesi sabaha kalmasın: 18.10 turunda da sorulur. Açık gönderi yoksa tek kısa sorgu.
+    if (new URL(request.url).searchParams.get('tur') === 'aksam') {
+      const kargo = gonderileriYokla(10, 8_000)
+      after(() => kargo)
+    }
     if (process.env.FATURA_OTOMATIK?.trim() !== 'evet') return NextResponse.json({ kapali: true })
     const sonuc = await faturaIsi('kes', { yukle: await yuklemeAcikMi() })
     const mail = await ozetiGonder(sonuc).catch((e: Error) => `hata: ${e.message}`)

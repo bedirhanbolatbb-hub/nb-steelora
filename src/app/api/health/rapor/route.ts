@@ -1,13 +1,18 @@
 import { NextResponse } from 'next/server'
-import { gonderileriYokla } from '@/lib/shipping/yoklama'
-import { bildirimleriSupur } from '@/lib/emails/bildirimSuprugu'
+import { gonderileriYokla, type YoklamaSonucu } from '@/lib/shipping/yoklama'
+import { siparisPostalariniSupur } from '@/lib/emails/bildirimSuprugu'
 import { adminIstegiMi, cronIstegiMi } from '@/lib/admin/requireAdmin'
 import { createServiceClient } from '@/lib/supabase/service'
 import { sendMail } from '@/lib/emails/send'
 import { bildirimAdresi } from '@/lib/emails/bildirim'
-import { saglikRaporuEmail } from '@/lib/emails/templates'
-import { toslaKimligi } from '@/lib/tosla/client'
-import { bekleyenKartOdemeleriniSupur } from '@/lib/tosla/kartOdemesi'
+import { saglikRaporuEmail, type SaglikRaporu } from '@/lib/emails/templates'
+import { kartSupurgesi } from '@/lib/odeme/kartSupurgesi'
+import { satisMi } from '@/lib/analytics/kampanyaRaporu'
+import { bekleyenIsler, type BekleyenIs } from '@/lib/orders/bekleyenIsler'
+import { havaleMi, type SiparisSatiri } from '@/lib/orders/siparisTipi'
+import { hizSiniri } from '@/lib/guvenlik/hizSiniri'
+import { formatPrice } from '@/lib/utils'
+import { kargonomiKontrol, resendKontrol } from '../disServisler'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
@@ -21,8 +26,18 @@ export const maxDuration = 60
  * Veri kaynağı `analytics_daily` — rollup cron'u (00:30) çoktan üretmiş olur.
  * Ağır `raporUret()` yolu kullanılmıyor: o, dönemi ve önceki dönemi 1000'lik
  * sayfalarla 50 bin satıra kadar çekiyor; günlük mail için gereksiz.
+ *
+ * SIRA (22 Ara 2026): kart ödemeleri → kaybolan postalar → kargo yoklaması →
+ * rapor. Önce kargo yoklanıyordu; kargo sağlayıcısı yanıt vermezse iş süre
+ * sınırında ölüyor, parası çekilmiş kart siparişi açılmıyor ve rapor hiç
+ * gelmiyordu. Her adım kendi başına düşer; düşen adım rapora yazılır.
  */
 
+/** Kargo yoklaması bu andan sonra yeni gönderi sormaz: rapora süre kalsın. */
+const YOKLAMA_BITIS_MS = 40_000
+
+/** Bir uyarı türünde tek tek yazılacak en çok sipariş. */
+const EN_COK_SATIR = 8
 
 /** İstanbul takvimine göre dünün tarihi (YYYY-MM-DD). */
 function dunIstanbul(simdi = new Date()): string {
@@ -37,12 +52,18 @@ function dunIstanbul(simdi = new Date()): string {
   return d.toISOString().slice(0, 10)
 }
 
-async function raporVerisi() {
+const satirlar = (liste: BekleyenIs[], yaz: (i: BekleyenIs) => string): string[] => [
+  ...liste.slice(0, EN_COK_SATIR).map(yaz),
+  ...(liste.length > EN_COK_SATIR ? [`… ve ${liste.length - EN_COK_SATIR} sipariş daha (panelde).`] : []),
+]
+
+async function raporVerisi(): Promise<SaglikRaporu> {
   const supabase = createServiceClient()
   const gun = dunIstanbul()
 
-  const [gunluk, sync, bekleyen, basarisiz, siparisler] = await Promise.all([
-    supabase.from('analytics_daily').select('*').eq('day', gun).maybeSingle(),
+  const [gunlukler, sync, bekleyen, basarisiz, siparisler, isler, yedekler, kargonomi, resend] = await Promise.all([
+    // Dün ve karşılaştırma için önceki yedi gün, tek sorguda.
+    supabase.from('analytics_daily').select('*').lte('day', gun).order('day', { ascending: false }).limit(8),
     supabase
       .from('sync_log')
       .select('status, synced_at, error_message')
@@ -53,21 +74,47 @@ async function raporVerisi() {
     supabase.from('stock_sync_queue').select('id', { count: 'exact', head: true }).eq('status', 'basarisiz'),
     supabase
       .from('orders')
-      .select('id, total, status', { count: 'exact' })
+      .select('order_number, total, status, payment_refunded_at, metadata')
       .gte('created_at', `${gun}T00:00:00+03:00`)
       .lt('created_at', `${gun}T23:59:59.999+03:00`),
+    // Okunamazsa rapor yine gider; eksik olduğu içinde yazar.
+    bekleyenIsler(supabase).catch((e: unknown) => {
+      console.error('[sağlık] bekleyen işler okunamadı:', e instanceof Error ? e.message : e)
+      return null
+    }),
+    supabase.storage.from('backups').list('', { limit: 1, sortBy: { column: 'name', order: 'desc' } }),
+    kargonomiKontrol(),
+    resendKontrol(),
   ])
 
-  const g = gunluk.data
+  const g = gunlukler.data?.find((s) => s.day === gun)
+  const oncekiler = (gunlukler.data ?? []).filter((s) => s.day !== gun)
   const syncYasiSaat = sync.data?.synced_at
     ? Math.round(((Date.now() - new Date(sync.data.synced_at).getTime()) / 3_600_000) * 10) / 10
     : null
 
   // Siparişler analytics'ten DEĞİL orders tablosundan sayılır: ikisi ayrı
-  // kaynak ve ayrışmaları başlı başına bir sinyaldir.
-  const gecerliSiparisler = (siparisler.data ?? []).filter((o: any) => o.status !== 'cancelled')
+  // kaynak ve ayrışmaları başlı başına bir sinyaldir. Satış yalnız ödemesi
+  // alınmış olandır; bekleyen havale ve yarım kalan kart ayrı satırdadır.
+  const dunku = (siparisler.data ?? []) as SiparisSatiri[]
+  const satislar = dunku.filter(satisMi)
+  const topla = (l: SiparisSatiri[]) => l.reduce((t, o) => t + (Number(o.total) || 0), 0)
+  const bekleyenHavale = dunku.filter((o) => o.status === 'pending' && havaleMi(o))
+  const yarimKart = dunku.filter((o) => o.status === 'pending' && !havaleMi(o))
+  const bankaYanitlari = yarimKart
+    .map((o) => o.metadata?.kart)
+    .map((k) => [k?.banka_kodu, k?.banka_mesaji ?? k?.neden].filter(Boolean).join(' '))
+    .filter(Boolean)
 
-  const uyarilar: string[] = []
+  const uyarilar: string[] = isler
+    ? [
+        ...satirlar(isler.geriGonderilecek, (i) => `Geri gönderilecek havale: ${i.no} · ${formatPrice(i.tutar)}. Gönderince panelde işaretleyin.`),
+        ...satirlar(isler.gecikenHavale, (i) => `Süresi geçen havale: ${i.no} · ${formatPrice(i.tutar)} · ${i.gun} gün.`),
+        ...satirlar(isler.sorunluGonderi, (i) => `Kargo sorunu: ${i.no} · ${i.durum?.toLocaleLowerCase('tr-TR')}.`),
+        ...satirlar(isler.kargolanmayan, (i) => `Kargolanmayı bekliyor: ${i.no} · ödemesi ${i.gun} iş günü önce alındı.`),
+        ...satirlar(isler.uzunYolda, (i) => `Uzun süredir yolda: ${i.no} · ${i.gun} gün.`),
+      ]
+    : ['Bekleyen işler (havale, kargo) okunamadı; panelden bakın.']
   if (syncYasiSaat == null) uyarilar.push('Senkron koşu kaydı yok.')
   else if (syncYasiSaat > 26) uyarilar.push(`Senkron ${syncYasiSaat} saattir koşmadı (beklenen: günde bir).`)
   if (sync.data?.status === 'failed') uyarilar.push(`Son senkron BAŞARISIZ: ${sync.data.error_message ?? '-'}`)
@@ -75,9 +122,24 @@ async function raporVerisi() {
   if ((basarisiz.count ?? 0) > 0) uyarilar.push(`Stok kuyruğunda ${basarisiz.count} başarısız kayıt var.`)
   if ((bekleyen.count ?? 0) > 20) uyarilar.push(`Stok kuyruğunda ${bekleyen.count} bekleyen kayıt birikti.`)
   if (!g) uyarilar.push(`${gun} için analitik özeti üretilmemiş (rollup cron'u koşmamış olabilir).`)
-  if (g && (g.begin_checkout ?? 0) > 0 && gecerliSiparisler.length === 0) {
+  // Sayaç sessizce durabilir (22 Ara 2026); özet satırı sıfırla yazıldığı için
+  // yukarıdaki uyarı bunu yakalamaz.
+  const ortalama = oncekiler.reduce((t, s) => t + (Number(s.page_views) || 0), 0) / (oncekiler.length || 1)
+  if (g && ortalama >= 5 && (Number(g.page_views) || 0) < ortalama * 0.2) {
+    uyarilar.push(
+      `Dün yalnız ${g.page_views ?? 0} sayfa görüntüleme kaydedildi (haftalık ortalama ${Math.round(ortalama)}). Sayaç durmuş olabilir.`
+    )
+  }
+  if (g && (g.begin_checkout ?? 0) > 0 && satislar.length === 0) {
     uyarilar.push(`${g.begin_checkout} kez ödemeye başlandı ama hiç sipariş tamamlanmadı.`)
   }
+  // Yedek pazar sabahı kendiliğinden alınır; ekranı kimse açmıyorsa eksiği de görülmez.
+  const sonYedek = yedekler.data?.[0]
+  const yedekGunu = sonYedek ? Math.floor((Date.now() - Date.parse(sonYedek.name.slice(0, 10))) / 86_400_000) : null
+  if (sonYedek?.name.includes('-EKSIK')) uyarilar.push('Haftalık yedek eksik alındı; panelde Yedekler ekranından yeniden alın.')
+  else if (yedekGunu != null && yedekGunu > 8) uyarilar.push(`Son yedek ${yedekGunu} gün önce alınmış; panelde Yedekler ekranından yeni yedek alın.`)
+  if (!kargonomi.ok) uyarilar.push(`Kargonomi yanıt vermiyor: ${kargonomi.not ?? '-'}.`)
+  if (!resend.ok) uyarilar.push(`E-posta servisi (Resend) yanıt vermiyor: ${resend.not ?? '-'}.`)
 
   return {
     gun,
@@ -86,8 +148,10 @@ async function raporVerisi() {
     sayfaGoruntuleme: g?.page_views ?? 0,
     sepeteEkleme: g?.add_to_cart ?? 0,
     odemeBaslatma: g?.begin_checkout ?? 0,
-    siparis: gecerliSiparisler.length,
-    ciro: gecerliSiparisler.reduce((t: number, o: any) => t + (Number(o.total) || 0), 0),
+    siparis: satislar.length,
+    ciro: topla(satislar),
+    havaleBekleyen: { adet: bekleyenHavale.length, tutar: topla(bekleyenHavale) },
+    yarimKart: { adet: yarimKart.length, yanitlar: [...new Set(bankaYanitlari)].slice(0, 4) },
     syncDurum: sync.data?.status ?? 'kayıt yok',
     syncYasiSaat,
     stokKuyrugu: { bekleyen: bekleyen.count ?? 0, basarisiz: basarisiz.count ?? 0 },
@@ -96,50 +160,61 @@ async function raporVerisi() {
 }
 
 async function calistir(gonder: boolean) {
-  // Faz 30: kargo yoklaması — webhook düşerse sipariş durumu burada ilerler.
-  const yoklama = await gonderileriYokla(25)
-  if (yoklama.ilerleyenSiparis > 0 || yoklama.gonderilenMail > 0) {
-    console.warn('[sağlık] yoklama ilerletti:', yoklama.ayrinti.join(' | '))
+  const basla = Date.now()
+  const notlar: string[] = []
+  const adim = async <T,>(ad: string, is: () => Promise<T>): Promise<T | null> => {
+    try {
+      return await is()
+    } catch (e) {
+      const mesaj = e instanceof Error ? e.message : String(e)
+      console.error(`[sağlık] ${ad}:`, mesaj)
+      notlar.push(`Sabah denetiminde "${ad}" adımı tamamlanamadı: ${mesaj}`)
+      return null
+    }
   }
 
-  // Faz 29: kaybolan yönetici bildirimlerini süpür. İlk gerçek siparişte
-  // bildirim gitmemişti; bu ağ, callback tamamlanmasa bile BB'nin siparişten
-  // haberdar olmasını garanti eder.
-  const bildirimSupurgesi = await bildirimleriSupur(48)
-  if (bildirimSupurgesi.gonderilen > 0) {
-    console.warn(
-      '[sağlık] kaybolmuş yönetici bildirimi gönderildi:',
-      bildirimSupurgesi.siparisler.join(', ')
-    )
-  }
+  // 1) Dönüşü hiç gelmeyen kart ödemeleri: müşteri ödeyip sekmeyi kapattıysa
+  // sipariş burada açılır. Önizlemede de çalışır — bu bir okuma değil, gerçek
+  // bir düzeltmedir ve tekrar çalıştırılması zararsızdır.
+  const kart = await kartSupurgesi('[sağlık]')
+  if (kart?.odendi) notlar.push(`Kart: dönüşü gelmeyen ${kart.odendi} ödeme bu sabah onaylandı ve sipariş açıldı.`)
+  if (kart?.inceleme) notlar.push(`Kart: ${kart.inceleme} ödeme incelemede — ayrı e-postaya bakın.`)
+  if (kart?.hata) notlar.push(`Kart: ${kart.hata} ödeme Tosla'ya sorulamadı; bir sonraki denetimde yeniden denenecek.`)
 
-  // 12 Kas 2026 · Tosla: dönüşü hiç gelmeyen kart ödemeleri yeniden sorulur.
-  // Müşteri ödeyip sekmeyi kapattıysa sipariş burada açılır ve onay maili
-  // gider; 24 saattir sonuçlanmayan deneme "tamamlanmadı" diye kapanır.
-  // Ödenmiş bir sipariş yalnızca önizlemede de açılır — bu bir okuma değil,
-  // gerçek bir düzeltmedir ve tekrar çalıştırılması zararsızdır.
-  const kimlik = toslaKimligi()
-  const kartSupurgesi = kimlik ? await bekleyenKartOdemeleriniSupur(createServiceClient(), { kimlik }) : null
-  if (kartSupurgesi && (kartSupurgesi.odendi > 0 || kartSupurgesi.inceleme > 0 || kartSupurgesi.hata > 0)) {
-    console.warn('[sağlık] kart süpürgesi:', JSON.stringify(kartSupurgesi))
-  }
+  // 2) Gitmesi gerekirken gitmemiş postalar. Önizlemede çalışmaz: müşteriye
+  // posta yollar.
+  const postalar = gonder ? await adim('gitmeyen postalar', () => siparisPostalariniSupur()) : null
+  if (postalar?.musteri.length) notlar.push(`Müşteriye ulaşmamış posta yeniden gönderildi: ${postalar.musteri.join(', ')}.`)
+  if (postalar?.yonetici.length) notlar.push(`Size ulaşmamış sipariş bildirimi yeniden gönderildi: ${postalar.yonetici.join(', ')}.`)
+  if (postalar?.hata) notlar.push(`${postalar.hata} posta yine gönderilemedi; yarın sabah yeniden denenecek.`)
 
+  // 3) Kargo yoklaması (Faz 30) — webhook düşerse sipariş burada ilerler.
+  const yoklama: YoklamaSonucu | null = await adim('kargo yoklaması', () =>
+    gonderileriYokla(25, Math.max(0, YOKLAMA_BITIS_MS - (Date.now() - basla)))
+  )
+  if (yoklama?.ayrinti.length) console.warn('[sağlık] yoklama ilerletti:', yoklama.ayrinti.join(' | '))
+  if (yoklama?.hata) notlar.push(`Kargo: ${yoklama.hata} gönderinin durumu okunamadı.`)
+  if (yoklama?.kalan) notlar.push(`Kargo: süre dolduğu için ${yoklama.kalan} gönderi bu sabah sorulamadı.`)
+
+  // 4) Rapor.
   const ham = await raporVerisi()
-  const kartUyarilari: string[] = []
-  if (kartSupurgesi?.odendi) kartUyarilari.push(`Kart: dönüşü gelmeyen ${kartSupurgesi.odendi} ödeme bu sabah onaylandı ve sipariş açıldı.`)
-  if (kartSupurgesi?.inceleme) kartUyarilari.push(`Kart: ${kartSupurgesi.inceleme} ödeme incelemede — ayrı e-postaya bakın.`)
-  if (kartSupurgesi?.hata) kartUyarilari.push(`Kart: ${kartSupurgesi.hata} ödeme Tosla'ya sorulamadı; yarın yeniden denenecek.`)
-  const veri = { ...ham, uyarilar: [...ham.uyarilar, ...kartUyarilari], kartSupurgesi }
-  if (!gonder) return { ...veri, mail: 'gönderilmedi (önizleme)' }
+  const veri = { ...ham, uyarilar: [...notlar, ...ham.uyarilar] }
+  if (!gonder) return { ...veri, kartSupurgesi: kart, mail: 'gönderilmedi (önizleme)' }
 
-  const alici = await bildirimAdresi()
-  const mail = saglikRaporuEmail(veri)
-  const sonuc = await sendMail({ to: alici, subject: mail.subject, html: mail.html, label: 'Günlük sağlık raporu' })
-  return { ...veri, mail: sonuc.error ? `hata: ${sonuc.error}` : `gönderildi (${sonuc.id})` }
+  const sonuc = await sendMail({
+    to: await bildirimAdresi(),
+    ...saglikRaporuEmail(veri),
+    label: 'Günlük sağlık raporu',
+  })
+  return { ...veri, kartSupurgesi: kart, mail: sonuc.error ? `hata: ${sonuc.error}` : `gönderildi (${sonuc.id})` }
 }
 
 export async function GET(request: Request) {
   if (cronIstegiMi(request)) {
+    // Çift tetiklenirse iki koşu da damgasız siparişi görüp aynı postayı yollardı.
+    if (!(await hizSiniri('cron:saglik-raporu', 1, 600)).gecer) {
+      return NextResponse.json({ ok: true, atlandi: 'az önce çalıştı' })
+    }
     try {
       return NextResponse.json(await calistir(true))
     } catch (error: any) {

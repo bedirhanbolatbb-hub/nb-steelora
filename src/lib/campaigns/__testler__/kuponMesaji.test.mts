@@ -34,7 +34,7 @@ esit(
 esit(
   'sepet alt sınırı — eksik tutar yazılır',
   kuponMesaji({ tip: 'uygun_degil', sebep: 'Sepet tutarı yetersiz', eksikTutar: 150.5 }),
-  'Bu kod için sepetinize 150,50 ₺ daha eklemeniz gerekiyor.'
+  'Bu kod için sepetinize ₺150,50 daha eklemeniz gerekiyor.'
 )
 esit(
   'tanımadığımız sebep — uydurma yok',
@@ -43,6 +43,8 @@ esit(
 )
 esit('kupon uygulandı → uyarı yok', kuponMesaji({ tip: 'uygulandi' }), null)
 esit('zaten otomatik kampanya → uyarı yok', kuponMesaji({ tip: 'zaten_otomatik' }), null)
+
+esit('kişi başı hak dolmuş', kuponMesaji({ tip: 'uygun_degil', sebep: 'Kişi başı hak doldu' }), 'Bu indirimi daha önce kullandınız.')
 
 // Ton
 esit('gölgelendi bilgi tonunda (kırmızı değil)', kuponMesajTonu({ tip: 'golgelendi' }), 'bilgi')
@@ -57,6 +59,7 @@ const hepsi: KuponDurumu[] = [
   { tip: 'golgelendi' },
   { tip: 'uygun_degil', sebep: 'Yalnız ilk alışverişte geçerli' },
   { tip: 'uygun_degil', sebep: 'Yalnız üyelere özel' },
+  { tip: 'uygun_degil', sebep: 'Kişi başı hak doldu' },
   { tip: 'uygun_degil', sebep: 'Sepet tutarı yetersiz', eksikTutar: 10 },
   { tip: 'uygun_degil' },
 ]

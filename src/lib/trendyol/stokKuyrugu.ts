@@ -1,5 +1,6 @@
 import { createServiceClient } from '@/lib/supabase/service'
 import { kritikUyari } from '@/lib/izleme/uyari'
+import { eksigiDagit, stokEksigiYaz } from '@/lib/orders/stokEksigi'
 import { fetchStockAndPriceMap, updateTrendyolStock } from './client'
 import { stokYazimModu, yazimAcik } from './stokYazimBayragi'
 
@@ -51,6 +52,12 @@ export async function kuyrugaEkle(params: {
   orderId: string
   items: { productId: string | null; quantity: number }[]
   yon: KuyrukYonu
+  /**
+   * İlk satırın sıra numarası. Kalem iptali siparişin satırlarından ayrı bir
+   * aralık verir: ikisi de 0'dan başlayınca ikinci iade "zaten var" sayılıp
+   * Trendyol'a hiç yazılmıyordu (22 Ara 2026).
+   */
+  ilkSira?: number
 }): Promise<{ eklendi: number; hata?: string }> {
   const supabase = createServiceClient()
 
@@ -78,7 +85,7 @@ export async function kuyrugaEkle(params: {
 
       barkodlu.push({
         order_id: params.orderId,
-        item_index: i,
+        item_index: (params.ilkSira ?? 0) + i,
         product_id: kalem.productId,
         barcode: urun.trendyol_barcode,
         delta: params.yon === 'iade' ? adet : -adet,
@@ -222,11 +229,36 @@ export async function kuyrugaIsle(azami = 50): Promise<{
         grup.satirlar.map((s) => s.id)
       )
 
+    if (negatife_dustu) await eksigiBildir(barcode, grup.satirlar, -hedef)
+
     if (gercektenYaz) sonuc.islenen += grup.satirlar.length
     else sonuc.atlandi += grup.satirlar.length
   }
 
   return sonuc
+}
+
+/**
+ * Canlı stok satılan adede yetmedi: ürün Trendyol'da az önce tükenmiş demektir.
+ * Eksik siparişe yazılır (iptalde olmayan parça geri eklenmesin) ve haber verilir.
+ */
+async function eksigiBildir(barcode: string, satirlar: KuyrukSatiri[], eksik: number): Promise<void> {
+  try {
+    const paylar = eksigiDagit(satirlar, eksik)
+    for (const p of paylar) await stokEksigiYaz(p.orderId, p.productId, p.adet)
+    if (paylar.length === 0) return
+    await kritikUyari({
+      tip: 'stok_yazimi',
+      baslik: 'Satılan ürünün stoğu kalmamış',
+      // Barkod metinde: aynı saatte iki ayrı ürün için iki uyarı gitsin (bkz. parmak izi).
+      mesaj:
+        `${barcode}: siteden satılan ürün Trendyol'da az önce tükenmiş. ` +
+        'Paketi hazırlamadan önce ürünün elinizde olduğuna bakın; yoksa siparişi panelden iptal edin ya da ürünü çıkarın.',
+      detay: { barkod: barcode, eksik_adet: eksik },
+    })
+  } catch (hata) {
+    console.error('[stok-kuyruk] eksik stok yazılamadı:', hata instanceof Error ? hata.message : hata)
+  }
 }
 
 /** Denemeyi artırır, bir sonraki denemeyi geciktirir; sınırı aşınca başarısız işaretler. */

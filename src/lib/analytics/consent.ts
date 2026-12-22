@@ -3,18 +3,12 @@
  *
  * Katman A (zorunlu/anonim ölçüm) rıza gerektirmez: çerez yok, kalıcı kimlik
  * yok, kişi profili yok. Katman B (analitik-gelişmiş) yalnız açık rızayla
- * çalışır ve tek farkı kalıcı ziyaretçi kimliğidir.
+ * çalışır: kalıcı ziyaretçi kimliği yazılır, üyenin hareketleri hesabına bağlanır.
  */
 
-/**
- * Rıza metni sürümü — çerez politikasındaki sürümle AYNI olmalı
- * (site_content.cerez_politikasi_surum). Metin esaslı değişirse burası da
- * artar ve banda yeniden onay sorulur; consent_logs.version bu değeri saklar.
- */
-export const CONSENT_VERSION = 'v1.0'
+import { CONSENT_COOKIE, CONSENT_VERSION } from './rizaSurumu'
 
-/** Rıza tercihi çerezi — birinci taraf, kategori seçimlerini taşır. */
-export const CONSENT_COOKIE = 'nb_consent'
+export { CONSENT_COOKIE, CONSENT_VERSION }
 /** Katman B ziyaretçi kimliği — YALNIZ analitik-gelişmiş rızası varsa yazılır. */
 export const VISITOR_COOKIE = 'nb_vid'
 

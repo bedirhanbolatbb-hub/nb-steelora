@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { PButton, PCard, PInput } from '../_components/ui'
 import { useToast } from '../_components/overlays'
 import type { HavaleAyari } from '@/lib/odeme/havale'
+import { panelSayisi } from '@/lib/panel/sayi'
 
 /** ISO → datetime-local (İstanbul, UTC+3 sabit). */
 function yerel(iso: string | null): string {
@@ -46,7 +47,7 @@ export default function HavaleAyarKarti({ ayar }: { ayar: HavaleAyari | null }) 
           banka,
           alici,
           iban,
-          indirimOrani: Number(oran) || 0,
+          indirimOrani: panelSayisi(oran) ?? 0,
           indirimBaslangic: isoYap(bas),
           indirimBitis: isoYap(bit),
         }),
@@ -82,7 +83,7 @@ export default function HavaleAyarKarti({ ayar }: { ayar: HavaleAyari | null }) 
         </label>
         <label className="text-[12px] text-[var(--p-muted)]">
           Ek havale indirimi (%)
-          <PInput value={oran} onChange={(e) => setOran(e.target.value.replace(/[^\d.]/g, ''))} inputMode="decimal" />
+          <PInput value={oran} onChange={(e) => setOran(e.target.value.replace(/[^\d.,]/g, ''))} inputMode="decimal" />
         </label>
         <div />
         <label className="text-[12px] text-[var(--p-muted)]">

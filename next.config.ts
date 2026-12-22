@@ -1,11 +1,13 @@
 import type { NextConfig } from "next";
 import { withSentryConfig } from "@sentry/nextjs/config";
 import { SABIT_GUVENLIK_BASLIKLARI, cspSabit } from "./src/lib/security/basliklar";
+import { LISTE_PARAMETRELERI } from "./src/lib/catalog/listeAdresi";
 
 const nextConfig: NextConfig = {
   // Faz 27: `x-powered-by: Next.js` çalışan çatıyı duyuruyordu. Saldırıyı tek
   // başına mümkün kılmaz ama hedefe uygun açık aramayı kolaylaştırır.
   poweredByHeader: false,
+  experimental: { globalNotFound: true },
 
   // Fatura PDF'i (lib/fatura/pdf.ts, 14 Kas 2026): başsız Chromium paketi
   // ikili dosyalarını kendi klasöründen göreli yolla bulur; paketlenirse
@@ -14,6 +16,8 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["@sparticuz/chromium", "puppeteer-core"],
   outputFileTracingIncludes: {
     "/api/fatura": ["./node_modules/@sparticuz/chromium/bin/**"],
+    // Sipariş postasının eki (lib/emails/siparisPostasi): onaylanan sözleşmenin PDF'i.
+    "/api/**": ["./public/sozlesme/*.pdf"],
   },
 
   /**
@@ -117,8 +121,17 @@ const nextConfig: NextConfig = {
    * haber verir. Uygulamanın asıl sağlığı /api/health'te ayrıca izleniyor.
    */
   async rewrites() {
+    // Süzgeç, sıralama ya da sayfa taşımayan liste adresi önbellekteki ikizinden
+    // verilir (22 Ara 2026); adres çubuğu değişmez. Ötekiler istek anında kurulur.
+    const onbellekten = (source: string) => ({
+      source,
+      missing: LISTE_PARAMETRELERI.map((key) => ({ type: 'query' as const, key })),
+      destination: `/onbellek${source}`,
+    });
     return {
       beforeFiles: [
+        onbellekten('/kategori/:slug'),
+        onbellekten('/urunler'),
         {
           source: '/',
           has: [{ type: 'header', key: 'user-agent', value: '.*SentryUptimeBot.*' }],

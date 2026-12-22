@@ -2,6 +2,7 @@ import { createServerClient } from '@supabase/ssr'
 import { cookies } from 'next/headers'
 import { NextResponse } from 'next/server'
 import type { EmailOtpType } from '@supabase/supabase-js'
+import { guvenliDonus } from './donusYolu'
 
 /**
  * E-posta bağlantılarının (kayıt doğrulama, şifre sıfırlama) ortak işleyicisi.
@@ -27,8 +28,7 @@ export async function epostaBaglantisiniIsle(request: Request) {
   const tokenHash = searchParams.get('token_hash')
   const type = searchParams.get('type') as EmailOtpType | null
   // Açık yönlendirmeyi engelle: yalnız site içi yollar.
-  const istenen = searchParams.get('next') ?? '/'
-  const next = istenen.startsWith('/') && !istenen.startsWith('//') ? istenen : '/'
+  const next = guvenliDonus(searchParams.get('next')) ?? '/'
   // Şifre sıfırlama akışı mı? (hata mesajını doğru seçmek için)
   const sifreAkisi = type === 'recovery' || next.startsWith('/auth/sifremi-sifirla')
 

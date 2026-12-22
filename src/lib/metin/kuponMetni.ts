@@ -6,6 +6,9 @@
  * "son şans / kaçırma" gibi aciliyet kurgusu yok. Alan boş bırakılırsa ilk
  * varyant basılır.
  *
+ * Kodun nereye yazılacağını metin SÖYLEMEZ: postada hemen altında yazar
+ * (emails/templates · KOD_NEREYE); iki ayrı tarif art arda basılıyordu (22 Ara 2026).
+ *
  * Sözleşme: `uret()` TÜM adayları döndürür, pencereyi MetinOner kaydırır
  * (Faz 25 kusurunun düzeltmesi — üreteç sabit üçlü döndürmez).
  */
@@ -16,20 +19,17 @@ const VARYANTLAR: KuponMetni[] = [
   {
     baslik: 'Size özel bir indirim',
     govde:
-      'Aşağıdaki kod yalnız sizin adınıza tanımlandı. Sepette kupon kutusuna ' +
-      'yazmanız yeterli.',
+      'Aşağıdaki kod yalnız sizin adınıza tanımlandı.',
   },
   {
     baslik: 'Sizin için ayırdık',
     govde:
-      'Bu kod size özel; başka bir hesapta çalışmaz. Ödeme adımındaki kupon ' +
-      'alanına yazabilirsiniz.',
+      'Bu kod size özel; başka bir e-posta adresiyle kullanılamaz.',
   },
   {
     baslik: 'Bir teşekkür',
     govde:
-      'Bizi tercih ettiğiniz için size özel bir kod tanımladık. Sepetinizde ' +
-      'kupon kutusuna girmeniz yeterli.',
+      'Bizi tercih ettiğiniz için size özel bir kod tanımladık.',
   },
   {
     baslik: 'Kodunuz hazır',
@@ -40,8 +40,7 @@ const VARYANTLAR: KuponMetni[] = [
   {
     baslik: 'Yeni koleksiyona özel',
     govde:
-      'Size özel tanımladığımız kod aşağıda. Sepette kupon kutusuna yazarak ' +
-      'kullanabilirsiniz.',
+      'Size özel tanımladığımız kod aşağıda.',
   },
 ]
 

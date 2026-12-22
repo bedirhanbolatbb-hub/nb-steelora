@@ -1,7 +1,6 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { createClient } from '@/lib/supabase/client'
 import Input from '@/components/ui/Input'
 import { dugmeSinifi } from '@/components/ui/Button'
 
@@ -26,7 +25,6 @@ export default function DogrulamaTekrarGonder({
   const [gonderiliyor, setGonderiliyor] = useState(false)
   const [gonderildi, setGonderildi] = useState(false)
   const [kalan, setKalan] = useState(0)
-  const supabase = createClient()
 
   useEffect(() => {
     if (kalan <= 0) return
@@ -39,7 +37,9 @@ export default function DogrulamaTekrarGonder({
     if (!eposta || kalan > 0 || gonderiliyor) return
     setGonderiliyor(true)
     try {
-      await supabase.auth.resend({
+      // Çizimde değil burada: çerezi kapalı tarayıcıda istemci kurulurken fırlatıyor.
+      const { createClient } = await import('@/lib/supabase/client')
+      await createClient().auth.resend({
         type: 'signup',
         email: eposta,
         options: { emailRedirectTo: `${window.location.origin}/auth/confirm` },
@@ -81,8 +81,8 @@ export default function DogrulamaTekrarGonder({
       {gonderildi && (
         <p className="text-[12px] font-body leading-relaxed text-ink-soft">
           Bu e-posta ile kayıtlı ve henüz doğrulanmamış bir hesap varsa yeni doğrulama
-          bağlantısını gönderdik. Birkaç dakika içinde ulaşmazsa spam klasörünü kontrol edin ya da
-          bu adresle kayıtlı olmayabilirsiniz.
+          bağlantısını gönderdik. Birkaç dakika içinde gelmezse gereksiz (spam) klasörüne bakın.
+          Orada da yoksa bu adresle açılmış bir hesap olmayabilir; başka bir adresinizi deneyin.
         </p>
       )}
     </form>

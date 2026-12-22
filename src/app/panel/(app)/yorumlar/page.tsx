@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { createServiceClient } from '@/lib/supabase/service'
+import { okunmusOlmali } from '@/lib/panel/veri'
 import YorumlarClient, { type YorumSatiri } from './YorumlarClient'
 
 export const metadata: Metadata = { title: 'Yorumlar' }
@@ -28,13 +29,13 @@ export default async function PanelYorumlarPage() {
       .limit(300)
   ).data
   if (!data) {
-    data = (
-      await supabase
-        .from('reviews')
-        .select(SECIM_TABANI)
-        .order('created_at', { ascending: false })
-        .limit(300)
-    ).data
+    const yedek = await supabase
+      .from('reviews')
+      .select(SECIM_TABANI)
+      .order('created_at', { ascending: false })
+      .limit(300)
+    okunmusOlmali(yedek)
+    data = yedek.data
   }
 
   const satirlar: YorumSatiri[] = (data || []).map((r: any) => {

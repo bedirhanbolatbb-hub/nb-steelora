@@ -22,7 +22,7 @@ const abone = () => () => {}
 // 19 Ara 2026: yalnız BU projenin çerezi sayılır (lib/auth/oturumCerezi):
 // taşımadan önce giriş yapmış tarayıcıda eski projenin çerezi duruyordu ve
 // ziyaretçi üye sanılıyordu.
-function cerezdenOku(): boolean {
+export function oturumCereziVar(): boolean {
   try {
     return document.cookie.split(';').some((parca) => OTURUM_CEREZI_ADI.test(parca.split('=')[0].trim()))
   } catch {
@@ -31,5 +31,5 @@ function cerezdenOku(): boolean {
 }
 
 export function useOturumVar(): boolean {
-  return useSyncExternalStore(abone, cerezdenOku, () => false)
+  return useSyncExternalStore(abone, oturumCereziVar, () => false)
 }

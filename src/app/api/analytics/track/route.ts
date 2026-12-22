@@ -49,7 +49,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true, skipped: 'kendi' })
   }
 
-  const { visitorId } = istektenKimlik(request.headers.get('cookie'))
+  const { visitorId, consentVar } = istektenKimlik(request.headers.get('cookie'))
   const sessionId = oturumKimligi(
     istekIp(request.headers),
     ua,
@@ -62,7 +62,8 @@ export async function POST(request: Request) {
     event,
     sessionId,
     visitorId,
-    userId: await uyeKimligi(),
+    // Üyelik hesabıyla ilişkilendirme yalnız "gelişmiş analitik" izniyle (22 Ara 2026).
+    userId: consentVar ? await uyeKimligi() : null,
     path: typeof body?.path === 'string' ? body.path : null,
     // Sayfa görüntülemede yönlendiren tarayıcıdan gelir: ilk sayfada dış kaynak,
     // site içi geçişte bir önceki sayfa (sunucunun Referer'ı ile aynı anlam).

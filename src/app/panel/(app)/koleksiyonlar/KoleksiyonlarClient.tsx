@@ -3,12 +3,14 @@
 import Image from 'next/image'
 import MetinOner from '../_components/MetinOner'
 import { koleksiyonTanitimi } from '@/lib/metin/kategoriMetni'
+import { sorulariOku } from '@/lib/metin/seckiSorulari'
 import { isRemoteMedia } from '@/lib/images'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { ArrowDown, ArrowUp, Lock, Plus, Trash2 } from 'lucide-react'
 import { PBadge, PButton, PCard, PInput, PTextarea, PSayfaNotu } from '../_components/ui'
 import { PDialog, useToast } from '../_components/overlays'
+import { birakilsinMi, useKaydedilmemis } from '../_components/useKaydedilmemis'
 import ProductPicker, { type PickerUrun } from '../_components/ProductPicker'
 import UrunBaglantisi from '../_components/UrunBaglantisi'
 import MediaUpload from '../_components/MediaUpload'
@@ -30,7 +32,33 @@ export type KoleksiyonVeri = {
   description: string
   imageUrl: string | null
   productIds: string[]
+  /** Küçük önce; ana sayfada ilk altısı görünür. */
+  sira: string
+  /** Arama sonucundaki başlık ve açıklama; boşsa ad ve ilk cümle kullanılır. */
+  googleBaslik: string
+  googleAciklama: string
+  /** Sayfanın altındaki soru-cevaplar (yazımı: lib/metin/seckiSorulari). */
+  sorular: string
 }
+
+type Form = Pick<
+  KoleksiyonVeri,
+  'name' | 'description' | 'imageUrl' | 'productIds' | 'sira' | 'googleBaslik' | 'googleAciklama' | 'sorular'
+>
+
+const formu = (c: KoleksiyonVeri): Form => ({
+  name: c.name,
+  description: c.description,
+  imageUrl: c.imageUrl,
+  productIds: [...c.productIds],
+  sira: c.sira,
+  googleBaslik: c.googleBaslik,
+  googleAciklama: c.googleAciklama,
+  sorular: c.sorular,
+})
+
+/** Sunucu metinleri kırpar; sondaki boşluk "kaydedilmemiş değişiklik" sayılmaz. */
+const imza = (f: Form) => JSON.stringify(f, (_, v) => (typeof v === 'string' ? v.trim() : v))
 
 export default function KoleksiyonlarClient({
   koleksiyonlar,
@@ -43,7 +71,7 @@ export default function KoleksiyonlarClient({
   const { push: toast } = useToast()
 
   const [acikId, setAcikId] = useState<string | null>(null)
-  const [form, setForm] = useState<{ name: string; description: string; imageUrl: string | null; productIds: string[] } | null>(null)
+  const [form, setForm] = useState<Form | null>(null)
   const [picker, setPicker] = useState(false)
   const [kaydediliyor, setKaydediliyor] = useState(false)
 
@@ -53,18 +81,15 @@ export default function KoleksiyonlarClient({
 
   const acik = koleksiyonlar.find((c) => c.id === acikId) ?? null
 
-  const ac = (c: KoleksiyonVeri) => {
-    setAcikId(c.id)
-    setForm({ name: c.name, description: c.description, imageUrl: c.imageUrl, productIds: [...c.productIds] })
-  }
+  const degisti = acik && form ? imza(form) !== imza(formu(acik)) : false
+  useKaydedilmemis(degisti)
 
-  const degisti =
-    acik && form
-      ? form.name !== acik.name ||
-        form.description !== acik.description ||
-        form.imageUrl !== acik.imageUrl ||
-        JSON.stringify(form.productIds) !== JSON.stringify(acik.productIds)
-      : false
+  const ac = (c: KoleksiyonVeri) => {
+    // "Geri al" da buradan geçer (c === acik): orada sorulmaz.
+    if (degisti && c.id !== acikId && !birakilsinMi()) return
+    setAcikId(c.id)
+    setForm(formu(c))
+  }
 
   const kaydet = async () => {
     if (!acik || !form || !degisti) return
@@ -78,6 +103,10 @@ export default function KoleksiyonlarClient({
           description: form.description,
           image_url: form.imageUrl,
           product_ids: form.productIds,
+          sort_order: form.sira,
+          google_baslik: form.googleBaslik,
+          google_aciklama: form.googleAciklama,
+          sss: form.sorular,
         }),
       })
       const data = await res.json()
@@ -180,9 +209,20 @@ export default function KoleksiyonlarClient({
               </div>
               <div>
                 <label className="mb-1 block text-[12px] font-medium text-[var(--p-ink-soft)]">
-                  Slug <span className="text-[var(--p-muted)]">(kilitli — canlı URL)</span>
+                  Sayfa adresi <span className="text-[var(--p-muted)]">(sonradan değişmez)</span>
                 </label>
                 <PInput value={acik.slug} disabled className="opacity-60" />
+              </div>
+              <div>
+                <label htmlFor="koleksiyon-sira" className="mb-1 block text-[12px] font-medium text-[var(--p-ink-soft)]">
+                  Sıra <span className="text-[var(--p-muted)]">(küçük önce; ana sayfada ilk altısı görünür)</span>
+                </label>
+                <PInput
+                  id="koleksiyon-sira"
+                  inputMode="numeric"
+                  value={form.sira}
+                  onChange={(e) => setForm({ ...form, sira: e.target.value })}
+                />
               </div>
             </div>
             <div>
@@ -211,6 +251,59 @@ export default function KoleksiyonlarClient({
                 onSec={(m) => setForm((f) => (f ? { ...f, description: m } : f))}
               />
             </div>
+
+            <div>
+              <label htmlFor="koleksiyon-sorular" className="mb-1 block text-[12px] font-medium text-[var(--p-ink-soft)]">
+                Sık sorulanlar{' '}
+                <span className="font-normal text-[var(--p-muted)]">
+                  (sayfanın altında {sorulariOku(form.sorular).length} soru)
+                </span>
+              </label>
+              <PTextarea
+                id="koleksiyon-sorular"
+                rows={6}
+                value={form.sorular}
+                onChange={(e) => setForm({ ...form, sorular: e.target.value })}
+                placeholder={'Ürünler gümüş mü?\nHayır, 316L paslanmaz çeliktir.\n\nİade edilebilir mi?\nEvet.'}
+              />
+              <p className="mt-1 text-[11px] leading-relaxed text-[var(--p-muted)]">
+                Soru bir satır, cevabı hemen altındaki satır; sorular arasında boş satır bırakın. Boşsa bölüm görünmez.
+              </p>
+            </div>
+
+            {/* 22 Ara 2026: koleksiyon adı menüde ve sayfada kısa kalmalı; arama
+                sonucunda ise aranan kelimeler yazmalı. İkisi ayrı alan. */}
+            {(
+              [
+                ['googleBaslik', 'Google başlığı', 60, 'Boşsa koleksiyonun adı kullanılır.'],
+                [
+                  'googleAciklama',
+                  'Google açıklaması',
+                  155,
+                  'Boşsa açıklamanın ilk cümlesi kullanılır. {fiyat} yazdığınız yere listedeki en düşük ve en yüksek fiyat gelir.',
+                ],
+              ] as const
+            ).map(([alan, etiket, onerilen, yardim]) => (
+              <div key={alan}>
+                <label
+                  htmlFor={`koleksiyon-${alan}`}
+                  className="mb-1 flex justify-between text-[12px] font-medium text-[var(--p-ink-soft)]"
+                >
+                  {etiket}
+                  <span
+                    className={`font-normal tabular-nums ${form[alan].length > onerilen ? 'text-[var(--p-danger)]' : 'text-[var(--p-muted)]'}`}
+                  >
+                    {form[alan].length}/{onerilen}
+                  </span>
+                </label>
+                {alan === 'googleBaslik' ? (
+                  <PInput id={`koleksiyon-${alan}`} value={form[alan]} onChange={(e) => setForm({ ...form, [alan]: e.target.value })} />
+                ) : (
+                  <PTextarea id={`koleksiyon-${alan}`} rows={2} value={form[alan]} onChange={(e) => setForm({ ...form, [alan]: e.target.value })} />
+                )}
+                <p className="mt-1 text-[11px] leading-relaxed text-[var(--p-muted)]">{yardim}</p>
+              </div>
+            ))}
 
             <div>
               <div className="mb-2 flex items-center justify-between">
@@ -296,7 +389,7 @@ export default function KoleksiyonlarClient({
           </div>
           <div>
             <label className="mb-1 block text-[12px] text-[var(--p-muted)]">
-              Slug — oluşturduktan sonra değiştirilemez
+              Sayfa adresi — oluşturduktan sonra değiştirilemez
             </label>
             <PInput
               value={yeni.slug}

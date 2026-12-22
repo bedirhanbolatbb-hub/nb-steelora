@@ -9,7 +9,7 @@ const STEPS = ['Bilgiler', 'Ödeme', 'Onay'] as const
  */
 export default function CheckoutSteps({ current }: { current: 1 | 2 | 3 }) {
   return (
-    <ol aria-label="Ödeme adımları" className="flex items-center gap-2 sm:gap-3 mb-8 sm:mb-10">
+    <ol aria-label="Ödeme adımları" className="flex items-center gap-2 sm:gap-3 mb-5 sm:mb-10">
       {STEPS.map((label, i) => {
         const step = i + 1
         const done = step < current
@@ -42,7 +42,7 @@ export default function CheckoutSteps({ current }: { current: 1 | 2 | 3 }) {
               </span>
             </span>
             {step < STEPS.length && (
-              <span aria-hidden className={`h-px w-4 sm:w-10 ${done ? 'bg-accent/50' : 'bg-line'}`} />
+              <span aria-hidden className={`hidden h-px w-4 min-[360px]:block sm:w-10 ${done ? 'bg-accent/50' : 'bg-line'}`} />
             )}
           </li>
         )

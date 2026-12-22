@@ -81,6 +81,31 @@ body {
   h1, h2, h3, h4, h5, h6 {
     font-family: var(--font-heading);
   }
+
+  /* Klavye odağı (22 Ara 2026): tarayıcının koyu halkası koyu düğmeyle
+     birleşiyor, "Sepete Ekle" ve "Kartla öde"de odak görünmüyordu. İki renkli
+     halka açık zeminde de koyu zeminde de seçilir; dokunuşta çıkmaz. Yazı
+     alanlarının kendi çizgisi kalınlaşır. */
+  :focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px var(--bg);
+  }
+  :is(input:not([type='checkbox'], [type='radio']), select, textarea):focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 1px var(--ink);
+  }
+}
+
+/* Başlık yazı tipinin eski usul rakamlarında "1", küçük "ı"ya benziyor:
+   "316L" "3ı6L" diye okunuyordu (22 Ara 2026). */
+h1, h2, h3, .font-heading { font-variant-numeric: lining-nums; }
+
+/* Odaklanan öge yapışkan başlığın, satın alma çubuğunun ya da çerez bandının
+   altında kalmasın (22 Ara 2026: 37 durağın 13'ü örtülüyordu). */
+html {
+  scroll-padding-top: 64px;
+  scroll-padding-bottom: calc(var(--nb-consent-h, 0px) + 84px);
 }
 
 /* Bölüm başlığı üstündeki altın eyebrow.
@@ -225,9 +250,9 @@ body {
 
 .hosgeldin-karti { animation: hosgeldin-gir var(--sure-gecis) var(--egri) both; }
 
-/* Telefonda ürün sayfasında kart hiç görünmez: altta yapışkan satın alma
+/* Dar ekranda ürün sayfasında kart hiç görünmez: altta yapışkan satın alma
    çubuğu var (mobil sepete eklemelerin çoğu oradan) ve kart onu örterdi. */
-@media (max-width: 639px) {
+@media (max-width: 1023px) {
   body:has(.sticky-buy) .hosgeldin-karti { display: none; }
 }
 
@@ -350,10 +375,7 @@ body {
   }
 
   /* Yapışkan satın alma çubuğu animasyonsuz, doğrudan görünür olur. */
-  .sticky-buy {
-    transition: none !important;
-    transform: none !important;
-  }
+  .sticky-buy { transition: none !important; }
 
   .accordion-panel { transition: none !important; }
 
@@ -364,6 +386,26 @@ body {
   ::view-transition-old(*),
   ::view-transition-new(*) {
     animation: none !important;
+  }
+
+  /* Tek tek yazılmamış geçişler de (sepet çekmecesi, menü, iskeletler). */
+  *, ::before, ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Alçak ekranda (yan tutulan telefon, %200 yakınlaştırma) sepet çekmecesinin
+   ürün listesine 32 px kalıyordu; orada çekmecenin tamamı kayar (22 Ara 2026). */
+@media (max-height: 520px) {
+  .sepet-cekmecesi {
+    display: block;
+    overflow-y: auto;
+  }
+  .sepet-cekmecesi > .sepet-listesi {
+    overflow: visible;
   }
 }
 
@@ -444,6 +486,12 @@ html:has(:target) {
   border: 1px solid var(--line);
 }
 .prose-blog tr:nth-child(even) td { background: var(--bg); }
+/* Dar telefonda geniş tablo kendi içinde kayar; iki rehberde sayfayı yana
+   taşırıyordu (22 Ara 2026). */
+@media (max-width: 639px) {
+  .prose-blog table { display: block; overflow-x: auto; }
+  .prose-blog th, .prose-blog td { padding: 0.45rem 0.5rem; }
+}
 
 /* Custom scrollbar */
 ::-webkit-scrollbar {
@@ -491,7 +539,9 @@ html {
 }
 .search-thumb[data-loaded='true'] { opacity: 1; }
 
-/* Yapışkan satın alma çubuğu — yalnız transform + opacity. */
+/* Yapışkan satın alma çubuğu — yalnız transform + opacity. Çerez bandının payı
+   da transform'dadır: `bottom` ile verildiğinde bant açılınca çubuk zıplıyor,
+   bu düzen kayması sayılıyordu (22 Ara 2026: CLS 0,043). */
 .sticky-buy {
   transform: translateY(100%);
   opacity: 0;
@@ -500,7 +550,7 @@ html {
 }
 
 .sticky-buy[data-show='true'] {
-  transform: translateY(0);
+  transform: translateY(calc(-1 * var(--nb-consent-h, 0px)));
   opacity: 1;
   pointer-events: auto;
 }
@@ -545,7 +595,10 @@ body[data-overlay='open'] .cerez-bandi {
     opacity: 0;
     pointer-events: none;
   }
+}
 
+/* Yapışkan çubuklar tek sütunlu düzende (lg altı) basılır. */
+@media (max-width: 1023px) {
   /* Faz 11B: çubuk 68px + 12px boşluk. Eski -62px çubuğun içine denk
      geliyordu, balon Sepete Ekle düğmesinin köşesini örtüyordu. */
   body:has(.sticky-buy[data-show='true']) .whatsapp-fab {
@@ -589,6 +642,13 @@ body[data-overlay='open'] .cerez-bandi {
 @media (max-width: 639px) {
   body:has(#odeme-cubuk) footer {
     padding-bottom: 104px;
+  }
+}
+/* Klavye açılınca pencereyi daraltan tarayıcılarda (uygulama içi pencereler)
+   çubuk yazılan alanın üstüne biniyordu (22 Ara 2026). */
+@media (max-width: 639px) and (max-height: 420px) {
+  #odeme-cubuk {
+    position: static;
   }
 }
 

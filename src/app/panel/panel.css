@@ -77,3 +77,13 @@
     animation: none;
   }
 }
+
+/* iPhone, yazısı 16 pikselden küçük alana dokununca sayfayı büyütür; telefonda
+   alanlar 16 piksel (22 Ara 2026). */
+@media (max-width: 639px) {
+  .panel-root input:not([type='checkbox']):not([type='radio']),
+  .panel-root select,
+  .panel-root textarea {
+    font-size: 16px;
+  }
+}

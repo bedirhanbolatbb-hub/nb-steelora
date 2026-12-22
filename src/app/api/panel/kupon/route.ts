@@ -1,11 +1,10 @@
-import { NextResponse, after } from 'next/server'
+import { NextResponse } from 'next/server'
 import { isAdminRequest } from '@/lib/admin/requireAdmin'
 import { createServiceClient } from '@/lib/supabase/service'
 import { kuponKoduUret } from '@/lib/kuponlar/ikinciSiparis'
 import { kisiselKuponEmail } from '@/lib/emails/templates'
 import { sendMail } from '@/lib/emails/send'
 import { KUPON_VARSAYILAN } from '@/lib/metin/kuponMetni'
-import { vitriniYenile } from '@/lib/cache/vitrin'
 
 export const dynamic = 'force-dynamic'
 
@@ -29,7 +28,6 @@ export async function POST(request: Request) {
   if (!(await isAdminRequest())) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
-  after(vitriniYenile) // yalnız yetkili istekte: vitrin önbelleğini yanıt sonrası tazeler (lib/cache/vitrin)
 
   const islem = new URL(request.url).searchParams.get('islem')
   const body = await request.json().catch(() => null)
@@ -97,7 +95,7 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         error:
-          'Bu kampanya kod gerektirmiyor — herkese otomatik uygulanıyor. Kişisel kod için kampanyada "Kod gerektirir" açık olmalı.',
+          'Bu kampanya kod gerektirmiyor — herkese otomatik uygulanıyor. Kişisel kod için türü "İndirim kodu" olan bir kampanya seçin.',
       },
       { status: 400 }
     )
@@ -153,14 +151,19 @@ export async function PATCH(request: Request) {
   if (!(await isAdminRequest())) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
-  after(vitriniYenile) // yalnız yetkili istekte: vitrin önbelleğini yanıt sonrası tazeler (lib/cache/vitrin)
   const body = await request.json().catch(() => null)
   const id = String(body?.id ?? '').trim()
   const aktif = Boolean(body?.is_active)
   if (!id) return NextResponse.json({ error: 'Kupon gerekli' }, { status: 400 })
 
   const supabase = createServiceClient()
-  const { error } = await supabase.from('campaign_coupons').update({ is_active: aktif }).eq('id', id)
+  const { data, error } = await supabase
+    .from('campaign_coupons')
+    .update({ is_active: aktif })
+    .eq('id', id)
+    .select('id')
+    .maybeSingle()
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  if (!data) return NextResponse.json({ error: 'Kupon bulunamadı' }, { status: 404 })
   return NextResponse.json({ ok: true })
 }

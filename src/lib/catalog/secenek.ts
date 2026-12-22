@@ -16,3 +16,12 @@ export function secenekMetni(urun: {
   if (!etiket) return null
   return markaKategorisi(urun.trendyol_category) === 'Yüzük' ? `Ölçü ${etiket}` : etiket
 }
+
+/**
+ * Ürün karttan sorulmadan sepete atılabilir mi, yoksa önce seçenek mi seçilmeli
+ * (22 Ara 2026)? Kart grup sayısını bilmese de (benzer ürünler, son bakılanlar)
+ * ürünün kendisi söyler: ölçü etiketi olan yüzük ve harf takısı.
+ */
+export function secenekGerekir(urun: { display_title?: string | null; variant_label?: string | null }): boolean {
+  return Boolean(String(urun.variant_label ?? '').trim()) || /\bharf/i.test(String(urun.display_title ?? ''))
+}

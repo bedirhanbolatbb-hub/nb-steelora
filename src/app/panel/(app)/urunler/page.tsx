@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { createServiceClient } from '@/lib/supabase/service'
+import { okunmusOlmali } from '@/lib/panel/veri'
 import { modelKoduKolonuVar } from '@/lib/catalog/urunKodlari'
 import UrunlerClient, { type UrunSatiri } from './UrunlerClient'
 
@@ -91,11 +92,16 @@ export default async function PanelUrunlerPage({
       aktif
     )
 
-  const [{ data, count }, { count: aktifSayi }, { count: pasifSayi }] = await Promise.all([
+  const [{ data, count }, aktifSonuc, pasifSonuc] = await Promise.all([
     query.range(from, from + SAYFA_BOYU - 1),
     sayac(true),
     sayac(false),
   ])
+  // Liste sorgusu burada sayılmaz: son sayfadan sonrası istenirse PostgREST
+  // 416 döner, o hâlde ekran bugünkü gibi boş liste gösterir.
+  okunmusOlmali(aktifSonuc, pasifSonuc)
+  const aktifSayi = aktifSonuc.count
+  const pasifSayi = pasifSonuc.count
 
   const satirlar: UrunSatiri[] = (data || []).map((p: any) => ({
     id: p.id,

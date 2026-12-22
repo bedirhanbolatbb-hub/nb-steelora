@@ -2,6 +2,7 @@
 import {
   enErkenTemizBaslangic,
   herkeseIndirimMi,
+  kosulluIndirimMi,
   indirimDuyurusuSerbestMi,
   onGunCakismasi,
   type IndirimSatiri,
@@ -51,6 +52,17 @@ esit('11 Kasım 00.00 temiz', onGunCakismasi(kasim.starts_at!, [nb25, hosgeldin]
 esit('düzenlenen kampanya kendisiyle çakışmaz', onGunCakismasi(kasim.starts_at!, [kasim, nb25], 'kasim'), null)
 esit('pasif kampanya sayılmaz', onGunCakismasi('2026-11-07T06:00:00Z', [{ ...nb25, is_active: false }]), null)
 esit('kodlu kupon pencereyi kirletmez', onGunCakismasi('2026-11-07T06:00:00Z', [hosgeldin]), null)
+
+{
+  const hosgeldinUyelere: IndirimSatiri = {
+    id: 'uye', name: 'Hoş geldiniz indirimi', type: 'cart_discount', requires_code: false, discount_value: 25,
+    first_order_only: true, members_only: true, scope: 'cart', is_active: true,
+    starts_at: '2026-12-10T21:00:00Z', ends_at: '2027-01-31T20:59:00Z',
+  }
+  esit('üyelere ilk sipariş indirimi herkese açık sayılmaz', onGunCakismasi('2027-02-05T21:00:00Z', [hosgeldinUyelere]), null)
+  esit('ama uyarı üretir', onGunCakismasi('2027-02-05T21:00:00Z', [hosgeldinUyelere], null, kosulluIndirimMi)?.ad, 'Hoş geldiniz indirimi')
+  esit('11 Şubat 00.00 temiz', onGunCakismasi('2027-02-10T21:00:00Z', [hosgeldinUyelere], null, kosulluIndirimMi), null)
+}
 
 console.log('indirimDuyurusuSerbestMi')
 esit('7 Kasım: ilk sipariş kodu duyurulamaz', indirimDuyurusuSerbestMi([nb25, hosgeldin], new Date('2026-11-07T09:00:00Z')), false)

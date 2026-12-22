@@ -6,13 +6,14 @@ import { useSepetPaneli } from '@/hooks/useSepetPaneli'
 import { kaydirmaKilidi } from '@/lib/ui/kaydirmaKilidi'
 import { useKatmanKlavyesi } from '@/hooks/useKatmanKlavyesi'
 import { useLinkStatus } from 'next/link'
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import { useOturumVar } from '@/hooks/useOturumVar'
 import { Search, Heart, User, ShoppingBag, Menu, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useCart } from '@/hooks/useCart'
 import { useWishlist } from '@/hooks/useWishlist'
 import CartDrawer from './CartDrawer'
+import KatmanBaglantisi from './KatmanBaglantisi'
 import SearchModal from './SearchModal'
 import DuyuruSeridi from './DuyuruSeridi'
 import { MENU_LINKS } from '@/lib/catalog/categories'
@@ -20,7 +21,6 @@ import { FREE_SHIPPING_EMPHASIS, FREE_SHIPPING_LABEL } from '@/lib/shipping'
 import { WHATSAPP_URL } from '@/lib/contact'
 import { useVitrinIndirimi } from './KampanyaContext'
 import { seritKampanyaMesaji } from '@/lib/campaigns/kampanyaVitrini'
-import type { CouponReminder } from '@/lib/campaigns'
 
 // Menü tek kaynaktan gelir: src/lib/catalog/categories.ts (7 kategori + Blog)
 const navLinks = MENU_LINKS
@@ -47,7 +47,6 @@ function LogoPending() {
 interface NavbarProps {
   bannerText?: string | null
   bannerColor?: string | null
-  coupon?: CouponReminder | null
   /** İlk sipariş kuponu satırı — yalnız otomatik kampanya YOKKEN dolu gelir. */
   ilkSiparisSeridi?: string | null
   /** Faz 12: mobil menüde koleksiyon bağlantıları (layout verisinden). */
@@ -63,7 +62,7 @@ interface NavbarProps {
  * eşik çevresinde titremez. prefers-reduced-motion'da geçişler kapalı
  * (motion-safe). Mobil tek sıra: hamburger · logo · arama+sepet.
  */
-export default function Navbar({ bannerText, bannerColor, coupon, ilkSiparisSeridi, koleksiyonlar = [] }: NavbarProps) {
+export default function Navbar({ bannerText, bannerColor, ilkSiparisSeridi, koleksiyonlar = [] }: NavbarProps) {
   // 14 Kas 2026: sayfa önbellekten geldiği için oturum tarayıcıda okunur.
   const isLoggedIn = useOturumVar()
   // Kasım 2026: tüm ürünlerde geçerli koşulsuz indirim yürürlükteyse şeridin
@@ -105,7 +104,8 @@ export default function Navbar({ bannerText, bannerColor, coupon, ilkSiparisSeri
   const totalItems = useCart((s) => s.items.reduce((sum, i) => sum + i.quantity, 0))
   const wishlistCount = useWishlist((s) => s.items.length)
 
-  useKatmanKlavyesi(mobileOpen, () => setMobileOpen(false), menuRef)
+  const menuyuKapat = useCallback(() => setMobileOpen(false), [])
+  useKatmanKlavyesi(mobileOpen, menuyuKapat, menuRef)
 
   useEffect(() => {
     let raf = 0
@@ -247,7 +247,7 @@ export default function Navbar({ bannerText, bannerColor, coupon, ilkSiparisSeri
 
       {/* ── Mobil tek sıra ── */}
       <div className="lg:hidden max-w-[1400px] mx-auto px-4">
-        <div className="grid grid-cols-[1fr_auto_1fr] items-center h-14">
+        <div className="grid min-h-14 grid-cols-[1fr_auto_1fr] items-center">
           {/* Dokunma hedefi 30×30'du (ölçüldü) — 44'e tamamlandı, negatif
               margin ile görsel hizalama bozulmuyor. */}
           <button
@@ -263,7 +263,7 @@ export default function Navbar({ bannerText, bannerColor, coupon, ilkSiparisSeri
           <Link
             prefetch={false}
             href="/"
-            aria-label="Anasayfa"
+            aria-label="NB Steelora, ana sayfa"
             className="relative justify-self-center text-center flex flex-col justify-center min-h-[44px] px-4 -mx-4 py-1"
           >
             <span className="font-heading text-[19px] font-light tracking-[0.16em] text-ink block leading-none">
@@ -285,7 +285,7 @@ export default function Navbar({ bannerText, bannerColor, coupon, ilkSiparisSeri
           <Link
             prefetch={false}
             href="/"
-            aria-label="Anasayfa"
+            aria-label="NB Steelora, ana sayfa"
             className="relative justify-self-center text-center px-6 -mx-6 py-3 -my-1 motion-safe:transition-opacity motion-safe:duration-300"
           >
             <span className="font-heading text-[27px] font-light tracking-[0.2em] text-ink block leading-none">
@@ -317,7 +317,7 @@ export default function Navbar({ bannerText, bannerColor, coupon, ilkSiparisSeri
             prefetch={false}
             href="/"
             aria-hidden={!condensed}
-            aria-label="Anasayfa"
+            aria-label="NB Steelora, ana sayfa"
             tabIndex={condensed ? 0 : -1}
             className={cn(
               'relative justify-self-start self-stretch flex items-center pr-8 pl-1 -ml-1',
@@ -383,7 +383,7 @@ export default function Navbar({ bannerText, bannerColor, coupon, ilkSiparisSeri
               NB STEELORA
             </span>
             <button
-              onClick={() => setMobileOpen(false)}
+              onClick={menuyuKapat}
               aria-label="Menüyü kapat"
               className="-mr-2 flex h-11 w-11 items-center justify-center text-ink"
             >
@@ -395,51 +395,57 @@ export default function Navbar({ bannerText, bannerColor, coupon, ilkSiparisSeri
               (Tüm Ürünler, Yeni Gelenler), altta koleksiyonlar eklendi; blog
               koleksiyonların ardına alındı. Görsel yok: menü hızlı açılmalı. */}
           <nav className="flex-1 overflow-y-auto px-5 py-5" aria-label="Menü">
-            <Link
-              prefetch={false}
+            {/* 22 Ara 2026: sepeti dolu ziyaretçinin menüde sepete dönen yolu yoktu. */}
+            {totalItems > 0 && (
+              <KatmanBaglantisi
+                kapat={menuyuKapat}
+                href="/sepet"
+                className="flex min-h-[52px] items-center justify-between border-b border-line font-heading text-[19px] lining-nums text-ink transition-colors hover:text-accent-deep"
+              >
+                Sepetiniz ({totalItems}) <span aria-hidden className="font-body text-[12px] text-muted">→</span>
+              </KatmanBaglantisi>
+            )}
+            <KatmanBaglantisi
+              kapat={menuyuKapat}
               href="/urunler"
               className="flex min-h-[52px] items-center justify-between border-b border-line font-heading text-[19px] text-ink transition-colors hover:text-accent-deep"
-              onClick={() => setMobileOpen(false)}
             >
               Tüm Ürünler <span aria-hidden className="font-body text-[12px] text-muted">→</span>
-            </Link>
-            <Link
-              prefetch={false}
+            </KatmanBaglantisi>
+            <KatmanBaglantisi
+              kapat={menuyuKapat}
               href="/urunler?siralama=yeni"
               className="flex min-h-[52px] items-center justify-between border-b border-line font-heading text-[19px] text-ink transition-colors hover:text-accent-deep"
-              onClick={() => setMobileOpen(false)}
             >
               Yeni Gelenler <span aria-hidden className="font-body text-[12px] text-muted">→</span>
-            </Link>
+            </KatmanBaglantisi>
 
             <p className="eyebrow mt-6 mb-1">Kategoriler</p>
             {navLinks
               .filter((l) => l.href !== '/blog')
               .map((link) => (
-                <Link
-                  prefetch={false}
+                <KatmanBaglantisi
+                  kapat={menuyuKapat}
                   key={link.href}
                   href={link.href}
                   className="flex min-h-[48px] items-center border-b border-line/60 font-body text-[16px] font-medium text-ink transition-colors hover:text-accent-deep"
-                  onClick={() => setMobileOpen(false)}
                 >
                   {link.label}
-                </Link>
+                </KatmanBaglantisi>
               ))}
 
             {koleksiyonlar.length > 0 && (
               <>
                 <p className="eyebrow mt-6 mb-1">Koleksiyonlar</p>
                 {koleksiyonlar.map((k) => (
-                  <Link
-                    prefetch={false}
+                  <KatmanBaglantisi
+                    kapat={menuyuKapat}
                     key={k.slug}
                     href={`/koleksiyon/${k.slug}`}
                     className="flex min-h-[48px] items-center border-b border-line/60 font-body text-[16px] text-ink transition-colors hover:text-accent-deep"
-                    onClick={() => setMobileOpen(false)}
                   >
                     {k.name}
-                  </Link>
+                  </KatmanBaglantisi>
                 ))}
               </>
             )}
@@ -449,21 +455,20 @@ export default function Navbar({ bannerText, bannerColor, coupon, ilkSiparisSeri
                 panelinde "nereden sorarım" en sık takılan yerdi. */}
             <p className="eyebrow mt-6 mb-1">Yardım</p>
             {[
-              { href: '/kargo-takip', ad: 'Sipariş Takibi' },
-              { href: '/kargo-ve-iade', ad: 'Kargo ve İade' },
+              { href: '/kargo-takip', ad: 'Kargo Takip' },
+              { href: '/kargo-ve-iade', ad: 'Kargo, İade ve Değişim' },
               { href: '/sss', ad: 'Sık Sorulan Sorular' },
               { href: '/blog', ad: 'Takı Rehberi' },
               { href: '/iletisim', ad: 'İletişim' },
             ].map((y) => (
-              <Link
-                prefetch={false}
+              <KatmanBaglantisi
+                kapat={menuyuKapat}
                 key={y.href}
                 href={y.href}
                 className="flex min-h-[48px] items-center border-b border-line/60 font-body text-[16px] text-ink transition-colors hover:text-accent-deep"
-                onClick={() => setMobileOpen(false)}
               >
                 {y.ad}
-              </Link>
+              </KatmanBaglantisi>
             ))}
             <a
               href={WHATSAPP_URL}
@@ -476,28 +481,26 @@ export default function Navbar({ bannerText, bannerColor, coupon, ilkSiparisSeri
           </nav>
 
           <div className="flex shrink-0 items-center gap-6 border-t border-line px-5 py-4">
-            <Link
-              prefetch={false}
+            <KatmanBaglantisi
+              kapat={menuyuKapat}
               href="/favorilerim"
               className="flex min-h-[44px] items-center gap-2 font-body text-[14px] text-ink transition-colors hover:text-accent-deep"
-              onClick={() => setMobileOpen(false)}
             >
               <Heart size={18} strokeWidth={1.6} /> Favorilerim
-            </Link>
-            <Link
-              prefetch={false}
+            </KatmanBaglantisi>
+            <KatmanBaglantisi
+              kapat={menuyuKapat}
               href={isLoggedIn ? '/hesabim' : '/giris'}
               className="flex min-h-[44px] items-center gap-2 font-body text-[14px] text-ink transition-colors hover:text-accent-deep"
-              onClick={() => setMobileOpen(false)}
             >
               <User size={18} strokeWidth={1.6} /> {isLoggedIn ? 'Hesabım' : 'Giriş yap'}
-            </Link>
+            </KatmanBaglantisi>
           </div>
         </div>
       )}
 
       <div className="pointer-events-auto">
-        <CartDrawer isOpen={cartOpen} onClose={() => setCartOpen(false)} coupon={coupon} />
+        <CartDrawer isOpen={cartOpen} onClose={() => setCartOpen(false)} />
         <SearchModal isOpen={searchOpen} onClose={() => setSearchOpen(false)} />
       </div>
     </header>

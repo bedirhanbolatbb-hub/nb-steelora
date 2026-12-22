@@ -70,6 +70,17 @@ export function tarihAraligi(baslangic: string | Date | null, bitis: string | Da
   return `${x.gun} ${ayX}${yilFarki ? ` ${x.yil}` : ''} – ${y.gun} ${ayY}${yilFarki ? ` ${y.yil}` : ''}`
 }
 
+/**
+ * Dar yerler için kısa aralık: "11 Ara – 31 Oca", aynı ayda "11–30 Kas".
+ * İndirim gösteren her ibarede başlangıç ve bitiş birlikte yazılır (Ticari
+ * Reklam Yön. m.14, 1 Ağustos 2026); yalnız bitiş tarihi yetmez.
+ */
+export function kisaTarihAraligi(baslangic: string | Date | null, bitis: string | Date | null): string | null {
+  const uzun = tarihAraligi(baslangic, bitis)
+  // Ay adları üç harfe iner: "Aralık" → "Ara". Yıl farkı kart satırına sığmaz, okunur kalır.
+  return uzun && uzun.replace(/ \d{4}/g, '').replace(/(\p{L}{3})\p{L}+/gu, '$1')
+}
+
 /** Kampanya tek bir takvim ayının içindeyse o ayın adı ("Kasım"), değilse null. */
 export function kampanyaAyi(baslangic: string | Date | null, bitis: string | Date | null): string | null {
   if (!baslangic || !bitis) return null

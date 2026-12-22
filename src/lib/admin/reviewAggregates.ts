@@ -15,6 +15,7 @@ export async function recalcProductReviewStats(
     .select('rating')
     .eq('product_id', productId)
     .eq('is_approved', true)
+    .eq('is_verified_purchase', true)
 
   const ratings = (data ?? []).map((r: any) => Number(r.rating)).filter(Number.isFinite)
   const count = ratings.length

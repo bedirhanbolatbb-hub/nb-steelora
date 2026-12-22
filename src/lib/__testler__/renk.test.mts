@@ -33,6 +33,14 @@ e('Çok Renkli → diğer renkler', renkGrubu('Çok Renkli'), 'diger')
 e('Siyah → diğer renkler', renkGrubu('Siyah', 'Çelik Siyah Renk Erkek Küpe'), 'diger')
 e('renk boş → bilinmiyor (addan TAHMİN edilmez)', renkGrubu('', '316L Çelik Gold Renk Kolye'), null)
 e('renk null → bilinmiyor', renkGrubu(null, 'Gümüş Renk Kolye'), null)
+// 22 Ara 2026: alan ile başlığın çeliştiği beş gerçek ürün; başlık (ve fotoğraf) kazanır.
+e('NBP003: alan Gümüş, başlık Gold Renk', renkGrubu('Gümüş', 'Çift Kristal Taşlı Düz Model Gold Renk Çelik Piercing'), 'altin')
+e('NBP004: alan Gümüş, başlık Gold Renk', renkGrubu('Gümüş', 'Taşlı At Nalı Model Gold Renk Çelik Piercing'), 'altin')
+e('NBP006: alan Gümüş, başlık Gold Renk', renkGrubu('Gümüş', 'Tek Taşlı Labret Model Gold Renk Çelik Piercing'), 'altin')
+e('NBK069: alan Altın, başlık Gümüş Renk', renkGrubu('Altın', 'Gümüş Renk Zincir Zirkon Taşlı Kedi Figürlü Çelik Kadın Kolye'), 'gumus')
+e('NBB136: alan Altın, başlık Gümüş Kadın', renkGrubu('Altın', 'Yıldız Yonca Kelebek Temalı Charm Tasarımlı Gümüş Kadın Bileklik'), 'gumus')
+e('"925 ayar gümüş çivi" rengi değiştirmez', renkGrubu('Altın', 'Gold Renk 925 Ayar Gümüş Çivi Kadın Küpe Seti'), 'altin')
+e('taş rengi alanda kalır: Bordo + "Gold Renk"', renkGrubu('Bordo', 'Bordo Taşlı Oval Vintage Tasarım Gold Renk Kadın Küpe'), 'diger')
 e('etiketler renk der, maden demez', RENK_SUZGECI.map((r) => r.label), ['Altın rengi', 'Gümüş rengi', 'Diğer renkler'])
 
 // ── Yazılacak değer

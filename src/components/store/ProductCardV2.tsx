@@ -1,21 +1,28 @@
 'use client'
 
 import Image from 'next/image'
-import { Check, ShoppingBag, Star } from 'lucide-react'
+import { ArrowRight, Check, ShoppingBag, Star } from 'lucide-react'
+import { useOturumVar } from '@/hooks/useOturumVar'
 import { useSepetPaneli } from '@/hooks/useSepetPaneli'
-import { vitrinFiyati } from '@/lib/campaigns/vitrinFiyat'
+import { kisaTarihAraligi } from '@/lib/campaigns/kampanyaVitrini'
+import { urunKampanyasi, uyeFiyati, vitrinFiyati } from '@/lib/campaigns/vitrinFiyat'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ViewTransition, useState } from 'react'
 import { formatPrice } from '@/lib/utils'
 import { resolveBadge } from '@/lib/catalog/badge'
 import { materialShort } from '@/lib/catalog/material'
+import { secenekGerekir } from '@/lib/catalog/secenek'
+import { adSatiri, kartAdi } from '@/lib/catalog/variants'
+import { odakGenisligi } from '@/lib/gorsel/vitrinOdagi'
+import EskiFiyat from './EskiFiyat'
 import ProductImage from './ProductImage'
+import YapayZekaNotu from './YapayZekaNotu'
 import { IMAGE_QUALITY, isRemoteMedia, trendyolCdnMi, trendyolYukleyici } from '@/lib/images'
 import { useCart } from '@/hooks/useCart'
 import type { Product } from '@/types'
 import { useVitrinIndirimi } from '@/components/store/KampanyaContext'
-import { useKadraj } from '@/components/store/KadrajContext'
+import { useOdakBul, useYapayZekaMi } from '@/components/store/GorselContext'
 
 /**
  * Ürün kartı v2 (Faz 8B, "Sessiz Atölye").
@@ -29,9 +36,8 @@ import { useKadraj } from '@/components/store/KadrajContext'
 interface ProductCardV2Props {
   product: Product
   priority?: boolean
+  /** Verilmezse ürünün kendi `option_count` bilgisi kullanılır. */
   optionCount?: number
-  /** Editorial büyük kartlarda tipografi bir kademe büyür. */
-  buyuk?: boolean
   /**
    * Faz 12: paylaşılan geçiş adı. Aynı ürün bir sayfada iki kez basılıyorsa
    * (ana sayfada Öne Çıkanlar + Yeni Gelenler) ad çakışır ve tarayıcı geçişi
@@ -45,8 +51,7 @@ const ADDED_FEEDBACK_MS = 1200
 export default function ProductCardV2({
   product,
   priority = false,
-  optionCount = 0,
-  buyuk = false,
+  optionCount = product.option_count ?? 0,
   morph = true,
 }: ProductCardV2Props) {
   const images = (product.display_images as string[] | null) ?? []
@@ -79,8 +84,12 @@ export default function ProductCardV2({
     setHoverHazir(true)
   }
 
-  // Faz 35: kart görseli takıya göre kadrajlanır (ürün başına panelden kapatılabilir).
-  const kadrajAcik = useKadraj(product.id)
+  // Fotoğraf takıya yakınlaştırılır (lib/gorsel/vitrinOdagi; panelden kapatılabilir).
+  const odak = useOdakBul()(primaryImage)
+  const yapayZekaMi = useYapayZekaMi()
+  const g = odakGenisligi(odak)
+  const boyutlar = `(max-width: 640px) ${Math.round(50 * g)}vw, (max-width: 1024px) ${Math.round(33 * g)}vw, ${Math.round(340 * g)}px`
+  const ad = kartAdi(product.display_title, optionCount)
 
   const addItem = useCart((s) => s.addItem)
   const [added, setAdded] = useState(false)
@@ -91,12 +100,13 @@ export default function ProductCardV2({
   // kartta üst üste biniyordu). Ürün sayfasında seçili seçenek için görünür.
   const hamRozet = resolveBadge(product as any)
   const badge = optionCount > 0 && hamRozet?.tone === 'urgent' ? null : hamRozet
-  const malzeme = materialShort((product as any).material_type)
+  const malzeme = materialShort((product as any).material_type, product.trendyol_category)
   // Aktif otomatik kampanya varsa kartta üstü çizili fiyat + oran rozeti
   // gösterilir; tutar yine sepette tek motordan hesaplanır (Faz 15).
-  const kampanya = useVitrinIndirimi()
+  const vitrinKampanyasi = useVitrinIndirimi()
   const panelAc = useSepetPaneli((s) => s.ac)
   const listeFiyati = Number((product as any).override_price ?? product.display_price) || 0
+  const kampanya = urunKampanyasi(vitrinKampanyasi, product, listeFiyati)
   // Koşullu kampanyada (min sepet, kategori kapsamı, X al Y öde…) kartta
   // indirimli fiyat GÖSTERİLMEZ: müşteri tek ürün alırken o fiyata ulaşamaz.
   // Yerine koşulu anlatan küçük bir rozet basılır (Faz 17).
@@ -104,11 +114,31 @@ export default function ProductCardV2({
   // burada ve ürün sayfasında ayrı ayrı yazılıydı, kalan yüzeylerde hiç yoktu.
   const fiyat = vitrinFiyati(listeFiyati, kampanya)
   const kampanyaliFiyat = fiyat.indirimliMi ? fiyat.gosterilen : null
+  // 22 Ara 2026: satır "%25" diyordu, müşterinin cebinden çıkacak tutarı
+  // söylemiyordu. Üyenin kendisine "üyelere" denmez; indirimi sepette uygulanır.
+  const uyeTutari = uyeFiyati(listeFiyati, kampanya)
+  const teklifTarihi = kisaTarihAraligi(kampanya?.baslangic ?? null, kampanya?.bitis ?? null)
+  const oturum = useOturumVar()
+  // Koşullu teklif: tutar tek satırda; 360 px telefonda kart 158 px, satır 163 px
+  // olduğu için harf aralığı orada 0,24 px daralır.
+  const teklif =
+    uyeTutari == null
+      ? fiyat.rozet
+      : oturum
+        ? null
+        : `${kampanya!.uyeTeklifi!.ilkSiparis ? 'Üyelere ilk siparişte' : 'Üyelere'} ${formatPrice(uyeTutari)}`
 
-  const handleQuickAdd = (e: React.MouseEvent) => {
-    e.preventDefault()
-    e.stopPropagation()
+  // 22 Ara 2026: 286 kartın 46'sı seçenekli. Düğme sormadan kapaktaki seçeneği
+  // ekliyordu: yüzükte 7 numara, harf kolyede S. Böyle kartta ürün sayfasının
+  // seçenek bölümünü açar.
+  const secenekli = optionCount > 0 || secenekGerekir(product as Product & { variant_label?: string | null })
+
+  const handleQuickAdd = () => {
     if (outOfStock || added) return
+    if (secenekli) {
+      router.push(`${urunAdresi}#beden-secimi`)
+      return
+    }
     addItem(product, 1, 'kart')
     setAdded(true)
     // Faz 11A: karttan eklemede de sepet paneli açılır.
@@ -116,31 +146,33 @@ export default function ProductCardV2({
     setTimeout(() => setAdded(false), ADDED_FEEDBACK_MS)
   }
 
+  const eylem = outOfStock ? 'Tükendi' : secenekli ? 'Seçenekleri görün' : added ? 'Sepete eklendi' : 'Sepete ekle'
+  // Aynı sayfada onlarca "Sepete ekle" var; hangi ürün olduğu düğmenin adında (22 Ara 2026).
+  const dugmeAdi = `${eylem}: ${ad}`
+
   return (
-    <Link href={urunAdresi} prefetch={false} className="group block" onPointerEnter={onPointerEnter}>
+    /*
+     * 22 Ara 2026: kartın tamamı bağlantıydı, düğmeler bağlantının İÇİNDEYDİ
+     * (geçersiz HTML; bağlantının adı "Mektup Tüy Kolye Sepete ekle Mektup…"
+     * okunuyordu). Bağlantı artık yalnız ad; `after:` katmanı onu bütün karta yayar.
+     */
+    <div className="group relative flex h-full flex-col" onPointerEnter={onPointerEnter}>
       {/* Faz 12: paylaşılan öğe geçişi — kart görseli ürün sayfasındaki
           galeriye AKARAK büyür (aynı `name`, ProductImageGallery). Tarayıcı
           desteklemiyorsa ya da hareket azaltma açıksa normal geçiş. */}
       <ViewTransition name={morph ? `urun-${product.id}` : undefined} share="morph" default="none">
-      <div
-        className={`relative overflow-hidden bg-surface-muted rounded-[4px] ${
-          // Editorial çift: masaüstünde iki büyük kart tek ekrana sığsın diye
-          // 5:4 (20 örnekli kırpım testi — ürünler merkezde, kadraj kaybı yok).
-          buyuk ? 'aspect-[4/5] sm:aspect-[5/4]' : 'aspect-[4/5]'
-        }`}
-      >
+      <div className="relative aspect-[4/5] overflow-hidden rounded-[4px] bg-surface-muted">
         {primaryImage && (
           <ProductImage
             src={primaryImage}
-            alt={product.display_title}
-            // Faz 12: boyutu artık next/image `sizes`'tan seçer (ProductImage →
-            // trendyolYukleyici). Büyük kart 1400'lük kapta en çok ~680 piksel.
-            sizes={buyuk ? '(max-width: 640px) 50vw, (max-width: 1400px) 48vw, 680px' : '(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 340px'}
-            enBoy={buyuk ? 1100 : 680}
-            bulanik
-            // Büyük kart mobilde 4:5, masaüstünde 5:4 — iki kutuya da taşmadan
-            // oturan kare kadraj; normal kart 4:5.
-            kadraj={kadrajAcik ? (buyuk ? '11' : '45') : null}
+            alt={ad}
+            // Faz 12: boyutu next/image `sizes`'tan seçer (ProductImage → trendyolYukleyici).
+            sizes={boyutlar}
+            enBoy={680}
+            // Önizleme CSS zemini olduğu için tembel inmez: 99 kartlık seçki
+            // açılışta 99 küçük görsel istiyordu. Yalnız ilk ekrandaki kartlarda.
+            bulanik={priority}
+            odak={odak}
             priority={priority}
             className={`object-cover transition-all duration-700 ${
               hoverImage && hoverIndi ? 'group-hover:opacity-0' : 'group-hover:scale-[1.04]'
@@ -156,12 +188,21 @@ export default function ProductCardV2({
             alt=""
             aria-hidden
             fill
-            sizes={buyuk ? '(max-width: 640px) 50vw, (max-width: 1400px) 48vw, 680px' : '(max-width: 640px) 50vw, 340px'}
+            sizes="(max-width: 640px) 50vw, 340px"
             quality={IMAGE_QUALITY}
             className={`object-cover transition-opacity duration-700 ${hoverIndi ? 'opacity-0 group-hover:opacity-100' : 'opacity-0'}`}
             onLoad={() => setHoverIndi(true)}
             onError={() => setHoverFailed(true)}
           />
+        )}
+        {yapayZekaMi(primaryImage) ? (
+          <YapayZekaNotu className="absolute bottom-2 left-2 right-12" />
+        ) : (
+          hoverImage &&
+          hoverIndi &&
+          yapayZekaMi(hoverImage) && (
+            <YapayZekaNotu className="absolute bottom-12 left-2 opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
+          )
         )}
 
         {/* Tek rozet — mevcut öncelik kuralı. Seçenek sayısı görselin üstünden
@@ -184,49 +225,61 @@ export default function ProductCardV2({
             kaplıyordu. Bant kaldırıldı ama SATIŞ KANALI DURUYOR: ilk gerçek
             müşteri dört eklemenin üçünü kart üzerinden yaptı.
 
-            Mobil: köşede küçük çanta düğmesi (44×44 dokunma hedefi, görsel
-            daire 36px). Masaüstü: eski davranış — hover'da alttan çıkan
-            "Sepete Ekle" bandı aynen kalır. */}
+            Dokunmatik ekran: köşede küçük çanta düğmesi (44×44 dokunma hedefi,
+            görsel daire 36 px). İmleçli geniş ekran: üzerine gelince alttan
+            çıkan bant. 22 Ara 2026: tablette bant görünmüyor ama basılıyordu;
+            fotoğrafın altına dokunan müşteri farkında olmadan sepete ekliyordu. */}
         {!outOfStock && (
-          <button
-            onClick={handleQuickAdd}
-            aria-label={added ? 'Sepete eklendi' : 'Sepete ekle'}
-            className="absolute bottom-1 right-1 flex h-11 w-11 items-center justify-center sm:hidden"
-          >
-            <span
-              className={`flex h-9 w-9 items-center justify-center rounded-full shadow-sm transition-colors ${
-                added ? 'bg-accent-deep text-white' : 'bg-bg/95 text-ink'
-              }`}
+          <>
+            <button
+              type="button"
+              onClick={handleQuickAdd}
+              aria-label={dugmeAdi}
+              className="absolute bottom-1 right-1 z-[1] flex h-11 w-11 items-center justify-center sm:[@media(hover:hover)]:hidden"
             >
-              {added ? <Check size={16} strokeWidth={2} /> : <ShoppingBag size={16} strokeWidth={1.6} />}
-            </span>
-          </button>
+              <span
+                className={`flex h-9 w-9 items-center justify-center rounded-full shadow-sm transition-colors ${
+                  added ? 'bg-accent-deep text-white' : 'bg-bg/95 text-ink'
+                }`}
+              >
+                {secenekli ? (
+                  <ArrowRight size={16} strokeWidth={1.6} aria-hidden />
+                ) : added ? (
+                  <Check size={16} strokeWidth={2} aria-hidden />
+                ) : (
+                  <ShoppingBag size={16} strokeWidth={1.6} aria-hidden />
+                )}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={handleQuickAdd}
+              aria-label={dugmeAdi}
+              className="absolute inset-x-0 bottom-0 z-[1] hidden bg-ink/90 py-3 text-center font-body text-[12px] font-semibold uppercase tracking-[0.1em] text-bg opacity-0 backdrop-blur-[2px] transition-opacity duration-300 focus-visible:opacity-100 group-hover:opacity-100 sm:[@media(hover:hover)]:block"
+            >
+              {eylem}
+            </button>
+          </>
         )}
-
-        <button
-          onClick={handleQuickAdd}
-          disabled={outOfStock}
-          className="absolute bottom-0 left-0 right-0 hidden py-3 bg-ink/90 text-bg text-[12px] tracking-[0.1em] uppercase font-body font-semibold text-center backdrop-blur-[2px]
-            sm:block sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-accent-deep transition-opacity duration-300
-            disabled:bg-line disabled:text-muted disabled:cursor-not-allowed"
-        >
-          {outOfStock ? 'Tükendi' : added ? 'Eklendi ✓' : 'Sepete Ekle'}
-        </button>
       </div>
       </ViewTransition>
 
       {/* 24 Kas 2026 tasarım denetimi — kartın yazı bloğu:
           · sola yaslı (ızgarada adlar ve fiyatlar tek hizada okunur),
-          · ad Inter 14/500, iki satırlık SABİT blok (fiyat satırları hizalı),
+          · ad Inter 14/500, en çok iki satır,
           · malzeme + seçenek sayısı tek ince satırda,
-          · fiyat mürekkep 16/600; altın yalnız indirim rozetinin zemininde. */}
-      <div className="pt-3 pb-1">
-        <h3
-          className={`font-body font-medium leading-[1.4] text-ink line-clamp-2 min-h-[2.8em] transition-colors group-hover:text-accent-deep ${
-            buyuk ? 'text-[14px] sm:text-[16px]' : 'text-[14px]'
-          }`}
-        >
-          {product.display_title}
+          · fiyat mürekkep 16/600; altın yalnız indirim rozetinin zemininde.
+          22 Ara 2026: ada ayrılan sabit iki satır tek satırlık adda 25 px boşluk
+          bırakıyordu; artık fiyat kartın altına yaslanır, satırlar yine hizalı. */}
+      <div className="flex flex-1 flex-col pb-1 pt-3">
+        <h3 className="line-clamp-2 font-body text-[14px] font-medium leading-[1.4] text-ink transition-colors group-hover:text-accent-deep">
+          <Link
+            href={urunAdresi}
+            prefetch={false}
+            className="after:absolute after:inset-0 after:rounded-[4px] focus-visible:shadow-none focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-ink"
+          >
+            {adSatiri(ad)}
+          </Link>
         </h3>
 
         {(malzeme || optionCount > 0) && (
@@ -240,41 +293,38 @@ export default function ProductCardV2({
         {Number((product as any).review_count) > 0 && (
           <p className="mt-1 flex items-center gap-1 font-body text-[12px] text-ink-soft">
             <Star size={12} className="fill-accent-deep text-accent-deep" aria-hidden />
-            <span className="tabular-nums">{Number((product as any).avg_rating ?? 0).toFixed(1)}</span>
+            <span className="tabular-nums">{Number((product as any).avg_rating ?? 0).toFixed(1).replace('.', ',')}</span>
             <span className="text-muted">({Number((product as any).review_count)})</span>
           </p>
         )}
-        <div className="mt-1.5 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+        <div className="mt-auto flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 pt-1.5">
           {kampanyaliFiyat != null ? (
             <>
-              <span className={`price text-ink ${buyuk ? 'text-[16px] sm:text-[18px]' : 'text-[16px]'}`}>
-                {formatPrice(kampanyaliFiyat)}
-              </span>
-              <span className="price text-[12px] font-normal text-muted line-through">
-                {formatPrice(listeFiyati)}
-              </span>
+              <span className="price text-[16px] text-ink">{formatPrice(kampanyaliFiyat)}</span>
+              <EskiFiyat tutar={listeFiyati} className="price text-[12px] font-normal text-muted" />
               <span className="rounded-[2px] bg-accent-soft px-1.5 py-0.5 font-body text-[11px] font-semibold leading-none text-ink">
                 %{kampanya!.oran}
               </span>
+              {teklifTarihi && <span className="w-full font-body text-[11px] text-muted">{teklifTarihi}</span>}
             </>
           ) : (
             <>
-              <span className={`price text-ink ${buyuk ? 'text-[16px] sm:text-[18px]' : 'text-[16px]'}`}>
-                {formatPrice(listeFiyati)}
-              </span>
+              <span className="price text-[16px] text-ink">{formatPrice(listeFiyati)}</span>
               {(product as any).override_price &&
                 (product as any).override_price < product.display_price && (
-                  <span className="price text-[13px] text-muted line-through font-normal">
-                    {formatPrice(product.display_price)}
-                  </span>
+                  <EskiFiyat tutar={Number(product.display_price)} className="price text-[13px] font-normal text-muted" />
                 )}
             </>
           )}
         </div>
-        {kampanya?.rozet && (
-          <p className="mt-1 font-body text-[12px] text-accent-deep">{kampanya.rozet}</p>
+        {/* İndirim yazan her satırda başlangıç ve bitiş tarihi de yazar (kisaTarihAraligi). */}
+        {teklif && (
+          <p className="mt-1 font-body text-[12px] text-accent-deep max-[374px]:tracking-[-0.02em]">
+            {teklif}
+            {teklifTarihi && <span className="block text-[11px] tracking-normal text-muted">{teklifTarihi}</span>}
+          </p>
         )}
       </div>
-    </Link>
+    </div>
   )
 }

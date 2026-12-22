@@ -51,7 +51,7 @@ export default async function AnaSayfa({ onizleme }: { onizleme: AnaSayfaOnizlem
   // marka → rehber → bülten. Her söz bir kez söylenir; bölüm başlıkları tek
   // kalıp (BolumBasligi), kartlar tek boy.
   const saticiPuani = saticiPuaniOku(c)
-  const hediyeKoleksiyonu = veri.collections.find((k) => /hediye/i.test(k.name)) ?? null
+  const hediyeKoleksiyonlari = veri.collections.filter((k) => /hediye/i.test(k.name))
 
   return (
     <>
@@ -76,6 +76,10 @@ export default async function AnaSayfa({ onizleme }: { onizleme: AnaSayfaOnizlem
           </Link>
         </div>
       )}
+
+      {/* Sayfanın sabit başlığı: slaytlar döner, ekran okuyucuda gizlenir;
+          H1 ilk slaytın içindeyken ikinci slaytta sayfa başlıksız kalıyordu. */}
+      <h1 className="sr-only">NB Steelora: çelik ve kaplama takılar</h1>
 
       {/* 1 · Hero — kampanya bandı (slayt yoksa tipografik fallback) */}
       {veri.slides.length > 0 ? (
@@ -135,7 +139,7 @@ export default async function AnaSayfa({ onizleme }: { onizleme: AnaSayfaOnizlem
         gorsel={c.hakkimizda_gorsel_paket}
         baslik={c.hediye_baslik}
         metin={c.hediye_metin}
-        hediyeKoleksiyonu={hediyeKoleksiyonu ? { slug: hediyeKoleksiyonu.slug, name: hediyeKoleksiyonu.name } : null}
+        hediyeKoleksiyonlari={hediyeKoleksiyonlari}
       />
 
       {/* 6 · Yeni Gelenler — peek'li rail */}
@@ -196,7 +200,7 @@ export default async function AnaSayfa({ onizleme }: { onizleme: AnaSayfaOnizlem
       <BlogPreview posts={veri.blogPosts} />
 
       {/* 10 · Bülten */}
-      <Newsletter />
+      {c.bulten_acik === 'evet' && <Newsletter />}
     </>
   )
 }

@@ -18,14 +18,18 @@
  * (tracing) içindir ve izleme kapalı (tracesSampleRate 0).
  */
 const bekleyen: unknown[] = []
+let istendi = false
 
-function hataDinle(olay: ErrorEvent) {
-  if (bekleyen.length < 20) bekleyen.push(olay.error ?? new Error(olay.message))
+function ekle(hata: unknown) {
+  if (bekleyen.length < 20) bekleyen.push(hata)
+  if (istendi) return
+  istendi = true
+  if (document.readyState === 'complete') baslat()
+  else window.addEventListener('load', baslat, { once: true })
 }
 
-function redDinle(olay: PromiseRejectionEvent) {
-  if (bekleyen.length < 20) bekleyen.push(olay.reason)
-}
+const hataDinle = (olay: ErrorEvent) => ekle(olay.error ?? new Error(olay.message))
+const redDinle = (olay: PromiseRejectionEvent) => ekle(olay.reason)
 
 function baslat() {
   // Paketin tamamı değil, yalnız init + captureException (lib/izleme/sentryIstemci).
@@ -43,10 +47,4 @@ function baslat() {
 if (typeof window !== 'undefined') {
   window.addEventListener('error', hataDinle)
   window.addEventListener('unhandledrejection', redDinle)
-  const zamanla = () => {
-    if ('requestIdleCallback' in window) window.requestIdleCallback(baslat, { timeout: 4000 })
-    else setTimeout(baslat, 2000)
-  }
-  if (document.readyState === 'complete') zamanla()
-  else window.addEventListener('load', zamanla, { once: true })
 }

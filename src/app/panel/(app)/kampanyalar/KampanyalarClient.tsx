@@ -2,17 +2,18 @@
 
 import { useRouter } from 'next/navigation'
 import MetinOner from '../_components/MetinOner'
-import { kampanyaMetinleri, kampanyaAciklamalari, type MetinBaglami } from '@/lib/metin/kampanyaMetni'
+import { kampanyaMetinleri, type MetinBaglami } from '@/lib/metin/kampanyaMetni'
 import { oncelikliVesile, ELLE_VESILELER, VESILE_ADLARI, type Vesile } from '@/lib/metin/vesile'
 import { CATEGORIES } from '@/lib/catalog/categories'
 import { vitrinMetni, vitrinHedefi } from '@/lib/campaigns/vitrinMetni'
 import { tipCevir, kapsamCevir } from '@/lib/campaigns/yukle'
-import { herkeseIndirimMi, onGunCakismasi, type IndirimSatiri } from '@/lib/campaigns/onGunKurali'
+import { herkeseIndirimMi, kosulluIndirimMi, onGunCakismasi, type IndirimSatiri } from '@/lib/campaigns/onGunKurali'
 import UrunSecici from './UrunSecici'
 import UrunBaglantisi from '../_components/UrunBaglantisi'
 import { useState, useMemo, useEffect } from 'react'
 import { Plus } from 'lucide-react'
 import { formatPrice } from '@/lib/utils'
+import { okunan } from '@/lib/panel/sayi'
 import { PBadge, PButton, PInput, PSelect, PSayfaNotu } from '../_components/ui'
 import { PDialog, useToast } from '../_components/overlays'
 
@@ -34,6 +35,8 @@ export type KampanyaSatiri = {
   metadata: any
   // Faz 17 — kapsamlı/koşullu alanlar
   scope: string
+  /** Ortak kodu yok; yalnız Kuponlar ekranından üretilen kişisel kodlarla kullanılır. */
+  kisiyeOzel: boolean
   hedefler: string[]
   kademeler: { minTutar: number; oran: number }[]
   minItemCount: number | null
@@ -168,6 +171,7 @@ export default function KampanyalarClient({
         .slice(0, 3),
     [satirlar]
   )
+  const kisiyeOzelMi = Boolean(satirlar.find((x) => x.id === duzenlenen)?.kisiyeOzel)
   const [silinecek, setSilinecek] = useState<KampanyaSatiri | null>(null)
   /** "12 ürün" rozetine tıklanınca açılan kapsam listesi (Faz 24). */
   const [kapsamListesi, setKapsamListesi] = useState<{ ad: string; hedefler: string[] } | null>(null)
@@ -204,31 +208,33 @@ export default function KampanyalarClient({
             ? 'koleksiyon'
             : form.scope === 'product'
               ? 'urun'
-              : 'sepet'
+              : form.scope === 'stock'
+                ? 'stok'
+                : form.scope === 'price_range'
+                  ? 'fiyat_araligi'
+                  : 'sepet'
 
       const res = await fetch('/api/panel/kampanya-onizleme', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-        hedefleme: {
-          stokAzami: form.stokAzami,
-          fiyatMin: form.fiyatMin,
-          fiyatMax: form.fiyatMax,
-        },
           kampanya: {
             id: 'taslak',
             ad: form.name || 'Taslak kampanya',
             tip,
             kapsam,
             hedefler: form.targets,
-            deger: form.discount_value ? Number(form.discount_value) : null,
-            minSepet: Number(form.min_cart_amount || 0),
-            minAdet: Number(form.min_item_count || 0),
-            alAdet: form.buy_quantity ? Number(form.buy_quantity) : null,
-            odeAdet: form.pay_quantity ? Number(form.pay_quantity) : null,
+            stokAzami: okunan(form.stokAzami) || null,
+            fiyatMin: okunan(form.fiyatMin) || null,
+            fiyatMax: okunan(form.fiyatMax) || null,
+            deger: okunan(form.discount_value) || null,
+            minSepet: okunan(form.min_cart_amount),
+            minAdet: okunan(form.min_item_count),
+            alAdet: okunan(form.buy_quantity) || null,
+            odeAdet: okunan(form.pay_quantity) || null,
             kademeler: form.tiers
-              .map((t) => ({ minTutar: Number(t.minTutar), oran: Number(t.oran) }))
-              .filter((t) => Number.isFinite(t.minTutar) && t.oran > 0),
+              .map((t) => ({ minTutar: okunan(t.minTutar), oran: okunan(t.oran) }))
+              .filter((t) => t.oran > 0),
             birlesebilir: form.combinable,
             oncelik: 100,
             ilkAlisverisMi: form.first_order_only,
@@ -298,9 +304,8 @@ export default function KampanyalarClient({
         },
         starts_at: dtIso(form.starts_at) || undefined,
         ends_at: dtIso(form.ends_at) || null,
-        tiers: form.tiers
-          .map((t) => ({ minTutar: Number(t.minTutar), oran: Number(t.oran) }))
-          .filter((t) => Number.isFinite(t.minTutar) && t.oran > 0),
+        // Ham metin gider: okunamayan eşik sessizce düşmesin, sunucu söylesin.
+        tiers: form.tiers.filter((t) => t.minTutar.trim() || t.oran.trim()),
       }
       const url = duzenlenen === 'yeni' ? '/api/panel/campaigns' : `/api/panel/campaigns/${duzenlenen}`
       const res = await fetch(url, {
@@ -356,7 +361,7 @@ export default function KampanyalarClient({
       </PSayfaNotu>
       <div className="flex items-center justify-between">
         <p className="text-[13px] text-[var(--p-muted)]">
-          Vitrindeki kupon davranışı değişmez — panel yalnız veriyi yönetir.
+          Kaydettiğiniz kampanya, tarihi geldiyse ve &quot;Aktif&quot; işaretliyse hemen yayına girer.
         </p>
         <PButton onClick={() => ac(null)}>
           <Plus size={14} /> Yeni kampanya
@@ -370,12 +375,14 @@ export default function KampanyalarClient({
           </p>
         )}
         {satirlar.map((c) => (
-          <button
+          // Satır düğme değil: içinde "12 ürün" düğmesi var, iç içe düğme iki
+          // pencereyi birden açıyordu. Satırın tamamı yine tıklanır.
+          <div
             key={c.id}
             onClick={() => ac(c)}
-            className="flex w-full flex-wrap items-center gap-2 rounded-[6px] border border-[var(--p-line)] bg-[var(--p-surface)] p-3 text-left hover:border-[var(--p-ink)] transition-colors"
+            className="flex w-full cursor-pointer flex-wrap items-center gap-2 rounded-[6px] border border-[var(--p-line)] bg-[var(--p-surface)] p-3 text-left hover:border-[var(--p-ink)] transition-colors"
           >
-            <span className="text-[13px] font-medium">{c.name}</span>
+            <button type="button" className="text-left text-[13px] font-medium">{c.name}</button>
             <PBadge tone="neutral">{TIP_ETIKET[c.type] ?? c.type}</PBadge>
             {c.code && <PBadge tone="accent">{c.code}</PBadge>}
             {/* Faz 11E: kod gerektiren kampanya vitrinde HİÇBİR yerde
@@ -400,7 +407,10 @@ export default function KampanyalarClient({
             {c.scope === 'product' && c.hedefler.length > 0 ? (
               <button
                 type="button"
-                onClick={() => setKapsamListesi({ ad: c.name, hedefler: c.hedefler })}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  setKapsamListesi({ ad: c.name, hedefler: c.hedefler })
+                }}
                 className="rounded-[4px] border border-[var(--p-line)] px-1.5 py-0.5 text-[11px] text-[var(--p-ink-soft)] underline underline-offset-2 hover:border-[var(--p-ink)] hover:text-[var(--p-ink)]"
               >
                 {c.hedefler.length} ürün
@@ -473,7 +483,7 @@ export default function KampanyalarClient({
                 &quot;birleşebilir&quot; işaretleyin.
               </p>
             )}
-          </button>
+          </div>
         ))}
       </div>
 
@@ -517,7 +527,10 @@ export default function KampanyalarClient({
               <label className="mb-1 block text-[12px] text-[var(--p-muted)]">Kapsam</label>
               <PSelect
                 value={form.scope}
-                onChange={(e) => setForm({ ...form, scope: e.target.value, targets: [] })}
+                // Gizlenen ölçüt kayıtta kalırsa kart ve sepet farklı fiyat yazar.
+                onChange={(e) =>
+                  setForm({ ...form, scope: e.target.value, targets: [], stokAzami: '', fiyatMin: '', fiyatMax: '' })
+                }
               >
                 {Object.entries(KAPSAM_ETIKET).map(([k, v]) => (
                   <option key={k} value={k}>{v}</option>
@@ -787,13 +800,18 @@ export default function KampanyalarClient({
             </div>
             <div>
               <label className="mb-1 block text-[12px] text-[var(--p-muted)]">
-                Kod {form.type === 'discount_code' && <span className="text-[var(--p-danger)]">*</span>}
+                Kod {form.type === 'discount_code' && !kisiyeOzelMi && <span className="text-[var(--p-danger)]">*</span>}
               </label>
               <PInput
                 value={form.code}
                 onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })}
-                placeholder="HOSGELDIN10"
+                placeholder={kisiyeOzelMi ? 'ortak kod yok' : 'HOSGELDIN10'}
               />
+              {kisiyeOzelMi && (
+                <p className="mt-1 text-[11px] leading-relaxed text-[var(--p-muted)]">
+                  Bu kampanyanın ortak kodu yok; kodlar kişiye özel üretilir (Kuponlar).
+                </p>
+              )}
             </div>
             <div>
               <label className="mb-1 block text-[12px] text-[var(--p-muted)]">İndirim tipi</label>
@@ -998,7 +1016,7 @@ export default function KampanyalarClient({
               onSec={(m) => setForm((f) => ({ ...f, banner_text: m }))}
             />
 
-            <VitrinOnizleme form={form} />
+            <VitrinOnizleme form={form} koleksiyonlar={koleksiyonlar} />
           </div>
           <label className="flex min-h-[44px] cursor-pointer items-center gap-2 text-[13px]">
             <input
@@ -1026,7 +1044,10 @@ export default function KampanyalarClient({
           </>
         }
       >
-        <p>Silme geri alınamaz. Geçmiş siparişlerdeki indirim kayıtları etkilenmez.</p>
+        <p>
+          Silme geri alınamaz. Bu kampanyadan üretilmiş <strong>kişisel kuponlar da silinir</strong>; müşterinin
+          elindeki kod çalışmaz olur. Siparişte kullanılmış kampanya silinmez: &quot;Aktif&quot; işaretini kaldırın.
+        </p>
       </PDialog>
 
       {/* Kapsam listesi — "12 ürün" rozetine tıklanınca (Faz 24) */}
@@ -1108,7 +1129,7 @@ function KapsamListesi({ hedefler }: { hedefler: string[] }) {
  * bağlı. Kod gerektiren ve kişiye özel kupon üreten kampanyalar bantta
  * çıkmaz; önizleme bunu da söyler.
  */
-function VitrinOnizleme({ form }: { form: Form }) {
+function VitrinOnizleme({ form, koleksiyonlar }: { form: Form; koleksiyonlar: { id: string; slug: string }[] }) {
   const koduVar = form.type === 'discount_code'
   const ham: any = {
     type: form.type,
@@ -1139,16 +1160,16 @@ function VitrinOnizleme({ form }: { form: Form }) {
     ad: form.name,
     tip,
     kapsam: kapsamCevir(ham),
-    hedefler: form.targets ?? [],
-    deger: Number(form.discount_value) || null,
-    minSepet: Number(form.min_cart_amount) || 0,
-    minAdet: Number(form.min_item_count) || 0,
-    alAdet: Number(form.buy_quantity) || null,
-    odeAdet: Number(form.pay_quantity) || null,
-    kademeler: (form.tiers ?? []).map((t) => ({
-      minTutar: Number(t.minTutar) || 0,
-      oran: Number(t.oran) || 0,
-    })),
+    hedefler:
+      form.scope === 'collection'
+        ? (form.targets ?? []).map((id) => koleksiyonlar.find((x) => x.id === id)?.slug ?? id)
+        : (form.targets ?? []),
+    deger: okunan(form.discount_value) || null,
+    minSepet: okunan(form.min_cart_amount),
+    minAdet: okunan(form.min_item_count),
+    alAdet: okunan(form.buy_quantity) || null,
+    odeAdet: okunan(form.pay_quantity) || null,
+    kademeler: (form.tiers ?? []).map((t) => ({ minTutar: okunan(t.minTutar), oran: okunan(t.oran) })),
     birlesebilir: form.combinable,
     oncelik: 100,
     ilkAlisverisMi: form.first_order_only,
@@ -1198,16 +1219,16 @@ function metinBaglami(form: Form, vesile: Vesile): MetinBaglami {
       ? (CATEGORIES.find((c) => c.slug === hedef)?.title ?? null)
       : null
 
-  const oranlar = (form.tiers ?? []).map((t) => Number(t.oran) || 0)
-  const esikler = (form.tiers ?? []).map((t) => Number(t.minTutar) || 0).filter((n) => n > 0)
+  const oranlar = (form.tiers ?? []).map((t) => okunan(t.oran))
+  const esikler = (form.tiers ?? []).map((t) => okunan(t.minTutar)).filter((n) => n > 0)
 
   return {
     tip,
     kapsamAdi,
-    deger: Number(form.discount_value) || null,
-    minSepet: Number(form.min_cart_amount) || 0,
-    alAdet: Number(form.buy_quantity) || null,
-    odeAdet: Number(form.pay_quantity) || null,
+    deger: okunan(form.discount_value) || null,
+    minSepet: okunan(form.min_cart_amount),
+    alAdet: okunan(form.buy_quantity) || null,
+    odeAdet: okunan(form.pay_quantity) || null,
     kademeEnYuksek: oranlar.length ? Math.max(...oranlar) : null,
     kademeEnDusukEsik: esikler.length ? Math.min(...esikler) : null,
     kod: form.code || null,
@@ -1328,9 +1349,9 @@ function OnGunUyarisi({
   const bu: IndirimSatiri = {
     type: form.type,
     requires_code: form.type === 'discount_code',
-    discount_value: form.discount_value,
-    min_cart_amount: form.min_cart_amount,
-    min_item_count: form.min_item_count,
+    discount_value: okunan(form.discount_value),
+    min_cart_amount: okunan(form.min_cart_amount),
+    min_item_count: okunan(form.min_item_count),
     scope: form.scope,
     first_order_only: form.first_order_only,
     members_only: form.members_only,
@@ -1361,8 +1382,17 @@ function OnGunUyarisi({
     )
   }
 
+  const kosullu = onGunCakismasi(baslangic, satirlar.map(indirimSatiri), kendisi, kosulluIndirimMi)
+
   return (
     <div className="rounded-[4px] border border-[var(--p-line)] p-3 text-[12px] leading-relaxed text-[var(--p-muted)]">
+      {kosullu && (
+        <p className="mb-2 rounded-[4px] bg-[#f5efe2] p-2 text-[var(--p-ink)]">
+          Bu başlangıçtan önceki 10 günde «{kosullu.ad}» yürürlükte. Şartlı indirimler de kurala giriyor: üstü çizili
+          fiyat kullanacaksanız{' '}
+          {kosullu.enErken ? `başlangıcı ${tarihSaat(kosullu.enErken)} yapın ya da hukukçuya sorun` : 'önce hukukçuya sorun'}.
+        </p>
+      )}
       Tüm ürünlerde geçerli bu indirim yürürlükteyken ana sayfanın ilk ekranında ve en üstteki şeritte
       oranı ve tarih aralığıyla yazılır; ürünlerde üstü çizili fiyat görünür.
       {kendisi && (

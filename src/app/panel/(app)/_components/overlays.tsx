@@ -28,8 +28,17 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const push = useCallback((message: string, tone: Toast['tone'] = 'neutral') => {
     const id = Date.now() + Math.random()
-    setToasts((t) => [...t, { id, message, tone }])
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 4000)
+    // Uçların tamamı oturum bitince "Unauthorized" döner; ne yapılacağı burada söylenir.
+    const oturumBitti = message === 'Unauthorized' || message === 'Yetkisiz'
+    // Bağlantı kopunca tarayıcının İngilizce cümlesi basılıyordu ("Failed to fetch").
+    const baglantiKoptu = /failed to fetch|load failed|networkerror|not valid json|unexpected end of json/i.test(message)
+    const metin = oturumBitti
+      ? 'Oturum kapanmış. Yeni sekmede /panel/login adresinden girin, sonra burada yeniden Kaydet’e basın; yazdıklarınız duruyor.'
+      : baglantiKoptu
+        ? 'Bağlantı kurulamadı. İşlem yapılmış da olabilir: sayfayı yenileyip bakın, olmadıysa yeniden deneyin.'
+        : message
+    setToasts((t) => [...t, { id, message: metin, tone }])
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), oturumBitti ? 15000 : tone === 'danger' ? 8000 : 4000)
   }, [])
 
   return (

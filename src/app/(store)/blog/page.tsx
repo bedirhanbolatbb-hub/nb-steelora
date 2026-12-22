@@ -1,51 +1,54 @@
 import Link from 'next/link'
-import { isRemoteMedia } from '@/lib/images'
+import { gorselBoyutu, isRemoteMedia } from '@/lib/images'
+import { yaziTarihi } from '@/lib/blog/tarih'
 import Image from 'next/image'
 import { createServiceClient } from '@/lib/supabase/service'
 import type { Metadata } from 'next'
 import JsonLd from '@/components/seo/JsonLd'
 import KirintiYolu from '@/components/seo/KirintiYolu'
+import { okumaSuresi } from '@/lib/blog/kategori'
 import { webPageJsonLd, sayfaUstVerisi } from '@/lib/seo'
 
 /** Meta açıklaması ile Blog şeması aynı cümleyi taşır. */
 const BLOG_ACIKLAMA =
-  'Takı dünyasından ipuçları, bakım rehberleri ve ilhamlar. Paslanmaz çelik takılar hakkında bilmeniz gereken her şey.'
+  'Takı malzemesi, kararma, ölçü ve bakım rehberleri: çelik, kaplama, bijuteri, charm bileklik, yüzük ölçüsü ve kolye zinciri uzunluğu.'
 
 export const metadata: Metadata = sayfaUstVerisi({
-  tamBaslik: 'Blog | NB Steelora',
+  tamBaslik: 'Takı Rehberi: Malzeme, Ölçü ve Bakım Yazıları | NB Steelora',
   aciklama: BLOG_ACIKLAMA,
   yol: '/blog',
 })
 
-export const revalidate = 0
+// Yazıların kendisi gibi önbellekten: panel kaydı tazeler (lib/cache/vitrin
+// blogTazele). 22 Ara 2026'ya kadar her ziyarette sunucuda çiziliyordu.
+export const revalidate = 86400
 
 export default async function BlogPage() {
   const supabase = createServiceClient()
-  const { data: posts } = await supabase
+  const { data: posts, error } = await supabase
     .from('blog_posts')
-    .select('id, title, slug, excerpt, cover_image, published_at, read_time')
+    .select('id, title, slug, excerpt, cover_image, published_at, updated_at, content')
     .eq('published', true)
     .order('published_at', { ascending: false })
+  // Boş liste bir gün önbellekte kalmasın: hata olunca son sağlam sayfa sunulur.
+  if (error) throw new Error(`Rehber listesi okunamadı: ${error.message}`)
 
   return (
-    <main className="max-w-7xl mx-auto px-4 lg:px-8 py-16">
+    <div className="mx-auto max-w-7xl px-4 pb-16 pt-6 sm:pt-10 lg:px-8">
       <JsonLd
-        data={webPageJsonLd({ tip: 'Blog', ad: 'Blog', aciklama: BLOG_ACIKLAMA, path: '/blog' })}
+        data={webPageJsonLd({ tip: 'Blog', ad: 'Takı Rehberi', aciklama: BLOG_ACIKLAMA, path: '/blog' })}
       />
       <KirintiYolu
         adimlar={[
           { ad: 'Ana Sayfa', path: '/' },
-          { ad: 'Blog', path: '/blog' },
+          { ad: 'Takı Rehberi', path: '/blog' },
         ]}
-        className="mb-8"
+        className="mb-6"
       />
       <div className="mb-10" data-reveal>
-        <p className="eyebrow">Günlük</p>
-        <h1 className="font-heading text-[38px] lg:text-[48px] font-medium text-ink mt-2">
-          Blog
-        </h1>
-        <p className="text-[13px] font-body text-ink-soft mt-2">
-          Takı dünyasından ipuçları, bakım rehberleri ve ilhamlar.
+        <h1 className="font-heading text-[32px] font-medium leading-tight text-ink lg:text-[48px]">Takı Rehberi</h1>
+        <p className="mt-2 max-w-prose font-body text-[14px] leading-relaxed text-ink-soft lg:text-[16px]">
+          Takı malzemesi, kararma, ölçü ve bakım üzerine yazılar.
         </p>
       </div>
 
@@ -65,7 +68,7 @@ export default async function BlogPage() {
               <div className="relative aspect-[3/2] bg-surface-muted overflow-hidden">
                 {post.cover_image ? (
                   <Image
-                    src={post.cover_image}
+                    src={gorselBoyutu(post.cover_image, 828)}
                     unoptimized={isRemoteMedia(post.cover_image)}
                     alt={post.title}
                     fill
@@ -74,23 +77,15 @@ export default async function BlogPage() {
                   />
                 ) : (
                   <div className="w-full h-full flex items-center justify-center">
-                    <span className="font-heading text-[36px] text-line">NB</span>
+                    <span className="font-heading text-[36px] text-muted">NB</span>
                   </div>
                 )}
               </div>
               <div className="flex flex-col flex-1 p-5">
                 <div className="flex items-center gap-2 text-[12px] font-body text-muted uppercase tracking-[0.06em]">
-                  {post.published_at && (
-                    <span>
-                      {new Date(post.published_at).toLocaleDateString('tr-TR', {
-                        day: 'numeric',
-                        month: 'long',
-                        year: 'numeric',
-                      })}
-                    </span>
-                  )}
+                  <time dateTime={yaziTarihi(post)?.gun}>{yaziTarihi(post)?.metin}</time>
                   <span className="text-line">·</span>
-                  <span>{post.read_time} dk okuma</span>
+                  <span>{okumaSuresi(post.content)} dk okuma</span>
                 </div>
                 <h2 className="font-heading text-[19px] font-semibold text-ink leading-snug mt-2 group-hover:text-accent-deep transition-colors">
                   {post.title}
@@ -101,13 +96,13 @@ export default async function BlogPage() {
                   </p>
                 )}
                 <span className="mt-4 pt-1 text-[12px] uppercase tracking-[0.1em] font-body font-semibold text-ink border-b border-accent-line pb-0.5 self-start">
-                  Devamını Oku →
+                  Yazıyı okuyun
                 </span>
               </div>
             </Link>
           ))}
         </div>
       )}
-    </main>
+    </div>
   )
 }

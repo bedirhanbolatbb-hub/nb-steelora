@@ -2,9 +2,10 @@
 
 import Image, { getImageProps } from 'next/image'
 import Link from 'next/link'
-import { createElement, useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { preload } from 'react-dom'
 import { ChevronLeft, ChevronRight, Pause, Play, Truck } from 'lucide-react'
+import YapayZekaNotu from '@/components/store/YapayZekaNotu'
 import { cn } from '@/lib/utils'
 import { BLUR_PLACEHOLDER, IMAGE_QUALITY, isRemoteMedia, varyantSec } from '@/lib/images'
 import type { HeroSlide } from '@/lib/home/homeData'
@@ -196,7 +197,7 @@ export default function HeroSlider({
       }
       onTouchStart={coklu ? onTouchStart : undefined}
       onTouchEnd={coklu ? onTouchEnd : undefined}
-      aria-roledescription={coklu ? 'carousel' : undefined}
+      aria-roledescription={coklu ? 'slayt gösterisi' : undefined}
       aria-label={coklu ? 'Öne çıkan seçkiler' : undefined}
     >
       {/* Katmanlar aynı ızgara hücresinde üst üste: yükseklik en uzun slayttan gelir. */}
@@ -214,7 +215,8 @@ export default function HeroSlider({
               )}
               aria-hidden={!etkin}
               inert={!etkin}
-              aria-roledescription={coklu ? 'slide' : undefined}
+              role={coklu ? 'group' : undefined}
+              aria-roledescription={coklu ? 'slayt' : undefined}
               aria-label={coklu ? `${i + 1} / ${slides.length}` : undefined}
             >
               {s.yerlesim === 'tam' ? (
@@ -241,14 +243,14 @@ export default function HeroSlider({
           <button
             onClick={() => elle(aktif - 1)}
             aria-label="Önceki slayt"
-            className="absolute left-3 top-1/2 z-[2] hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/30 bg-black/20 text-white/85 transition-colors hover:border-white/60 hover:text-white sm:flex lg:left-6"
+            className="absolute left-3 top-1/2 z-[2] hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/30 bg-black/20 text-white/85 transition-colors hover:border-white/60 hover:text-white md:flex lg:left-6"
           >
             <ChevronLeft size={20} strokeWidth={1.5} />
           </button>
           <button
             onClick={() => elle(aktif + 1)}
             aria-label="Sonraki slayt"
-            className="absolute right-3 top-1/2 z-[2] hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/30 bg-black/20 text-white/85 transition-colors hover:border-white/60 hover:text-white sm:flex lg:right-6"
+            className="absolute right-3 top-1/2 z-[2] hidden h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-white/30 bg-black/20 text-white/85 transition-colors hover:border-white/60 hover:text-white md:flex lg:right-6"
           >
             <ChevronRight size={20} strokeWidth={1.5} />
           </button>
@@ -312,7 +314,7 @@ function BolunmusSlayt({
       <div className="order-1 flex items-center bg-bg px-5 py-8 sm:px-8 sm:py-10 md:px-10 md:py-14 lg:px-16 lg:py-20">
         <div className="max-w-lg">
           {ilk && kampanya ? (
-            <KampanyaYazisi k={kampanya} Baslik="h1" etkin={etkin} ton="koyu" />
+            <KampanyaYazisi k={kampanya} etkin={etkin} ton="koyu" />
           ) : (
             <>
               {s.eyebrow && (
@@ -320,16 +322,12 @@ function BolunmusSlayt({
                   {s.eyebrow}
                 </p>
               )}
-              {/* Faz 31: İLK slaydın başlığı h1 — sayfada tek h1 olmalı. */}
-              {createElement(
-                ilk ? 'h1' : 'h2',
-                {
-                  className:
-                    'hero-line mt-3 font-heading text-[34px] font-medium leading-[1.08] text-ink sm:text-[44px] lg:text-[58px]',
-                  style: { '--hero-delay': '70ms' } as React.CSSProperties,
-                },
-                s.title
-              )}
+              <h2
+                className="hero-line mt-3 font-heading text-[34px] font-medium leading-[1.08] text-ink sm:text-[44px] lg:text-[58px]"
+                style={{ '--hero-delay': '70ms' } as React.CSSProperties}
+              >
+                {s.title}
+              </h2>
               {s.subtitle && (
                 <p
                   className="hero-line mt-4 max-w-md font-body text-[15px] leading-relaxed text-ink-soft lg:text-[16px]"
@@ -372,7 +370,7 @@ function BolunmusSlayt({
             <Gorsel slayt={s} ilk={ilk} />
           </div>
         )}
-        {s.yapay_zeka && <YapayZekaNotu />}
+        {s.yapay_zeka && <YapayZekaNotu className={SLAYT_NOTU} />}
       </div>
     </div>
   )
@@ -412,7 +410,6 @@ function TamSlayt({
   /** Değişince yazı satırları yeniden sırayla belirir. */
   metinAnahtari?: number
 }) {
-  const Baslik = ilk ? 'h1' : 'h2'
   const gorsel = gorselVar ? (
     <div className={cn('absolute inset-0', kenBurns && 'hero-kb')}>
       <SanatYonetimliGorsel slayt={s} ilk={ilk} />
@@ -434,31 +431,31 @@ function TamSlayt({
         className={cn(
           'pointer-events-none absolute inset-0 bg-gradient-to-t to-transparent md:bg-gradient-to-r md:to-transparent',
           kampanya
-            ? 'from-black/75 via-black/25 md:from-black/65 md:via-black/15'
-            : 'from-black/65 via-black/15 md:from-black/55 md:via-black/10'
+            ? 'from-black/75 via-black/35 md:from-black/65 md:via-black/15'
+            : 'from-black/65 via-black/35 md:from-black/55 md:via-black/10'
         )}
       />
-      {s.yapay_zeka && <YapayZekaNotu />}
+      {s.yapay_zeka && <YapayZekaNotu className={SLAYT_NOTU} />}
       <div className="pointer-events-none absolute inset-x-0 bottom-0 px-5 pb-7 sm:px-8 sm:pb-10 md:inset-y-0 md:right-auto md:flex md:w-[min(56%,760px)] md:items-center md:px-14 md:pb-0 lg:px-20">
         <div key={metinAnahtari} className="pointer-events-auto max-w-xl text-white">
           {kampanya ? (
-            <KampanyaYazisi k={kampanya} Baslik={Baslik} etkin={etkin} ton="acik" />
+            <KampanyaYazisi k={kampanya} etkin={etkin} ton="acik" />
           ) : (
             <>
               {s.eyebrow && (
                 <p
-                  className="hero-line font-body text-[12px] font-semibold uppercase tracking-[0.14em] text-white/90"
+                  className="hero-line font-body text-[12px] font-semibold uppercase tracking-[0.14em] text-white"
                   style={{ '--hero-delay': '0ms' } as React.CSSProperties}
                 >
                   {s.eyebrow}
                 </p>
               )}
-              <Baslik
+              <h2
                 className="hero-line mt-2 font-heading text-[30px] font-medium leading-[1.08] text-white sm:text-[40px] lg:text-[56px]"
                 style={{ '--hero-delay': '70ms' } as React.CSSProperties}
               >
                 {s.title}
-              </Baslik>
+              </h2>
               {s.subtitle && (
                 // Telefonda alt metin gizli: görselin alt kısmındaki takıyı
                 // (kolyenin ucu, bileklik) yazı bloğu örtmesin.
@@ -500,12 +497,10 @@ function TamSlayt({
  */
 function KampanyaYazisi({
   k,
-  Baslik,
   etkin,
   ton,
 }: {
   k: IlkEkranKampanyasi
-  Baslik: 'h1' | 'h2'
   etkin: boolean
   ton: 'acik' | 'koyu'
 }) {
@@ -516,13 +511,13 @@ function KampanyaYazisi({
       <p
         className={cn(
           'hero-line font-body text-[12px] font-semibold uppercase tracking-[0.14em]',
-          acik ? 'text-white/90' : 'text-accent-deep'
+          acik ? 'text-white' : 'text-accent-deep'
         )}
         style={{ '--hero-delay': '0ms' } as React.CSSProperties}
       >
         {k.ustBaslik} · {k.tarih}
       </p>
-      <Baslik className="hero-line mt-2" style={{ '--hero-delay': '70ms' } as React.CSSProperties}>
+      <h2 className="hero-line mt-2" style={{ '--hero-delay': '70ms' } as React.CSSProperties}>
         <span className="sr-only">{k.baslik}</span>
         <span aria-hidden="true" className="block">
           <span
@@ -542,7 +537,7 @@ function KampanyaYazisi({
             {kalan.charAt(0).toLocaleUpperCase('tr-TR') + kalan.slice(1)}
           </span>
         </span>
-      </Baslik>
+      </h2>
       <p
         className={cn(
           'hero-line mt-3 hidden max-w-md font-body text-[15px] leading-relaxed sm:block lg:text-[16px]',
@@ -600,14 +595,10 @@ function KargoSatiri({ ton }: { ton: 'acik' | 'koyu' }) {
  * yok, küçük ve yumuşak; köşede, yüzden uzakta. Yasal şart "açık, anlaşılır
  * ve ayırt edilebilir" — okunur kalması gerekiyor. 18 Ara: masaüstünde sağ
  * alttaydı, WhatsApp balonu notun bir kısmını örtüyordu; sağ üste alındı.
+ * 22 Ara: zemin %75 koyuluk (açık fotoğrafta kontrast 3,8'di); ürün
+ * fotoğraflarındaki notla ortak bileşen.
  */
-function YapayZekaNotu() {
-  return (
-    <p className="pointer-events-none absolute right-3 top-3 z-[1] rounded-[2px] bg-ink/55 px-2 py-1 font-body text-[12px] leading-none text-white md:right-5 md:top-4">
-      Yapay zekâ ile üretilmiş görsel
-    </p>
-  )
-}
+const SLAYT_NOTU = 'absolute right-3 top-3 z-[1] md:right-5 md:top-4'
 
 type Varyant = { w: number; url: string }
 

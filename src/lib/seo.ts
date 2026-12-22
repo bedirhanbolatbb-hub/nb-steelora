@@ -9,8 +9,10 @@
  * Tüm çıktı sunucuda üretilir; istemciye tek satır JS eklemez.
  */
 import type { Metadata } from 'next'
+import type { UrunAilesi } from './besleme/kalemler'
 import { FREE_SHIPPING_LABEL, HAZIRLIK_IS_GUNU, TASIMA_IS_GUNU } from './shipping'
 import { CAYMA_SURESI_GUN } from './legal/sozlesme'
+import { ILETISIM_EPOSTASI } from './contact'
 import { TRENDYOL_MAGAZA_URL } from './kanallar'
 
 /**
@@ -30,7 +32,53 @@ const IS_GUNLERI = {
 
 export const SITE_URL = 'https://www.nbsteelora.com'
 export const ORG_NAME = 'NB Steelora'
-export const ORG_EMAIL = 'info@nbsteelora.com'
+export const ORG_EMAIL = ILETISIM_EPOSTASI
+
+/**
+ * İade koşulu — kurum ve ürün teklifi AYNI nesneyi basar (22 Ara 2026). Google
+ * koşulu artık kurum düzeyinde istiyor; süre lib/legal/sozlesme'den okunur.
+ */
+const IADE_KOSULU = {
+  '@type': 'MerchantReturnPolicy',
+  applicableCountry: 'TR',
+  returnPolicyCountry: 'TR',
+  returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow',
+  merchantReturnDays: CAYMA_SURESI_GUN,
+  returnMethod: 'https://schema.org/ReturnByMail',
+  returnFees: 'https://schema.org/FreeReturn',
+  // Koşulların tamamının yayınlandığı sayfa.
+  merchantReturnLink: `${SITE_URL}/kargo-ve-iade`,
+}
+
+const isGunuAraligi = (a: { min: number; max: number }) => ({
+  '@type': 'QuantitativeValue',
+  minValue: a.min,
+  maxValue: a.max,
+  unitCode: 'DAY',
+})
+
+/** Kargo koşulu, kurum düzeyinde: her siparişte ücretsiz, süreler iş günü (lib/shipping). */
+const KARGO_KOSULU = {
+  '@type': 'ShippingService',
+  name: 'Standart kargo',
+  handlingTime: {
+    '@type': 'ServicePeriod',
+    duration: isGunuAraligi(HAZIRLIK_IS_GUNU),
+    businessDays: IS_GUNLERI.dayOfWeek,
+  },
+  shippingConditions: [
+    {
+      '@type': 'ShippingConditions',
+      shippingDestination: { '@type': 'DefinedRegion', addressCountry: 'TR' },
+      shippingRate: { '@type': 'MonetaryAmount', value: 0, currency: 'TRY' },
+      transitTime: {
+        '@type': 'ServicePeriod',
+        duration: isGunuAraligi(TASIMA_IS_GUNU),
+        businessDays: IS_GUNLERI.dayOfWeek,
+      },
+    },
+  ],
+}
 
 /**
  * Kurumun kalıcı kimliği (schema.org @id), Kasım 2026.
@@ -113,11 +161,14 @@ function organizationVarligi(
   // sameAs yalnız DOLU sosyal adreslerle basılır (site_content'ten gelir);
   // hiç yoksa alan hiç eklenmez.
   const data: Record<string, unknown> = {
-    '@type': 'Organization',
+    // OnlineStore, Organization'ın alt türü: iade ve kargo koşulu bu düzeyde okunur.
+    '@type': 'OnlineStore',
     '@id': ORG_ID,
     name: ORG_NAME,
     url: SITE_URL,
     logo: (kunye.logo ?? '').trim() || ORG_LOGO,
+    hasMerchantReturnPolicy: IADE_KOSULU,
+    hasShippingService: KARGO_KOSULU,
     contactPoint: {
       '@type': 'ContactPoint',
       contactType: 'customer service',
@@ -365,6 +416,14 @@ export type ProductSeoInput = {
   barcode: string | null
   category: string | null
   material: string | null
+  /** Renk — beslemenin g:color değeriyle aynı işlevden (lib/besleme/kalemler renkDegeri). */
+  color?: string | null
+  /** Addaki ya da açıklamadaki ölçü: "45 cm", yüzükte "7". */
+  size?: string | null
+  /** Harf takısında "S harfi". */
+  pattern?: string | null
+  /** Renk, ölçü ya da harf eşi olan ürünün ailesi — beslemenin g:item_group_id değeriyle aynı kimlik. */
+  aile?: UrunAilesi | null
   rating: number | null
   reviewCount: number | null
   /**
@@ -437,39 +496,21 @@ export function productJsonLd(p: ProductSeoInput) {
       // doğrulandı; toplamdan çıkarımla üretilmiş bir sayı değil.
       deliveryTime: {
         '@type': 'ShippingDeliveryTime',
-        handlingTime: {
-          '@type': 'QuantitativeValue',
-          minValue: HAZIRLIK_IS_GUNU.min,
-          maxValue: HAZIRLIK_IS_GUNU.max,
-          unitCode: 'DAY',
-        },
-        transitTime: {
-          '@type': 'QuantitativeValue',
-          minValue: TASIMA_IS_GUNU.min,
-          maxValue: TASIMA_IS_GUNU.max,
-          unitCode: 'DAY',
-        },
+        handlingTime: isGunuAraligi(HAZIRLIK_IS_GUNU),
+        transitTime: isGunuAraligi(TASIMA_IS_GUNU),
         // İkisi de İŞ GÜNÜ; unitCode DAY tek başına takvim günü sayılır ve
         // vaat edilenden dar bir süre bildirilmiş olurdu.
         businessDays: IS_GUNLERI,
       },
     },
-    hasMerchantReturnPolicy: {
-      '@type': 'MerchantReturnPolicy',
-      applicableCountry: 'TR',
-      returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow',
-      merchantReturnDays: 14,
-      returnMethod: 'https://schema.org/ReturnByMail',
-      returnFees: 'https://schema.org/FreeReturn',
-      // Koşulların tamamının yayınlandığı sayfa.
-      merchantReturnLink: `${SITE_URL}/kargo-ve-iade`,
-    },
+    hasMerchantReturnPolicy: IADE_KOSULU,
   }
 
   if (p.listPrice && Number(p.listPrice) > Number(p.price)) {
     offer.priceSpecification = {
       '@type': 'UnitPriceSpecification',
-      priceType: 'https://schema.org/ListPrice',
+      // Üstü çizili fiyat; Google eski ListPrice'ı yalnız geçiş süresince okuyor.
+      priceType: 'https://schema.org/StrikethroughPrice',
       priceCurrency: 'TRY',
       price: Number(p.listPrice).toFixed(2),
     }
@@ -484,13 +525,25 @@ export function productJsonLd(p: ProductSeoInput) {
     offers: offer,
   }
 
-  if (p.description) data.description = truncate(p.description)
+  // 200 karakterde kesilince 411 ürünün 403'ünde cümle ortasından bitiyordu.
+  if (p.description) data.description = truncate(p.description, 5000)
   if (p.images.length > 0) data.image = p.images
   // sku bir kimlik alanı: 'Nbgp001' ile 'NBGP001' farklı ürün gibi eşleşir.
   // Kaynak trendyol_barcode'a DOKUNULMAZ, yalnız basılırken tek yazıma getirilir.
   if (p.barcode) data.sku = p.barcode.trim().toUpperCase()
   if (p.category) data.category = p.category
   if (p.material) data.material = p.material
+  if (p.color) data.color = p.color
+  if (p.size) data.size = p.size
+  if (p.pattern) data.pattern = p.pattern
+  if (p.aile) {
+    data.isVariantOf = {
+      '@type': 'ProductGroup',
+      productGroupID: p.aile.kimlik,
+      name: p.aile.ad,
+      variesBy: p.aile.degisen.map((d) => `https://schema.org/${d}`),
+    }
+  }
 
   // Puan yalnız GERÇEK onaylı yorum varsa basılır; yoksa alan hiç eklenmez.
   if (p.rating && p.rating > 0 && p.reviewCount && p.reviewCount > 0) {

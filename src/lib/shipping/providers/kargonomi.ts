@@ -13,16 +13,28 @@ import type {
 
 const BASE = 'https://app.kargonomi.com.tr/api/v1'
 
+/** Yanıt vermeyen sağlayıcı ne gecelik işi ne panel sayfasını kilitlesin (22 Ara 2026). */
+const OKUMA_SINIRI_MS = 8000
+/**
+ * Gönderi açma, firma seçme ve iptalde sınır uzun: yarıda kesilen istek karşı
+ * tarafta tamamlanmış olabilir, mağaza yeniden basınca ikinci gönderi açılır.
+ */
+const YAZMA_SINIRI_MS = 25_000
+
 /**
  * Kargonomi durum kodları → iç durumlarımız.
  * Sağlayıcı yeni bir kod eklerse eşlenmeyen kod 'hazirlaniyor' sayılır ve ham
  * kod status_raw'da saklandığı için panelde görünür (sessiz kayıp yok).
+ *
+ * webservice_order_created = etiket basıldı, paket hâlâ mağazada: "kargoya
+ * verildi" DEĞİL. Öyle sayılınca firma seçilir seçilmez müşteriye "yolda"
+ * yazılıyor, sipariş iptal edilemez hâle geliyordu (22 Ara 2026).
  */
 const DURUM_ESLEME: Record<string, KargoDurumu> = {
   draft: 'hazirlaniyor',
   ready: 'hazirlaniyor',
   webservice_order_creating: 'hazirlaniyor',
-  webservice_order_created: 'kargoya_verildi',
+  webservice_order_created: 'hazirlaniyor',
   webservice_order_failed: 'hazirlaniyor',
   webservice_checking_shipment: 'kargoya_verildi',
   webservice_shipment_started: 'yolda',
@@ -44,6 +56,27 @@ export function telefonNormalize(ham: string): string {
   if (d.startsWith('90') && d.length === 12) d = d.slice(2)
   if (d.startsWith('0') && d.length === 11) d = d.slice(1)
   return d.slice(-10)
+}
+
+/**
+ * Takip kodu: sağlayıcının verdiği kod; yoksa barkod, o da yoksa web servis
+ * sipariş numarası (HepsiJet'te ikisi aynı geliyor). Gönderi sorgusu ve
+ * webhook AYNI sırayla okur: webhook eski alan adlarına bakıyor, kodu boş
+ * görüyordu (22 Ara 2026).
+ */
+function takipKoduOku(veri: Record<string, unknown> | null | undefined): string | null {
+  for (const alan of [
+    'shipping_webservice_tracking_code',
+    'shipping_webservice_barcode',
+    'shipping_webservice_order_id',
+    'tracking_code',
+    'tracking_number',
+    'barcode',
+  ]) {
+    const deger = veri?.[alan]
+    if (deger) return String(deger)
+  }
+  return null
 }
 
 function slugla(ad: string): string {
@@ -77,6 +110,7 @@ export class KargonomiProvider implements CarrierProvider {
         ...(init?.headers || {}),
       },
       cache: 'no-store',
+      signal: AbortSignal.timeout(init?.method ? YAZMA_SINIRI_MS : OKUMA_SINIRI_MS),
     })
     const metin = await res.text()
     let govde: any = null
@@ -250,20 +284,11 @@ export class KargonomiProvider implements CarrierProvider {
       null
     const firmaSlugHam = veri?.shipping_provider_slug ?? null
 
-    // Takip kodu: sağlayıcının verdiği kod; yoksa barkod, o da yoksa
-    // web servis sipariş numarası (HepsiJet'te ikisi aynı geliyor).
-    const takipKodu =
-      veri?.shipping_webservice_tracking_code ||
-      veri?.shipping_webservice_barcode ||
-      veri?.shipping_webservice_order_id ||
-      veri?.tracking_code ||
-      null
-
     const fiyatHam = veri?.real_price ?? veri?.estimated_price ?? veri?.price
     return {
       durum: this.mapStatus(durumHam),
       durumHam,
-      takipKodu: takipKodu ? String(takipKodu) : null,
+      takipKodu: takipKoduOku(veri),
       firmaAdi: firmaAdi ? String(firmaAdi) : null,
       firmaSlug: firmaSlugHam ? String(firmaSlugHam) : firmaAdi ? slugla(String(firmaAdi)) : null,
       fiyat: fiyatHam != null ? Math.round(Number(fiyatHam) * 100) / 100 : null,
@@ -305,7 +330,7 @@ export class KargonomiProvider implements CarrierProvider {
       durum: this.mapStatus(durumHam),
       durumHam,
       idempotencyKey: govde?.meta?.idempotency_key ?? null,
-      takipKodu: veri?.tracking_code ?? veri?.tracking_number ?? veri?.barcode ?? null,
+      takipKodu: takipKoduOku(veri),
       olayZamani: govde?.meta?.occurred_at ?? veri?.updated_at ?? null,
       not: veri?.status_description ?? null,
     }

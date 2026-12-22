@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
-import { metinAlani } from '@/lib/guvenlik/girdi'
-import { createClient as createServerClient } from '@/lib/supabase/server'
+import { denemeIsareti } from '@/lib/analytics/kendiTrafik'
+import { oturumKimligi } from '@/lib/auth/oturumKimligi'
 import { cokFazlaIstek, hizSiniri, istekKimligi } from '@/lib/guvenlik/hizSiniri'
 import { kartOdemesiKimligi, kurusa, odemeOturumuAc, ortakOdemeSayfasi } from '@/lib/tosla/client'
 import type { KartIzi } from '@/lib/tosla/kartOdemesi'
@@ -9,7 +9,10 @@ import { sozlesmeOnayiDamgasi } from '@/lib/legal/sozlesme'
 import { kritikUyari } from '@/lib/izleme/uyari'
 import { sepetOzetiHesapla, musteriDurumu } from '@/lib/campaigns/sepetOzeti'
 import { sepetiDogrula } from '@/lib/campaigns/sepetDogrula'
+import { sepetReddi, siparisGirdisi, siparisReddet, tutarReddi } from '@/lib/odeme/siparisGirdisi'
 import { shippingCostFor } from '@/lib/shipping'
+
+const UC = '/api/payment/initialize'
 
 /** Tosla'nın dönüşü buraya gelir (bkz. api/payment/tosla-donus). */
 function donusAdresi(): string {
@@ -41,115 +44,45 @@ export async function POST(request: Request) {
 
   try {
     const body = await request.json()
+    // ── Faz 27 · kimlik SUNUCUDAN çözülür ───────────────────────────────
+    // `userId` ve `buyer.email` istek gövdesinden geliyordu ve hiç
+    // doğrulanmıyordu: başka bir kullanıcının kimliğiyle sipariş açılabiliyor,
+    // rastgele kimlik yazan misafir "yalnız üyelere" kampanyasını
+    // alabiliyordu. Sepet özetiyle AYNI yol (lib/auth/oturumKimligi).
+    const oturum = await oturumKimligi()
     // Kart bilgisi bu uca HİÇ gelmez: müşteri kartını Tosla'nın sayfasında girer.
-    const { items, buyer, shippingAddress, discountCode, giftNote, sozlesmeOnay } = body
-
-    /**
-     * Kurumsal fatura bilgisi (Faz 28) — isteğe bağlı.
-     *
-     * Üçü birden dolu değilse HİÇ saklanmaz: yarım bir vergi kaydı fatura
-     * kesmeye yaramaz, yalnız gereksiz kişisel/ticari veri olur.
-     */
-    const f = body?.fatura
-    const firma = metinAlani(f?.firma, 150)
-    const vergiDairesi = metinAlani(f?.vergiDairesi, 80)
-    const vergiNo = metinAlani(f?.vergiNo, 11).replace(/\D/g, '')
-    const kurumsalFatura =
-      firma && vergiDairesi && vergiNo ? { firma, vergiDairesi, vergiNo } : null
-
-    // ── Mesafeli satış onayı ZORUNLU (Faz 19) ─────────────────────────────
-    // Mesafeli Sözleşmeler Yönetmeliği m.5/m.6: tüketicinin ön bilgilendirmeyi
-    // okuduğunu ve sözleşmeyi kabul ettiğini sipariş ÖNCESİNDE beyan etmesi
-    // gerekir; ispat yükü satıcıdadır. İstemcideki onay kutusu tek başına
-    // yeterli değil — kutu atlanarak da istek atılabilir, bu yüzden burada da
-    // doğrulanıyor ve onay siparişe damgalanıyor.
-    if (sozlesmeOnay !== true) {
-      return NextResponse.json(
-        { error: 'Ön bilgilendirme formunu ve mesafeli satış sözleşmesini onaylamanız gerekiyor.' },
-        { status: 400 }
-      )
-    }
-
-    const adParcalari = String(buyer?.firstName || buyer?.full_name || '').trim().split(/\s+/)
-    const firstName = String(buyer?.firstName || adParcalari[0] || '').trim()
-    const lastName = String(buyer?.lastName || adParcalari.slice(1).join(' ') || '').trim()
-    const phone = String(buyer?.phone || '').replace(/\s/g, '')
+    const okunan = siparisGirdisi(body, oturum.eposta)
+    if ('hata' in okunan) return NextResponse.json({ error: okunan.hata }, { status: 400 })
+    const { girdi } = okunan
+    const { items, discountCode } = body
 
     // NBS-<13 hane> = 17 karakter; Tosla sipariş numarası ≤ 20 (ölçüldü, 12 Kas).
     const orderNumber = `NBS-${Date.now()}`
 
     // ── Sepet SUNUCUDA doğrulanır (Faz 17) ────────────────────────────────
-    // Ara toplam istemciden gelen fiyatla hesaplanıyordu; istekte fiyatı
-    // düşürüp ürünü ucuza almak mümkündü. Artık istemciden yalnız "hangi
-    // üründen kaç adet" kabul edilir, fiyat/kategori/koleksiyon DB'den okunur.
+    // İstemciden yalnız "hangi üründen kaç adet" kabul edilir; fiyat, stok,
+    // kategori ve koleksiyon veritabanından okunur. İstemcinin gördüğü fiyat
+    // yalnız karşılaştırma içindir: farklıysa sipariş açılmaz.
     const serviceClient = createServiceClient()
     const dogrulanmis = await sepetiDogrula(serviceClient, items)
-
-    if (dogrulanmis.kalemler.length === 0) {
-      return NextResponse.json({ error: 'Sepetinizdeki ürünler bulunamadı' }, { status: 400 })
-    }
-    if (dogrulanmis.gecersizler.length > 0) {
-      console.warn('[initialize] sepette bulunamayan ürün:', dogrulanmis.gecersizler)
-      return NextResponse.json(
-        {
-          error:
-            'Sepetinizdeki bir ürün artık satışta değil; sepetinizden çıkarıldı. Güncel tutarı kontrol edip yeniden onaylayın.',
-          code: 'URUN_YOK',
-        },
-        { status: 400 }
-      )
-    }
-    if (dogrulanmis.fiyatFarklari.length > 0) {
-      // Fiyat değişmiş olabilir (senkron) ya da istek kurcalanmış olabilir;
-      // iki durumda da müşteriye güncel tutarı göstermeden ödeme başlatmayız.
-      console.warn('[initialize] fiyat farkı:', JSON.stringify(dogrulanmis.fiyatFarklari))
-      return NextResponse.json(
-        {
-          error: 'Sepetinizdeki bir ürünün fiyatı güncellendi. Güncel tutarı kontrol edip yeniden onaylayın.',
-          code: 'FIYAT_DEGISTI',
-        },
-        { status: 409 }
-      )
-    }
+    const sepetKarari = sepetReddi(dogrulanmis)
+    if (sepetKarari) return siparisReddet(request, UC, sepetKarari)
 
     const subtotal = dogrulanmis.araToplam
 
-    // ── İndirim: ödeme anında SUNUCUDA yeniden doğrulanır (Faz 11) ──────────
-    // İstemciden yalnız kodun kendisi gelir; tutar burada hesaplanır, böylece
-    // ekranda görünen indirim ile karttan çekilen tutar birbirini tutar.
     // ── İndirim: sepet/ödeme ekranıyla AYNI motordan (Faz 17) ─────────────
     // Kampanya seçimi, kapsam, tavan ve toplam tek yerde hesaplanır; ekranda
     // görünen tutar ile karttan çekilen tutar yapısal olarak ayrışamaz.
-    // ── Faz 27 · kimlik SUNUCUDAN çözülür ───────────────────────────────
-    // `userId` ve `buyer.email` istek gövdesinden geliyordu ve hiç
-    // doğrulanmıyordu. İki sonucu vardı: (1) başka bir kullanıcının UUID'sini
-    // bilen biri siparişi o hesaba iliştirebilir, sipariş kurbanın "Hesabım"
-    // listesinde görünürdü; (2) `musteriDurumu` üyeliği yalnız
-    // `Boolean(userId)` ile ölçtüğü için gövdeye rastgele bir kimlik yazan
-    // misafir, "yalnız üyelere" ve "ilk alışveriş" kampanyalarını alabiliyordu.
-    const { data: oturum } = await (await createServerClient()).auth.getUser()
-    const gercekUserId = oturum?.user?.id ?? null
-    const gercekEposta = (
-      oturum?.user?.email ?? (typeof buyer?.email === 'string' ? buyer.email : '')
-    ).trim()
-    // Kartta da e-posta zorunlu (havaleyle aynı kural): sipariş onayı ve
-    // olası iade bilgisi ancak oraya gider.
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(gercekEposta)) {
-      return NextResponse.json({ error: 'Geçerli bir e-posta adresi yazın.' }, { status: 400 })
-    }
-
-    const musteri = await musteriDurumu(serviceClient, {
-      userId: gercekUserId,
-      eposta: gercekEposta,
-    })
+    const musteri = await musteriDurumu(serviceClient, { userId: oturum.userId, eposta: girdi.eposta })
     const { ozet, kodHatasi, kisiselKuponId } = await sepetOzetiHesapla(serviceClient, {
       items,
       kod: discountCode ? String(discountCode) : null,
-      musteriEpostasi: gercekEposta,
+      musteriEpostasi: girdi.eposta,
       musteri,
     })
-    if (discountCode && kodHatasi) {
-      // Kod ödeme anında geçersizleştiyse sessizce indirimsiz sürdürmeyiz.
+    // Kod çalışmadıysa bu tek başına ret sebebi değildir: müşteri indirimsiz
+    // tutarı görüp onayladı (beklenenToplam). Tutar ayrışırsa aşağıda 409 döner.
+    if (discountCode && kodHatasi && girdi.beklenenToplam === null) {
       return NextResponse.json({ error: `İndirim kodu uygulanamadı: ${kodHatasi}` }, { status: 400 })
     }
 
@@ -161,42 +94,8 @@ export async function POST(request: Request) {
     const shippingCost = shippingCostFor(indirimliAraToplam)
     const total = Math.round((indirimliAraToplam + shippingCost) * 100) / 100
 
-    const fullName = [firstName, lastName].filter(Boolean).join(' ').trim()
-    // Faz 27: adres alanları SINIRSIZDI — megabaytlık bir "adres" doğrudan
-    // siparişe yazılabiliyordu. Sınırlar kargo etiketinin taşıyabileceği
-    // uzunluklara göre seçildi.
-    const shipping_address = {
-      full_name: metinAlani(fullName, 100),
-      phone: metinAlani(phone, 20),
-      city: metinAlani(shippingAddress?.city, 50),
-      district: metinAlani(shippingAddress?.district, 50),
-      neighborhood: metinAlani(shippingAddress?.neighborhood, 80),
-      address: metinAlani(shippingAddress?.address, 500),
-      zip_code: metinAlani(shippingAddress?.zipCode, 10),
-    }
-    if (
-      !shipping_address.full_name ||
-      !shipping_address.phone ||
-      !shipping_address.city ||
-      !shipping_address.district ||
-      !shipping_address.address
-    ) {
-      return NextResponse.json({ error: 'Teslimat bilgilerinde eksik alan var.' }, { status: 400 })
-    }
-
-    // Ekranda gösterilen tutar ile karttan çekilecek tutar ayrışamaz (havale
-    // akışıyla aynı kural): sayfa açıkken kampanya başlamış/bitmiş olabilir.
-    const beklenen = Number(body?.beklenenToplam)
-    if (Number.isFinite(beklenen) && Math.abs(beklenen - total) > 0.009) {
-      return NextResponse.json(
-        {
-          error: `Sepet tutarı güncellendi (${total.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} TL). Lütfen kontrol edip tekrar onaylayın.`,
-          code: 'TUTAR_DEGISTI',
-          toplam: total,
-        },
-        { status: 409 }
-      )
-    }
+    const tutarKarari = tutarReddi(girdi.beklenenToplam, total)
+    if (tutarKarari) return siparisReddet(request, UC, tutarKarari)
 
     // Siparişe yazılan fiyatlar da doğrulanmış (DB) fiyatlardır.
     const orderItems = dogrulanmis.kalemler.map((k) => ({
@@ -214,12 +113,13 @@ export async function POST(request: Request) {
       oturum_at: new Date().toISOString(),
     }
     const siparisMetadata = {
+      ...(await denemeIsareti(request.headers.get('cookie'))),
       ...(kisiselKuponId ? { kisisel_kupon_id: kisiselKuponId } : {}),
       sozlesme_onayi: sozlesmeOnayiDamgasi(),
       // Faz 28: kurumsal fatura YALNIZ müşteri istediyse saklanır. Yeni
       // sütun açmak yerine metadata: bu veri her siparişte yok ve yalnız
       // fatura düzenlemek için okunuyor.
-      ...(kurumsalFatura ? { fatura: kurumsalFatura } : {}),
+      ...(girdi.fatura ? { fatura: girdi.fatura } : {}),
       odeme_yontemi: 'kart' as const,
       kart: kartIzi,
     }
@@ -227,9 +127,9 @@ export async function POST(request: Request) {
     const { error: pendingOrderError } = await serviceClient.from('orders').insert({
       order_number: orderNumber,
       status: 'pending',
-      user_id: gercekUserId,
-      guest_email: gercekEposta,
-      shipping_address,
+      user_id: oturum.userId,
+      guest_email: girdi.eposta,
+      shipping_address: girdi.adres,
       items: orderItems,
       subtotal,
       shipping_cost: shippingCost,
@@ -237,8 +137,7 @@ export async function POST(request: Request) {
       // kalıyordu); hediye notu da artık kayboluyordu, birlikte kaydedilir.
       discount_amount: discountTotal,
       applied_campaign_id: uygulananKampanyaId,
-      // Arayüzde 300 karakter sınırı vardı ama sunucuda yoktu.
-      gift_note: metinAlani(giftNote, 300) || null,
+      gift_note: girdi.hediyeNotu,
       // Kişisel kupon kullanıldıysa hangi kupon olduğu metadata'da taşınır;
       // ödeme onaylanınca callback bunu harcar (kupon yalnız gerçekten
       // uygulandığında tüketilir).
@@ -309,7 +208,7 @@ export async function POST(request: Request) {
       tip: 'odeme_baslatma',
       baslik: 'Ödeme başlatılamıyor',
       mesaj: error?.message ?? 'bilinmeyen hata',
-      detay: { uc: '/api/payment/initialize' },
+      detay: { uc: UC },
     })
     // Ham hata metni istemciye SIZDIRILMAZ: Postgres mesajları tablo ve sütun
     // adlarını açık ediyordu. Ayrıntı log'a ve uyarı mailine gidiyor.

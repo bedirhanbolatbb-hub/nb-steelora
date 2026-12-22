@@ -1,7 +1,9 @@
 import { NextResponse } from 'next/server'
 import { adminIstegiMi, cronIstegiMi } from '@/lib/admin/requireAdmin'
 import { createServiceClient } from '@/lib/supabase/service'
+import { yeniEklemeMi } from '@/lib/analytics/olayMeta'
 import { makineleriBul } from '@/lib/analytics/makine'
+import { kartSupurgesiniBaslat } from '@/lib/odeme/kartSupurgesi'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
@@ -33,6 +35,7 @@ export async function GET(request: Request) {
   if (!cron && !(await adminIstegiMi(request))) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
+  if (cron) kartSupurgesiniBaslat('[rollup]')
 
   const supabase = createServiceClient()
   const gun = url.searchParams.get('gun') || new Date(Date.now() - 86400000).toISOString().slice(0, 10)
@@ -93,7 +96,8 @@ export async function GET(request: Request) {
   }
 
   for (const o of temiz) {
-    oturumlar.add(o.session_id)
+    // Satın alma satırının oturumu 'order:…' — ziyaretçi değildir (22 Ara 2026).
+    if (!o.session_id.startsWith('order:')) oturumlar.add(o.session_id)
     // Tarayıcı işareti satırı (Faz 32): sayfa görüntüleme DEĞİL, yalnız
     // oturumun gerçek bir tarayıcıdan geldiğinin kanıtı. `visitors` sütunu
     // artık bunu taşır; sabah giden rapor da panelin gösterdiği ihtiyatlı
@@ -104,7 +108,7 @@ export async function GET(request: Request) {
     }
     if (o.event === 'page_view') pv++
     if (o.event === 'product_view') { urun++; if (o.product_id) urunAl(o.product_id).views++ }
-    if (o.event === 'add_to_cart') { sepet++; if (o.product_id) urunAl(o.product_id).atc++ }
+    if (o.event === 'add_to_cart' && yeniEklemeMi(o.meta)) { sepet++; if (o.product_id) urunAl(o.product_id).atc++ }
     if (o.event === 'favorite_add') { favori++; if (o.product_id) urunAl(o.product_id).fav++ }
     if (o.event === 'begin_checkout') odeme++
     if (o.event === 'signup') uyelik++
@@ -159,6 +163,14 @@ export async function GET(request: Request) {
       .delete()
       .lt('occurred_at', sinir)
     if (temizlikErr) console.error('[rollup] temizlik hatası:', temizlikErr.message)
+    // Üye kimliği yalnız izinli satırda (ziyaretçi numarası olan) durur. 22 Ara
+    // 2026'ya kadar izne bakılmadan yazılmıştı.
+    const { error: izinsizErr } = await supabase
+      .from('analytics_events')
+      .update({ user_id: null })
+      .is('visitor_id', null)
+      .not('user_id', 'is', null)
+    if (izinsizErr) console.error('[rollup] izinsiz üye kimliği temizlenemedi:', izinsizErr.message)
   }
 
   return NextResponse.json({

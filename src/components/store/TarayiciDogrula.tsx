@@ -1,6 +1,8 @@
 'use client'
 
 import { useEffect } from 'react'
+import { izle } from '@/lib/analytics/izle'
+import { oku, yaz } from '@/lib/depo'
 
 /**
  * Gerçek tarayıcı işareti (Faz 32).
@@ -32,32 +34,9 @@ const ISARET = 'nb_tarayici_dogrulandi'
 
 export default function TarayiciDogrula() {
   useEffect(() => {
-    try {
-      if (sessionStorage.getItem(ISARET)) return
-      sessionStorage.setItem(ISARET, '1')
-    } catch {
-      // Gizli sekmede depolama kapalı olabilir; işaret yine de gönderilir,
-      // en fazla sayfa başına bir fazla satır düşer.
-    }
-    const govde = JSON.stringify({
-      event: 'page_view',
-      path: window.location.pathname,
-      meta: { js: 1 },
-    })
-    try {
-      if (navigator.sendBeacon) {
-        navigator.sendBeacon('/api/analytics/track', new Blob([govde], { type: 'application/json' }))
-        return
-      }
-      void fetch('/api/analytics/track', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: govde,
-        keepalive: true,
-      }).catch(() => {})
-    } catch {
-      // Ölçüm hiçbir koşulda kullanıcı akışını bozmaz.
-    }
+    if (oku(ISARET, 'oturum')) return
+    yaz(ISARET, '1', 'oturum')
+    izle('page_view', { meta: { js: 1 } })
   }, [])
 
   return null

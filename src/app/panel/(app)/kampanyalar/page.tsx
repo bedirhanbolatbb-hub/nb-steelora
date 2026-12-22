@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { createServiceClient } from '@/lib/supabase/service'
+import { okunmusOlmali } from '@/lib/panel/veri'
 import { CATEGORIES } from '@/lib/catalog/categories'
 import { golgeDurumu, type GolgeKampanyasi } from '@/lib/campaigns/golge'
 import KampanyalarClient, { type KampanyaSatiri } from './KampanyalarClient'
@@ -22,6 +23,8 @@ export default async function PanelKampanyalarPage() {
       .select('applied_campaign_id, discount_amount, total, status')
       .not('applied_campaign_id', 'is', null),
   ])
+
+  okunmusOlmali(kampanyaRes)
 
   // v2 tabloları kurulmadıysa panel yine açılır, uyarı gösterilir.
   const v2Hazir = !hedefRes.error && !kademeRes.error
@@ -54,6 +57,14 @@ export default async function PanelKampanyalarPage() {
     performans.set(k, mevcut)
   }
 
+  // Ölçüt kapsamları (stok / fiyat aralığı) DB'de scope='cart' + metadata olarak
+  // duruyor (yukle.ts · kapsamCevir). Form ham scope'u okuduğu için kampanya
+  // "Tüm sepet" açılıyor, kaydedince ölçüt düşüyordu (22 Ara 2026).
+  const etkinKapsam = (c: { scope?: string | null; metadata?: { hedefleme?: { kapsam?: string } } | null }): string => {
+    const k = c.metadata?.hedefleme?.kapsam
+    return k === 'stok' ? 'stock' : k === 'fiyat_araligi' ? 'price_range' : (c.scope ?? 'cart')
+  }
+
   const satirlar: KampanyaSatiri[] = (kampanyaRes.data || []).map((c: any) => ({
     id: c.id,
     name: c.name,
@@ -71,7 +82,8 @@ export default async function PanelKampanyalarPage() {
     isActive: Boolean(c.is_active),
     metadata: c.metadata ?? null,
     // v2
-    scope: c.scope ?? 'cart',
+    scope: etkinKapsam(c),
+    kisiyeOzel: Boolean(c.issues_personal_coupons),
     hedefler: hedefHaritasi.get(c.id) ?? [],
     kademeler: kademeHaritasi.get(c.id) ?? [],
     minItemCount: c.min_item_count != null ? Number(c.min_item_count) : null,
@@ -93,7 +105,7 @@ export default async function PanelKampanyalarPage() {
     ad: c.name,
     indirimTipi: c.discount_type,
     deger: c.discount_value != null ? Number(c.discount_value) : null,
-    kapsam: c.scope ?? 'cart',
+    kapsam: etkinKapsam(c),
     birlesebilir: Boolean(c.combinable),
     koduVar: Boolean(c.requires_code) || c.type === 'discount_code',
     aktif: Boolean(c.is_active),

@@ -1,7 +1,7 @@
 import { NextResponse, after } from 'next/server'
 import { isAdminRequest } from '@/lib/admin/requireAdmin'
 import { createServiceClient } from '@/lib/supabase/service'
-import { vitriniYenile } from '@/lib/cache/vitrin'
+import { anaSayfaTazele } from '@/lib/cache/vitrin'
 
 /** Panelden yönetilen kürasyon bölümleri. */
 const SECTIONS: Record<string, { max: number }> = {
@@ -28,7 +28,6 @@ export async function POST(request: Request) {
   if (!(await isAdminRequest())) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
-  after(vitriniYenile) // yalnız yetkili istekte: vitrin önbelleğini yanıt sonrası tazeler (lib/cache/vitrin)
 
   const body = await request.json().catch(() => null)
   const section: unknown = body?.section
@@ -63,6 +62,7 @@ export async function POST(request: Request) {
       ? await supabase.from('homepage_settings').update(kayit).eq('section', 'instagram')
       : await supabase.from('homepage_settings').insert({ section: 'instagram', ...kayit })
     if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    after(anaSayfaTazele) // yalnız başarılı kayıttan sonra; bu kayıtlar yalnız ana sayfada görünür
     return NextResponse.json({ ok: true })
   }
   if (!Array.isArray(ids) || !ids.every((x) => typeof x === 'string')) {
@@ -108,5 +108,6 @@ export async function POST(request: Request) {
         .insert({ section, product_ids: tekil, updated_at: new Date().toISOString(), ...payloadGuncelle })
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  after(anaSayfaTazele) // yalnız başarılı kayıttan sonra; bu kayıtlar yalnız ana sayfada görünür
   return NextResponse.json({ ok: true })
 }

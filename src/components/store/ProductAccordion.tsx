@@ -8,31 +8,50 @@ type Section = {
   content: React.ReactNode
 }
 
+/**
+ * Bilgi bölümleri; ilki açık gelir.
+ *
+ * 22 Ara 2026: bölümler BİRBİRİNİ KAPATMAZ. Eskiden tek bölüm açık kalıyordu;
+ * üstteki uzun bölüm kapanınca sayfa kısalıyor, basılan başlık ekranın 200–620
+ * px yukarısına kaçıyor, müşteri açtığı içeriği göremiyordu.
+ */
 export default function ProductAccordion({ sections }: { sections: Section[] }) {
-  const [open, setOpen] = useState<string | null>(sections[0]?.title ?? null)
+  const [acik, setAcik] = useState<ReadonlySet<string>>(() => new Set(sections.slice(0, 1).map((s) => s.title)))
+
+  const degistir = (baslik: string) =>
+    setAcik((onceki) => {
+      const yeni = new Set(onceki)
+      if (!yeni.delete(baslik)) yeni.add(baslik)
+      return yeni
+    })
 
   return (
-    <div className="mt-8 border-t border-line">
+    <div className="mt-6 border-t border-line">
       {sections.map((section) => {
-        const isOpen = open === section.title
+        const isOpen = acik.has(section.title)
         return (
           <div key={section.title} className="border-b border-line">
-            <button
-              onClick={() => setOpen(isOpen ? null : section.title)}
-              aria-expanded={isOpen}
-              className="group flex min-h-[56px] w-full items-center justify-between gap-4 py-3 text-left"
-            >
-              {/* 24 Kas 2026 tasarım denetimi: 11 px büyük harf yerine 15 px
-                  cümle düzeni — başlıklar okunan cümleler, etiket değil. */}
-              <span className="font-body text-[15px] font-medium text-ink transition-colors group-hover:text-accent-deep">
-                {section.title}
-              </span>
-              <ChevronDown
-                size={18}
-                strokeWidth={1.5}
-                className={`shrink-0 text-ink-soft transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`}
-              />
-            </button>
+            {/* Başlık etiketi (22 Ara 2026): ekran okuyucuda bölümler başlıktan başlığa geçilir. */}
+            <h2 className="font-body">
+              <button
+                type="button"
+                onClick={() => degistir(section.title)}
+                aria-expanded={isOpen}
+                className="group flex min-h-[56px] w-full items-center justify-between gap-4 py-3 text-left"
+              >
+                {/* 24 Kas 2026 tasarım denetimi: 11 px büyük harf yerine 15 px
+                    cümle düzeni — başlıklar okunan cümleler, etiket değil. */}
+                <span className="font-body text-[15px] font-medium tracking-normal text-ink transition-colors group-hover:text-accent-deep">
+                  {section.title}
+                </span>
+                <ChevronDown
+                  size={18}
+                  strokeWidth={1.5}
+                  aria-hidden
+                  className={`shrink-0 text-ink-soft transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`}
+                />
+              </button>
+            </h2>
             {/* İçerik her zaman DOM'da: yükseklik yerine grid satırı anime edilir,
                 böylece layout sıçraması olmaz ve JS'siz de okunabilir kalır. */}
             {/* Denetim (Faz 11B): kapalı panel aria-hidden'dı ama içindeki

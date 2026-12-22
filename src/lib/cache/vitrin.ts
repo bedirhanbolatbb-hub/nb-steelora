@@ -1,4 +1,4 @@
-import { revalidatePath } from 'next/cache'
+import { revalidatePath, revalidateTag } from 'next/cache'
 
 /**
  * Vitrin önbelleğini tazeler (14 Kas 2026).
@@ -21,10 +21,25 @@ import { revalidatePath } from 'next/cache'
 export function vitriniYenile(): void {
   try {
     revalidatePath('/', 'layout')
+    // Düzene bağlı değiller: yeni koleksiyon ya da ürün haritaya ertesi günü beklemeden girsin.
+    revalidatePath('/sitemap.xml')
+    revalidatePath('/llms.txt')
   } catch (e) {
     console.warn('[vitrin] önbellek tazelenemedi:', (e as Error)?.message)
   }
 }
+
+/** Yalnız ana sayfada görünen kayıtlar: kürasyon ve hero slaytları (homepage_settings). */
+export function anaSayfaTazele(): void {
+  try {
+    revalidatePath('/')
+  } catch (e) {
+    console.warn('[vitrin] ana sayfa tazelenemedi:', (e as Error)?.message)
+  }
+}
+
+/** Kartı başka ürünün sayfasında basılan ürünün önbellek etiketi (lib/catalog/oneriVerisi). */
+export const kartEtiketi = (slug: string) => `kart:${slug}`
 
 /** Hedefli tazelemenin üst sınırı: bundan fazla ürün değiştiyse hepsi tazelenir. */
 export const HEDEFLI_TAZELEME_SINIRI = 60
@@ -42,15 +57,30 @@ export const HEDEFLI_TAZELEME_SINIRI = 60
  * sayfaları (ana sayfa, tüm ürünler, kategori, koleksiyon, Instagram seçkisi).
  * Yeni ürün, pasife çekilen ürün ya da sınırı aşan değişiklikte çağıran taraf
  * `vitriniYenile`'yi kullanır.
+ *
+ * `kartiDegisenler` (22 Ara 2026): fiyatı, adı, görseli ya da stokta olup
+ * olmadığı değişen ürünler. Kartları başka sayfalarda da duruyor (öteki
+ * ürünlerin "Birlikte takılabilecekler" sırası, rehberler); o sayfalar da
+ * tazelenir ki kartta eski fiyat kalmasın. Yalnız stok adedi değişen ürün
+ * verilmez.
  */
-export function urunleriTazele(sluglar: string[]): void {
+export function urunleriTazele(sluglar: string[], kartiDegisenler: string[] = []): void {
   try {
     for (const slug of sluglar) revalidatePath(`/urun/${slug}`)
+    for (const slug of kartiDegisenler) revalidateTag(kartEtiketi(slug), { expire: 0 })
     revalidatePath('/')
-    revalidatePath('/urunler')
+    revalidatePath('/onbellek/urunler')
     revalidatePath('/instagram')
-    revalidatePath('/kategori/[slug]', 'page')
-    revalidatePath('/koleksiyon/[slug]', 'page')
+    // Kalıp adreste rota grubu da yazılır; '(store)' olmadan Next hiçbir sayfayı eşleştirmez.
+    // Liste sayfalarının önbellekteki yolu /onbellek/…'dir (next.config.ts rewrites).
+    revalidatePath('/(store)/onbellek/kategori/[slug]', 'page')
+    revalidatePath('/(store)/koleksiyon/[slug]', 'page')
+    if (kartiDegisenler.length > 0) {
+      revalidatePath('/(store)/blog/[slug]', 'page')
+      // Ad ve fiyat besleme ile haritanın (kardeş sayfalardan hangisi asıl) da girdisidir.
+      revalidatePath('/feed.xml')
+      revalidatePath('/sitemap.xml')
+    }
   } catch (e) {
     console.warn('[vitrin] hedefli tazeleme düştü, tamamı tazeleniyor:', (e as Error)?.message)
     vitriniYenile()
@@ -111,5 +141,27 @@ export function koleksiyonTazele(slug: string): void {
   } catch (e) {
     console.warn('[vitrin] koleksiyon tazelemesi düştü, tamamı tazeleniyor:', (e as Error)?.message)
     vitriniYenile()
+  }
+}
+
+/**
+ * Kategori sayfasının tanıtımı ya da paylaşım görseli değiştiğinde yalnız o
+ * sayfa tazelenir (22 Ara 2026); "tum-urunler" /urunler'dir.
+ */
+export function kategoriTazele(slug: string): void {
+  try {
+    revalidatePath(slug === 'tum-urunler' ? '/onbellek/urunler' : `/onbellek/kategori/${slug}`)
+  } catch (e) {
+    console.warn('[vitrin] kategori tazelemesi düştü, tamamı tazeleniyor:', (e as Error)?.message)
+    vitriniYenile()
+  }
+}
+
+/** Ürün beslemesi (Google, Pinterest) bir sonraki istekte yeniden üretilir. */
+export function beslemeTazele(): void {
+  try {
+    revalidatePath('/feed.xml')
+  } catch (e) {
+    console.warn('[vitrin] besleme tazelenemedi, kendi süresinde yenilenir:', (e as Error)?.message)
   }
 }

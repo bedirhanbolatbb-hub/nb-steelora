@@ -1,8 +1,9 @@
-import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { join, relative } from 'node:path'
 import { kategoriTanitimi } from '@/lib/metin/kategoriMetni'
-import { SOZLESME_SURUMU } from '../sozlesme.ts'
+import { SOZLESME_KOPYASI, SOZLESME_SURUMU, sozlesmePdfi } from '../sozlesme.ts'
+import { IADE_TASIYICI_LISTESI } from '../../shipping/firmalar.ts'
 import { sssTamami } from '../sss.ts'
 
 /**
@@ -133,5 +134,27 @@ for (const kartAcik of [true, false]) {
 
 // ── 4) Esasa ilişkin değişiklik sürüme yansıdı
 kontrol('sözleşme sürümü 25 Kas 2026 ya da sonrası', SOZLESME_SURUMU >= '2026-11-25', SOZLESME_SURUMU)
+
+// ── 5) 22 Ara 2026: ön bilgilendirme eksikleri ve haksız şart
+{
+  const onBilgi = oku('app/(store)/on-bilgilendirme-formu/page.tsx')
+  const sozlesme = oku('app/(store)/mesafeli-satis-sozlesmesi/page.tsx')
+  // MSY m.5/1-g: iade taşıyıcısı siparişten önce adıyla bildirilir.
+  kontrol('iade taşıyıcısı ön bilgilendirmede ve sözleşmede adıyla yazar',
+    onBilgi.includes('{IADE_TASIYICI_LISTESI}') && sozlesme.includes('{IADE_TASIYICI_LISTESI}'), null)
+  kontrol('taşıyıcı listesi yalnız yurt içi firmalar', /^Aras Kargo, .+ ya da .+$/.test(IADE_TASIYICI_LISTESI) && !/UPS|DHL|TNT/.test(IADE_TASIYICI_LISTESI), IADE_TASIYICI_LISTESI)
+  // Alıcıların çoğu üye değil: cayma yolu üyeliğe bağlı anlatılmaz.
+  kontrol('üye olmadan cayma yolu yazılı', onBilgi.includes('/kargo-takip') && sozlesme.includes('/kargo-takip'), null)
+  kontrol('sipariş sonrası fiyat değiştirme hakkı yazmaz', !sozlesme.includes('fiyat değişikliği yapma hakkını saklı tutar'), null)
+  kontrol('görseller "temsilidir" denmez', !/temsili(dir)?/i.test(onBilgi + sozlesme), null)
+  // Onaylanan metin sonradan görülebilmeli: her sürümün kopyası yayında durur.
+  const kopya = join(SRC, '..', 'public', SOZLESME_KOPYASI)
+  kontrol(`onaylanan sürümün değişmeyen kopyası var (${SOZLESME_KOPYASI}; node araclar/sozlesme-kopyasi.mjs)`, existsSync(kopya), kopya)
+  const pdf = join(SRC, '..', 'public', sozlesmePdfi(SOZLESME_SURUMU))
+  kontrol('kopyanın PDF\'i var (sipariş postasının eki)', existsSync(pdf), pdf)
+  const kopyaMetni = readFileSync(kopya, 'utf8')
+  kontrol('kopyada iki belge ve satıcı kimliği var',
+    kopyaMetni.includes('<h1>Ön Bilgilendirme Formu</h1>') && kopyaMetni.includes('<h1>Mesafeli Satış Sözleşmesi</h1>') && kopyaMetni.includes('Unvan'), null)
+}
 
 console.log(`✓ ${sonuc.length}/${sonuc.length} iade metni testi geçti`)

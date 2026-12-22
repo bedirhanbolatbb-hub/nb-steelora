@@ -89,6 +89,12 @@ export function gorselBoyutu(url: string | null | undefined, genislik: number) {
   }
 }
 
+/** Küçük resim (sepet, arama, ödeme özeti): kutusuna göre küçültülmüş adres; görsel dönüşüm kotasına girmez. */
+export function kucukResim(src: string, en: number): { src: string; unoptimized: boolean } {
+  const kaynak = gorselBoyutu(src, en)
+  return { src: kaynak, unoptimized: isRemoteMedia(kaynak) }
+}
+
 /**
  * next/image için kaynak seçici (Faz 12 · vitrin cilası).
  *

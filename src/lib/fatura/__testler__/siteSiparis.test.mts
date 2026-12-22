@@ -50,6 +50,7 @@ function temel(d: Partial<SiteSiparisi> = {}): SiteSiparisi {
       esit('il ilçe', [jp.sehir, jp.mahalleSemtIlce], ['Mersin', 'Yenişehir'])
       esit('toplam', jp.odenecekTutar, '449.90')
       esit('notta NBS no', nottakiSiparisler(jp.not), ['NBS-1796000000000'])
+      esit('internet satışı ibaresi ilk satırda', String(jp.not).split('\n')[0], 'Bu satış internet üzerinden yapılmıştır. Web adresi: www.nbsteelora.com. Ödeme şekli: kredi/banka kartı (Tosla). Ödeme tarihi: 01.12.2026.')
     }
   }
 }

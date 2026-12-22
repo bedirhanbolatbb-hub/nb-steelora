@@ -9,7 +9,6 @@ export async function POST(request: Request) {
   if (!(await isAdminRequest())) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
-  after(vitriniYenile) // yalnız yetkili istekte: vitrin önbelleğini yanıt sonrası tazeler (lib/cache/vitrin)
 
   const body = await request.json().catch(() => null)
   const { row, hedefler, kademeler, error } = validateCampaign(body)
@@ -29,6 +28,7 @@ export async function POST(request: Request) {
 
   const { data, error: dbErr } = await supabase.from('campaigns').insert(row).select('id').single()
   if (dbErr) return NextResponse.json({ error: dbErr.message }, { status: 500 })
+  after(vitriniYenile) // yalnız başarılı kayıttan sonra (lib/cache/vitrin)
 
   const { v2Hazir } = await hedefVeKademeYaz(
     supabase,

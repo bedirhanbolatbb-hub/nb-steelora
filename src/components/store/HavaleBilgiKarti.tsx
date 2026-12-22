@@ -40,10 +40,17 @@ export default function HavaleBilgiKarti(p: {
       {kopya && (
         <button
           onClick={() => kopyala(ad, kopya)}
-          aria-label={`${etiket} kopyala`}
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[4px] text-ink-soft transition-colors hover:text-accent-deep"
+          aria-label={kopyalanan === ad ? `${etiket} kopyalandı` : `${etiket} kopyala`}
+          className="flex h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-[4px] text-ink-soft transition-colors hover:text-accent-deep"
         >
-          {kopyalanan === ad ? <Check size={18} className="text-accent-deep" /> : <Copy size={18} />}
+          {kopyalanan === ad ? (
+            <>
+              <span className="font-body text-[12px]">Kopyalandı</span>
+              <Check size={18} className="text-accent-deep" />
+            </>
+          ) : (
+            <Copy size={18} />
+          )}
         </button>
       )}
     </div>
@@ -56,6 +63,9 @@ export default function HavaleBilgiKarti(p: {
       {satir('banka', 'Banka', p.banka)}
       {satir('iban', 'IBAN', p.iban, p.iban.replace(/\s+/g, ''))}
       {satir('aciklama', 'Açıklama', p.siparisNo, p.siparisNo)}
+      <span role="status" className="sr-only">
+        {kopyalanan ? 'Kopyalandı.' : ''}
+      </span>
     </div>
   )
 }

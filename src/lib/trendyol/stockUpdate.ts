@@ -1,5 +1,6 @@
 import { createServiceClient } from '@/lib/supabase/service'
-import { vitriniYenile } from '@/lib/cache/vitrin'
+import { urunleriTazele } from '@/lib/cache/vitrin'
+import { kardesSluglar } from '@/lib/catalog/variantGroup'
 
 /*
  * Bu dosya YALNIZ bizim veritabanımızdaki stoğu değiştirir.
@@ -14,6 +15,20 @@ import { vitriniYenile } from '@/lib/cache/vitrin'
  * aynı satış iki kez düşülebiliyordu (ya da iade iki kez eklenebiliyordu).
  */
 
+/**
+ * Ürün sayfası 24 saat önbellekte duruyor: stok değişince o ürün ve listeler
+ * hemen tazelensin ("Son 1 adet" ve sepete ekle doğru kalsın). Bütün site
+ * DEĞİL (22 Ara 2026): her sipariş ~600 sayfanın önbelleğini boşaltıyordu
+ * (ücretsiz plandaki sunucu süresi; gerekçe lib/cache/vitrin · urunleriTazele).
+ */
+const stokTazele = async (slug: string | null, onceki: number, yeni: number) => {
+  if (!slug) return
+  // Tükenen ya da geri gelen ürünün kartı başka sayfalarda, seçenek düğmesi de
+  // kardeşlerinin sayfasında değişir ("8 numara" satılınca 9 numaranın sayfası).
+  const degisti = onceki > 0 !== yeni > 0
+  urunleriTazele([...new Set([slug, ...(degisti ? await kardesSluglar([slug]) : [])])], degisti ? [slug] : [])
+}
+
 export async function increaseStock(
   productId: string,
   quantity: number
@@ -23,7 +38,7 @@ export async function increaseStock(
   try {
     const { data: product } = await supabase
       .from('products')
-      .select('trendyol_stock')
+      .select('trendyol_stock, slug')
       .eq('id', productId)
       .single()
 
@@ -32,9 +47,7 @@ export async function increaseStock(
     const newStock = (product.trendyol_stock ?? 0) + quantity
 
     await supabase.from('products').update({ trendyol_stock: newStock }).eq('id', productId)
-    // Ürün sayfası 24 saat önbellekte duruyor: stok değişince hemen tazelensin
-    // ("Son 1 adet" ve sepete ekle doğru kalsın).
-    vitriniYenile()
+    await stokTazele(product.slug, Number(product.trendyol_stock) || 0, newStock)
 
     return { success: true }
   } catch (error: any) {
@@ -53,7 +66,7 @@ export async function decreaseStock(
   try {
     const { data: product } = await supabase
       .from('products')
-      .select('trendyol_stock')
+      .select('trendyol_stock, slug')
       .eq('id', productId)
       .single()
 
@@ -66,8 +79,7 @@ export async function decreaseStock(
       .from('products')
       .update({ trendyol_stock: newStock })
       .eq('id', productId)
-    // Ürün sayfası 24 saat önbellekte duruyor: stok değişince hemen tazelensin.
-    vitriniYenile()
+    await stokTazele(product.slug, Number(product.trendyol_stock) || 0, newStock)
 
     return { success: true }
   } catch (error: any) {

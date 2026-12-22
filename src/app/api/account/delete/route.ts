@@ -49,7 +49,10 @@ export async function POST(request: Request) {
     password: sifre,
   })
   if (sifreHatasi) {
-    return NextResponse.json({ error: 'Şifre hatalı' }, { status: 403 })
+    return NextResponse.json(
+      { error: 'Şifre hatalı. Hesabınızı Google ile açtıysanız önce şifre belirleyin.' },
+      { status: 403 }
+    )
   }
 
   // Teslim edilmemiş sipariş / açık iade talebi varsa silme yapılmaz: kargo

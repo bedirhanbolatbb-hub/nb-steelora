@@ -1,7 +1,9 @@
 import type { Metadata } from 'next'
 import { createServiceClient } from '@/lib/supabase/service'
+import { okunmusOlmali } from '@/lib/panel/veri'
 import { getSiteContent } from '@/lib/supabase/content'
 import { iziOku } from '@/lib/iade/akis'
+import { havaleMi } from '@/lib/orders/siparisTipi'
 import { firmaBul, KARGO_FIRMALARI } from '@/lib/shipping/firmalar'
 import SiparislerClient, { type SiparisSatiri, type TalepSatiri } from './SiparislerClient'
 
@@ -28,12 +30,24 @@ export default async function PanelSiparislerPage({
   const q = (sp.q || '').trim()
   if (q.length >= 2) {
     const like = `%${q.replace(/[%_]/g, '')}%`
-    query = query.or(`order_number.ilike.${like},guest_email.ilike.${like}`)
+    // Müşteri telefonda adını ya da numarasını söyler (22 Ara 2026). Telefon
+    // kayıtta boşluksuz durduğu için yalnız rakamları aranır.
+    const rakam = q.replace(/\D/g, '')
+    const temiz = `%${q.replace(/[%_,()"\\]/g, ' ').trim()}%`
+    query = query.or(
+      [
+        `order_number.ilike.${like.replace(/[,()"]/g, '')}`,
+        `guest_email.ilike.${like.replace(/[,()"]/g, '')}`,
+        `shipping_address->>full_name.ilike.${temiz}`,
+        ...(rakam.length >= 4 ? [`shipping_address->>phone.ilike.%${rakam.replace(/^(90|0)/, '')}%`] : []),
+      ].join(',')
+    )
   }
 
-  const { data: orders } = await query
+  const { data: orders, error: siparisHata } = await query
+  okunmusOlmali({ error: siparisHata })
 
-  const satirlar: SiparisSatiri[] = (orders || []).map((o: any) => ({
+  const satiraCevir = (o: any): SiparisSatiri => ({
     id: o.id,
     no: o.order_number ?? '—',
     musteri: (o.shipping_address as any)?.full_name || o.guest_email || '—',
@@ -44,7 +58,8 @@ export default async function PanelSiparislerPage({
     takipVar: Boolean(o.tracking_number),
     notVar: Boolean((o.gift_note ?? '').trim()),
     havale: (o.metadata as any)?.odeme_yontemi === 'havale',
-  }))
+  })
+  const satirlar: SiparisSatiri[] = (orders || []).map(satiraCevir)
 
   // Müşteri talepleri (iptal/iade) — salt okunur liste.
   const { data: requests } = await supabase
@@ -92,6 +107,7 @@ export default async function PanelSiparislerPage({
     // siparişin metadata'sında tutuluyor (Faz 20).
     iz: iziOku(r.orders?.metadata),
     paraIadeEdildi: Boolean(r.orders?.payment_refunded_at),
+    havale: Boolean(r.orders && havaleMi(r.orders)),
   }))
 
   // İade kodu diyaloğunda hazır gelsin diye panelden girilen varsayılanlar.
@@ -100,7 +116,15 @@ export default async function PanelSiparislerPage({
   // "Yarım kalan ödemeler": 3DS başlatılmış ama tamamlanmamış siparişler
   // (status=pending). order_requests bu değil — keşif notu raporda.
   // Havale/EFT siparişi yarım ödeme değildir: ödemesi bekleniyor (7 Kas 2026).
-  const yarimKalan = satirlar.filter((s) => s.durum === 'pending' && !s.havale)
+  // Listenin süzgecinden BAĞIMSIZ okunur: "Ödendi" seçiliyken sekme "0" yazıyordu.
+  const { data: bekleyenler, error: bekleyenHata } = await supabase
+    .from('orders')
+    .select('id, order_number, guest_email, total, status, created_at, tracking_number, shipping_address, gift_note, metadata')
+    .eq('status', 'pending')
+    .order('created_at', { ascending: false })
+    .limit(100)
+  okunmusOlmali({ error: bekleyenHata })
+  const yarimKalan = (bekleyenler || []).map(satiraCevir).filter((s) => !s.havale)
 
   return (
     <SiparislerClient

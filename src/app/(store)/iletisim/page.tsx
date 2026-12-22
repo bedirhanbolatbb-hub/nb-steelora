@@ -15,7 +15,7 @@ export const metadata: Metadata = sayfaUstVerisi({
   aciklama: ILETISIM_ACIKLAMA,
   yol: '/iletisim',
 })
-export const dynamic = 'force-dynamic'
+export const revalidate = 86400
 
 /**
  * İletişim sayfası. Form istemci tarafında (IletisimClient); satıcı künyesi

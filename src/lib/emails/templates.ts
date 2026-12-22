@@ -1,169 +1,143 @@
 import { formatPrice } from '@/lib/utils'
-import { MARKA_ALT_SATIR_BUYUK } from '@/lib/metin/marka'
 import { htmlKacir } from '@/lib/guvenlik/girdi'
-import { WHATSAPP_URL } from '@/lib/contact'
-import { SHIPPING_LINE_LABEL } from '@/lib/shipping'
-import { AZAMI_TESLIM_GUN, BANKA_YANSIMA_LABEL, CAYMA_SURESI_GUN, GERI_ODEME_GUN } from '@/lib/legal/sozlesme'
+import { HAZIRLIK_LABEL, TASIMA_LABEL, tahminiTeslim, tahminiTeslimEtiketi } from '@/lib/shipping'
+import {
+  AZAMI_TESLIM_GUN,
+  BANKA_YANSIMA_LABEL,
+  CAYMA_SURESI_GUN,
+  GERI_ODEME_GUN,
+  SOZLESME_KOPYASI,
+  SOZLESME_SURUMU,
+} from '@/lib/legal/sozlesme'
 import { ORG_EMAIL } from '@/lib/seo'
-import { subeIfadesi } from '@/lib/shipping/firmalar'
+import { IADE_TASIYICI_LISTESI, subeIfadesi } from '@/lib/shipping/firmalar'
+import { DURUM_ETIKETLERI, type KargoDurumu } from '@/lib/shipping/providers/types'
+import { havaleMi, kalemKimligi, odemeZamani, type SiparisSatiri } from '@/lib/orders/siparisTipi'
+import { sonOdemeGunu, tarihYaz } from '@/lib/orders/havaleTakibi'
+import {
+  BOS_EK,
+  SITE,
+  adresBlogu,
+  dugme,
+  etiket,
+  kabuk,
+  koyuKutu,
+  kutu,
+  numaraKutusu,
+  odemeBilgisiAdresi,
+  paragraf,
+  siparisBlogu,
+  takipAdresi,
+  telefonYaz,
+  urunSayisi,
+  type SiparisEki,
+} from './parcalar'
 
 /**
- * Müşteriye giden üç işlemsel mailin tek kaynağı.
- * Hem gerçek akışlar (ödeme callback'i, admin durum geçişi) hem de admin test
+ * Müşteriye ve yöneticiye giden e-postaların tek kaynağı.
+ * Hem gerçek akışlar (ödeme dönüşü, kargo olayı, panel) hem de admin test
  * ucu bu şablonları kullanır — test edilen şey müşterinin aldığı şeydir.
+ *
+ * Şablonlar saftır (veritabanı okumaz): ürün fotoğrafı, kampanya adı ve satıcı
+ * künyesi `ek` ile gelir (lib/emails/siparisEki). Ortak düzen, sipariş bloğu ve
+ * yazım kuralları lib/emails/parcalar'dadır.
  */
 export const MAIL_FROM = 'NB Steelora <siparis@nbsteelora.com>'
 
-const SITE = 'https://www.nbsteelora.com'
+/** Panel bağlantısı — bildirim postalarında tek tıkla ilgili ekrana gitmek için. */
+const PANEL = `${SITE}/panel`
+const panelSiparisi = (o: { id?: string | null }) => (o.id ? `${PANEL}/siparisler/${o.id}` : `${PANEL}/siparisler`)
 
-function shell(title: string, inner: string): string {
-  return `<!DOCTYPE html>
-<html>
-<body style="font-family: Georgia, serif; max-width: 600px; margin: 0 auto; padding: 20px; color: #2A1E1E;">
-  <div style="text-align: center; padding: 30px 0; border-bottom: 1px solid #E8D8D0;">
-    <h1 style="letter-spacing: 0.3em; font-size: 20px; font-weight: 400; margin: 0;">NB STEELORA</h1>
-    <p style="font-size: 11px; color: #C89080; letter-spacing: 0.2em; margin: 5px 0 0;">${MARKA_ALT_SATIR_BUYUK}</p>
-  </div>
-  <div style="padding: 40px 0;">
-    <h2 style="font-size: 24px; font-weight: 300; margin-bottom: 8px;">${title}</h2>
-    ${inner}
-  </div>
-  <div style="text-align: center; padding: 30px 0; border-top: 1px solid #E8D8D0; color: #A88070; font-size: 12px;">
-    <p style="margin: 0 0 8px;">Sorularınız için <a href="mailto:info@nbsteelora.com" style="color: #C89080;">info@nbsteelora.com</a></p>
-    <p style="margin: 0;"><a href="${WHATSAPP_URL}" style="color: #C89080;">WhatsApp ile yazın</a></p>
-    <p style="margin: 8px 0 0; font-size: 11px;">© 2026 NB Steelora®</p>
-  </div>
-</body>
-</html>`
-}
+const KUCUK_YAZI = 'margin: 0 0 16px; font-size: 13px; line-height: 1.7; color: #7A5048;'
+const BAGLANTI = 'color: #7A5048;'
 
-function orderNumberBox(orderNumber: string): string {
-  return `<div style="background: #FFF8F6; border: 1px solid #E8D8D0; padding: 20px; margin-bottom: 24px;">
-      <p style="margin: 0 0 8px; font-size: 12px; color: #C89080; letter-spacing: 0.1em; text-transform: uppercase;">Sipariş Numarası</p>
-      <p style="margin: 0; font-size: 16px; font-weight: 600;">${orderNumber}</p>
-    </div>`
-}
-
-export type OrderLike = {
-  order_number: string
-  items?: any[] | null
-  total?: number | null
-  shipping_cost?: number | null
-  shipping_address?: { full_name?: string; address?: string; city?: string } | null
-  /** Sözleşme onayı damgası burada taşınır (Faz 19). */
-  metadata?: { sozlesme_onayi?: { surum?: string; onaylandiginda?: string } | null } | null
-}
+/* ── Sipariş ─────────────────────────────────────────────────────────────── */
 
 /**
- * "Siparişlerimi bul" maili (Faz 11C).
+ * "Siparişlerimi bul" postası (Faz 11C).
  *
- * GERÇEK OLAY: müşteri onay/kargo mailini alamayınca sipariş numarasını da
- * bilmiyor; takip sayfası numara + e-posta istediği için kısır döngü. Bu mail
+ * GERÇEK OLAY: müşteri onay/kargo postasını alamayınca sipariş numarasını da
+ * bilmiyor; takip sayfası numara + e-posta istediği için kısır döngü. Bu posta
  * o döngüyü kırar: adres sahibine kendi siparişlerinin numarası, durumu ve
  * takip bağlantısı gönderilir. Bilgi EKRANDA gösterilmez — yalnız kayıtlı
  * adrese gider, sızıntı olmaz.
  */
-export function siparisOzetiMaili(siparisler: {
-  order_number: string
-  status: string
-  created_at: string
-  tracking_code?: string | null
-}[]) {
+export function siparisOzetiMaili(
+  siparisler: Pick<SiparisSatiri, 'order_number' | 'status' | 'created_at' | 'metadata'>[]
+) {
   const durumTr: Record<string, string> = {
-    paid: 'Ödeme alındı', preparing: 'Hazırlanıyor', shipped: 'Kargoda',
-    delivered: 'Teslim edildi', cancelled: 'İptal edildi', refunded: 'İade edildi',
+    pending: 'Ödeme bekleniyor', paid: 'Ödeme alındı', preparing: 'Hazırlanıyor', shipped: 'Kargoda',
+    delivered: 'Teslim edildi', cancelled: 'İptal edildi',
   }
+  const hucre = 'padding: 10px 8px 10px 0; border-bottom: 1px solid #E8D8D0; font-size: 13px; line-height: 1.6; color: #2A1E1E;'
   const satirlar = siparisler
     .map((o) => {
-      const takip = o.tracking_code
-        ? `${SITE}/kargo-takip?kod=${encodeURIComponent(o.tracking_code)}`
-        : `${SITE}/kargo-takip`
-      const tarih = new Date(o.created_at).toLocaleDateString('tr-TR', {
-        day: '2-digit', month: 'long', year: 'numeric', timeZone: 'Europe/Istanbul',
-      })
+      const durum = durumTr[String(o.status)] ?? 'İşlemde'
+      const odemeBekliyor = o.status === 'pending' && havaleMi(o)
       return `<tr>
-        <td style="padding: 10px 8px; border-bottom: 1px solid #E8D8D0; font-weight: 600;">${htmlKacir(o.order_number)}</td>
-        <td style="padding: 10px 8px; border-bottom: 1px solid #E8D8D0;">${tarih}</td>
-        <td style="padding: 10px 8px; border-bottom: 1px solid #E8D8D0;">${durumTr[o.status] ?? htmlKacir(o.status)}</td>
-        <td style="padding: 10px 8px; border-bottom: 1px solid #E8D8D0;"><a href="${takip}" style="color: #C89080;">Takip et</a></td>
+        <td valign="top" style="${hucre}"><strong>${htmlKacir(o.order_number)}</strong><br><span style="color: #7A5048;">${
+          o.created_at ? tarihYaz(o.created_at) : ''
+        }</span></td>
+        <td valign="top" style="${hucre}">${durum}${
+          odemeBekliyor
+            ? `<br><a href="${htmlKacir(odemeBilgisiAdresi(o.order_number))}" style="${BAGLANTI}">Ödeme bilgileri</a>`
+            : ''
+        }</td>
+        <td valign="top" align="right" style="${hucre} padding-right: 0; white-space: nowrap;"><a href="${htmlKacir(takipAdresi(o.order_number))}" style="${BAGLANTI}">Takip et</a></td>
       </tr>`
     })
     .join('')
   return {
     subject: 'Siparişleriniz — NB Steelora',
-    html: shell(
+    html: kabuk(
       'Siparişleriniz',
-      `<p style="font-size: 14px; line-height: 1.7;">Bu adrese kayıtlı siparişleriniz aşağıda. Takip bağlantısına
-        tıklayarak güncel kargo durumunu görebilirsiniz.</p>
-      <table style="width: 100%; border-collapse: collapse; font-size: 13px; margin: 16px 0;">
-        <tr>
-          <th style="text-align: left; padding: 8px; font-size: 11px; color: #C89080; text-transform: uppercase; letter-spacing: 0.1em;">Sipariş</th>
-          <th style="text-align: left; padding: 8px; font-size: 11px; color: #C89080; text-transform: uppercase; letter-spacing: 0.1em;">Tarih</th>
-          <th style="text-align: left; padding: 8px; font-size: 11px; color: #C89080; text-transform: uppercase; letter-spacing: 0.1em;">Durum</th>
-          <th style="text-align: left; padding: 8px; font-size: 11px; color: #C89080; text-transform: uppercase; letter-spacing: 0.1em;"></th>
-        </tr>
-        ${satirlar}
-      </table>
-      <p style="font-size: 13px; line-height: 1.7; color: #A88070;">Bu maili siz istemediyseniz görmezden gelebilirsiniz;
-        adresinize kayıtlı siparişler yalnız bu adrese gönderilir.</p>`
+      `${paragraf('Bu adrese kayıtlı siparişleriniz aşağıda. "Takip et" bağlantısı sipariş numaranız yazılı açılır; e-posta adresinizi yazıp güncel durumu görebilirsiniz.')}
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin: 0 0 20px; border-top: 1px solid #E8D8D0;">${satirlar}</table>
+      <p style="${KUCUK_YAZI}">Bu e-postayı siz istemediyseniz görmezden gelebilirsiniz; adresinize kayıtlı siparişler yalnız bu adrese gönderilir.</p>`,
+      { onMetin: `${siparisler.length} sipariş` }
     ),
   }
 }
 
-export function orderConfirmationEmail(order: OrderLike) {
-  const items = Array.isArray(order.items) ? order.items : []
-  const lines = items
-    .map((item: any) => {
-      const line = (Number(item.price) || 0) * (Number(item.quantity) || 1)
-      return `<div style="padding: 12px 0; border-bottom: 1px solid #F0E8E0;">
-        <p style="margin: 0; font-size: 14px;">${item.name}</p>
-        <p style="margin: 4px 0 0; font-size: 12px; color: #7A5048;">${formatPrice(line)}</p>
-      </div>`
-    })
-    .join('')
+/** Tahmini teslim, ödemenin alındığı günden; yola çıkmış ya da süresi geçmişse yazılmaz. */
+function teslimTahmini(order: SiparisSatiri, simdi: Date): string | null {
+  if (!['paid', 'preparing'].includes(String(order.status ?? 'paid'))) return null
+  const odeme = odemeZamani(order) ?? simdi
+  return tahminiTeslim(odeme).enGec.getTime() < simdi.getTime() ? null : tahminiTeslimEtiketi(odeme)
+}
 
-  const shipping = Number(order.shipping_cost ?? 0)
-  // Havale/EFT (7 Kas 2026): müşteri sipariş anında "ödeme bilgileri" mailini
-  // aldı; bu mail ödeme hesaba geçip panelden onaylanınca gider.
-  const havale = (order.metadata as any)?.odeme_yontemi === 'havale'
+export function orderConfirmationEmail(order: SiparisSatiri, ek: SiparisEki = BOS_EK, simdi: Date = new Date()) {
+  // Havale/EFT (7 Kas 2026): müşteri sipariş anında "ödeme bilgileri" postasını
+  // aldı; bu posta ödeme hesaba geçip panelden onaylanınca gider.
+  const havale = havaleMi(order)
+  const hazirlaniyor = ['paid', 'preparing'].includes(String(order.status ?? 'paid'))
+  const tahmin = teslimTahmini(order, simdi)
+  const giris = havale
+    ? 'Havale/EFT ödemeniz hesabımıza ulaştı ve siparişiniz onaylandı.'
+    : 'Siparişiniz için teşekkür ederiz.'
 
   return {
     subject: havale
       ? `Ödemeniz alındı, siparişiniz onaylandı — ${order.order_number}`
-      : `Siparişiniz Alındı — ${order.order_number}`,
-    html: shell(
-      havale ? 'Ödemeniz Alındı' : 'Siparişiniz Alındı 🎁',
-      `<p style="color: #7A5048; margin-bottom: 30px;">${
-        havale
-          ? 'Havale/EFT ödemeniz hesabımıza ulaştı ve siparişiniz onaylandı. En kısa sürede kargoya vereceğiz.'
-          : 'Siparişiniz için teşekkür ederiz. En kısa sürede kargoya vereceğiz.'
-      }</p>
-    ${orderNumberBox(order.order_number)}
-    <h3 style="font-size: 14px; letter-spacing: 0.1em; text-transform: uppercase; color: #7A5048; margin-bottom: 16px;">Sipariş Detayları</h3>
-    ${lines}
-    <div style="padding: 16px 0; border-top: 2px solid #E8D8D0; margin-top: 8px;">
-      <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
-        <span style="color: #7A5048;">Kargo</span>
-        <span>${shipping === 0 ? SHIPPING_LINE_LABEL : formatPrice(shipping)}</span>
-      </div>
-      <div style="display: flex; justify-content: space-between; font-size: 18px; font-weight: 600; margin-top: 12px;">
-        <span>Toplam</span>
-        <span>${formatPrice(order.total ?? 0)}</span>
-      </div>
-    </div>
-    ${
-      order.shipping_address
-        ? `<div style="margin-top: 30px; padding: 20px; background: #FFF8F6; border: 1px solid #E8D8D0;">
-      <h3 style="font-size: 14px; letter-spacing: 0.1em; text-transform: uppercase; color: #7A5048; margin: 0 0 12px;">Teslimat Adresi</h3>
-      <p style="margin: 0; font-size: 14px; line-height: 1.8;">
-        ${order.shipping_address.full_name ?? ''}<br>
-        ${order.shipping_address.address ?? ''}<br>
-        ${order.shipping_address.city ?? ''}
-      </p>
-    </div>`
-        : ''
-    }
-    ${onBilgilendirmeOzeti(order)}`
+      : `Siparişiniz alındı — ${order.order_number}`,
+    html: kabuk(
+      havale ? 'Ödemeniz alındı' : 'Siparişiniz alındı',
+      `${paragraf(
+        hazirlaniyor
+          ? `${giris} Siparişinizi ${HAZIRLIK_LABEL} içinde hediye kutusunda hazırlayıp kargoya veriyoruz.${
+              tahmin ? `<br>Tahmini teslim: <strong style="color: #2A1E1E;">${tahmin}</strong>` : ''
+            }`
+          : `${giris} Siparişinizin bilgileri aşağıda.`
+      )}
+      ${numaraKutusu(order.order_number)}
+      ${dugme('Siparişimi takip et', takipAdresi(order.order_number))}
+      ${siparisBlogu(order, ek)}
+      ${adresBlogu(order)}
+      ${onBilgilendirmeOzeti(order)}`,
+      {
+        onMetin: `${urunSayisi(order)} ürün, ${formatPrice(order.total)}.${tahmin ? ` Tahmini teslim: ${tahmin}.` : ''}`,
+        satici: ek.satici,
+      }
     ),
   }
 }
@@ -183,121 +157,407 @@ export function orderConfirmationEmail(order: OrderLike) {
  * istisnası kalktı, tek istisna kişiye özel ürünler. Süreler elle yazılmaz,
  * lib/legal/sozlesme.ts'ten gelir (lib/legal/__testler__/iadeMetni.test.mts).
  */
-function onBilgilendirmeOzeti(order: OrderLike): string {
+function onBilgilendirmeOzeti(order: SiparisSatiri): string {
   const onay = order.metadata?.sozlesme_onayi ?? null
+  const P = 'margin: 0 0 10px; font-size: 13px; line-height: 1.7; color: #2A1E1E;'
   const onayRow = onay?.onaylandiginda
-    ? `<p style="margin:10px 0 0;font-size:12px;color:#A88070;">
+    ? `<p style="margin: 12px 0 0; font-size: 12px; line-height: 1.6; color: #7A5048;">
          Ön bilgilendirme formu ve mesafeli satış sözleşmesi
          ${new Date(onay.onaylandiginda).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul', dateStyle: 'medium', timeStyle: 'short' })}
-         tarihinde onaylandı (sürüm ${onay.surum ?? '-'}).
+         tarihinde onaylandı (sürüm ${htmlKacir(onay.surum ?? '-')}).
+         ${
+           // Yukarıdaki iki bağlantı her zaman güncel metni açar; bu, onaylananın kendisidir.
+           onay.surum === SOZLESME_SURUMU
+             ? `<a href="${SITE}${SOZLESME_KOPYASI}" style="${BAGLANTI}">Onayladığınız metnin değişmeyen kopyası</a>`
+             : ''
+         }
        </p>`
     : ''
 
-  return `<div style="margin-top: 30px; padding: 20px; background: #FFF8F6; border: 1px solid #E8D8D0;">
-      <h3 style="font-size: 14px; letter-spacing: 0.1em; text-transform: uppercase; color: #7A5048; margin: 0 0 12px;">Ön Bilgilendirme Özeti</h3>
-      <p style="margin: 0 0 10px; font-size: 13px; line-height: 1.8; color: #2A1E1E;">
+  return kutu(`${etiket('ÖN BİLGİLENDİRME ÖZETİ')}
+      <p style="${P}">
         <strong>Cayma hakkı:</strong> Ürünü teslim aldığınız tarihten itibaren
         ${CAYMA_SURESI_GUN} gün içinde gerekçe göstermeden cayabilirsiniz. Cayma
-        bildirimini Hesabım → Siparişlerim ekranından ya da ${ORG_EMAIL} adresine
-        e-posta ile iletebilirsiniz. İade kargo bedeli tarafımıza aittir.
+        bildirimini kargo takip sayfasından (sipariş numaranız ve e-posta
+        adresinizle), üyeyseniz Hesabım → Siparişlerim ekranından ya da
+        ${ORG_EMAIL} adresine e-posta ile iletebilirsiniz. İade kargo bedeli
+        tarafımıza aittir. İade gönderiniz için ${IADE_TASIYICI_LISTESI} kullanılır;
+        hangisini kullanacağınızı ve iade kodunu talebiniz onaylandığında e-posta
+        ile bildiririz.
       </p>
-      <p style="margin: 0 0 10px; font-size: 13px; line-height: 1.8; color: #2A1E1E;">
+      <p style="${P}">
         <strong>Geri ödeme:</strong> Ürünü iade kargosuna teslim ettiğiniz tarihten
         itibaren en geç ${GERI_ODEME_GUN} gün içinde, ödemeyi yaptığınız yöntemle ve
         masrafsız olarak iade edilir.
       </p>
-      <p style="margin: 0 0 10px; font-size: 13px; line-height: 1.8; color: #2A1E1E;">
+      <p style="${P}">
         <strong>İstisna:</strong> Cayma hakkı yalnızca kişiye özel hazırlanan
         ürünlerde (isim, harf ya da tarih yazdırılan, özel ölçüye göre üretilen)
-        kullanılamaz. Küpe ve piercing dâhil diğer tüm ürünlerde ambalajı açmanız
+        kullanılamaz; hazır harf kolye ve küpeler bu gruba girmez. Küpe ve piercing dâhil diğer tüm ürünlerde ambalajı açmanız
         cayma hakkınızı etkilemez.
       </p>
-      <p style="margin: 0 0 10px; font-size: 13px; line-height: 1.8; color: #2A1E1E;">
+      <p style="${P}">
         <strong>Teslimat:</strong> Yasal azami süre ${AZAMI_TESLIM_GUN} gündür. Kargo ücretsizdir.
         <strong>Fiyatlar</strong> KDV dahildir.
       </p>
-      <p style="margin: 0; font-size: 13px; line-height: 1.8; color: #2A1E1E;">
+      <p style="${P} margin: 0;">
         <strong>Uyuşmazlık:</strong> Şikâyetlerinizi Tüketici Hakem Heyetine veya
         Tüketici Mahkemesine iletebilirsiniz.
       </p>
-      <p style="margin: 12px 0 0;">
-        <a href="${SITE}/on-bilgilendirme-formu" style="color:#7A5048;font-size:12px;">Ön bilgilendirme formunun tamamı</a>
-        &nbsp;·&nbsp;
-        <a href="${SITE}/mesafeli-satis-sozlesmesi" style="color:#7A5048;font-size:12px;">Mesafeli satış sözleşmesi</a>
+      <p style="margin: 12px 0 0; font-size: 12px; line-height: 1.8;">
+        <a href="${SITE}/on-bilgilendirme-formu" style="${BAGLANTI}">Ön bilgilendirme formunun tamamı</a><br>
+        <a href="${SITE}/mesafeli-satis-sozlesmesi" style="${BAGLANTI}">Mesafeli satış sözleşmesi</a>
       </p>
-      ${onayRow}
-    </div>`
+      ${onayRow}`)
 }
 
 /**
- * e-Arşiv faturasının müşteriye iletilmesi (30 Kas 2026). Yasal teslim maili:
+ * Havale/EFT · müşteriye ÖDEME BİLGİLERİ (7 Kas 2026).
+ *
+ * Sipariş anında gider. Sözleşme bu anda kuruluyor; ön bilgilendirmenin
+ * kalıcı veri saklayıcısıyla verilmesi gereği (Mesafeli Sözleşmeler Yön.)
+ * bu postanın içindeki özetle karşılanır — kart siparişinde bunu onay postası
+ * yapıyordu.
+ *
+ * 22 Ara 2026: "2 gün içinde" yerine açık gün yazılır; ödeme sayfasına
+ * bağlantı verilir (IBAN postadan elle kopyalanıyordu).
+ */
+export function havaleTalimatiEmail(order: SiparisSatiri, ek: SiparisEki = BOS_EK) {
+  const h = order.metadata?.havale ?? {}
+  const sonGun = sonOdemeGunu(order)
+  const satir = (ad: string, deger: string) =>
+    `<tr><td valign="top" width="92" style="padding: 6px 0; font-size: 13px; color: #7A5048;">${ad}</td><td valign="top" style="padding: 6px 0; font-size: 15px; font-weight: 600;">${deger}</td></tr>`
+
+  return {
+    subject: `Siparişiniz alındı, ödeme bilgileri — ${order.order_number}`,
+    html: kabuk(
+      'Siparişiniz alındı',
+      `${paragraf(
+        `Siparişiniz için teşekkür ederiz. Ödemenizi aşağıdaki hesaba havale/EFT ile gönderdiğinizde siparişinizi onaylayıp ${HAZIRLIK_LABEL} içinde kargoya veriyoruz. Onaylandığında size ayrıca e-posta göndereceğiz.`
+      )}
+      ${numaraKutusu(order.order_number)}
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin: 0 0 24px;"><tr><td style="background: #FFFFFF; border: 2px solid #2A1E1E; padding: 18px 18px 20px;">
+        ${etiket('ÖDEME BİLGİLERİ')}
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+          ${satir('Tutar', formatPrice(order.total))}
+          ${satir('Alıcı', htmlKacir(h.alici))}
+          ${satir('Banka', htmlKacir(h.banka))}
+          <tr><td colspan="2" style="padding: 6px 0;"><span style="font-size: 13px; color: #7A5048;">IBAN</span><br><span style="font-family: Menlo, Consolas, monospace; font-size: 14px; line-height: 1.8; font-weight: 600;">${htmlKacir(h.iban_bicimli ?? h.iban)}</span></td></tr>
+          ${satir('Açıklama', htmlKacir(order.order_number))}
+        </table>
+        <p style="margin: 12px 0 0; font-size: 13px; line-height: 1.7;">
+          Açıklama alanına yalnız sipariş numaranızı yazın; ödemenizi bununla eşleştiriyoruz.
+          ${
+            sonGun
+              ? `Ödemenizi <strong>${sonGun}</strong> gününe kadar yapmanızı rica ederiz; bu tarihe kadar ödemesi ulaşmayan siparişi iptal edebiliriz.`
+              : ''
+          }
+        </p>
+      </td></tr></table>
+      ${dugme('Ödeme bilgilerini aç', odemeBilgisiAdresi(order.order_number))}
+      <p style="${KUCUK_YAZI} margin-top: -8px; text-align: center;">Açılan sayfada IBAN, tutar ve açıklamayı tek dokunuşla kopyalayabilirsiniz.</p>
+      ${siparisBlogu(order, ek, { toplamEtiketi: 'Ödenecek tutar (KDV dahil)' })}
+      ${adresBlogu(order)}
+      <p style="${KUCUK_YAZI}">Siparişinizin durumunu <a href="${htmlKacir(takipAdresi(order.order_number))}" style="${BAGLANTI}">Siparişimi takip et</a> bağlantısından görebilirsiniz.</p>
+      ${onBilgilendirmeOzeti(order)}`,
+      {
+        onMetin: `Ödenecek tutar ${formatPrice(order.total)}${sonGun ? `, son gün ${sonGun}` : ''}.`,
+        satici: ek.satici,
+      }
+    ),
+  }
+}
+
+/** Kargo bildirimi — paket yola çıktığında (lib/orders/otomatikDurum). */
+export function shippingNotificationEmail(
+  order: SiparisSatiri,
+  ek: SiparisEki = BOS_EK,
+  kargo: { takipNo: string; firma?: string | null } = { takipNo: String(order.tracking_number ?? '') }
+) {
+  // Takip koduyla açılan sayfa durumu kendiliğinden gösterir (e-posta sormaz);
+  // sipariş numarası da taşınır ki müşteri iade için ikinci kez aramasın.
+  const adres = `${takipAdresi(order.order_number)}&kod=${encodeURIComponent(kargo.takipNo)}`
+  return {
+    subject: `Siparişiniz kargoda — ${order.order_number}`,
+    html: kabuk(
+      'Siparişiniz kargoda',
+      `${paragraf(`Siparişiniz kargoya verildi. Kargo ${TASIMA_LABEL} içinde teslim eder; güncel durumu takip numaranızla görebilirsiniz.`)}
+      ${koyuKutu('KARGO TAKİP NUMARASI', kargo.takipNo, kargo.firma)}
+      ${dugme('Siparişimi takip et', adres)}
+      ${numaraKutusu(order.order_number)}
+      ${siparisBlogu(order, ek, { baslik: 'PAKETİNİZDEKİ ÜRÜNLER', tutarsiz: true })}
+      ${adresBlogu(order)}`,
+      { onMetin: `Takip numaranız: ${kargo.takipNo}`, satici: ek.satici }
+    ),
+  }
+}
+
+/** Teslim bildirimi ve değerlendirme daveti. */
+export function reviewInviteEmail(order: SiparisSatiri, ek: SiparisEki = BOS_EK) {
+  // Kaydı silinmiş ürünün sayfası yok: satırı yine basılır, ölü bağlantı verilmez.
+  const sayfaVar = Object.keys(ek.sayfalar).length > 0
+  return {
+    subject: `Siparişiniz teslim edildi — ${order.order_number}`,
+    html: kabuk(
+      'Siparişiniz teslim edildi',
+      `${paragraf(
+        `Umarız beğenirsiniz.${sayfaVar ? ' Deneyiminizi paylaşırsanız diğer müşterilerimize yardımcı olursunuz.' : ''} Bir sorun olursa bu e-postayı yanıtlayabilirsiniz.`
+      )}
+      ${numaraKutusu(order.order_number)}
+      ${siparisBlogu(order, ek, {
+        baslik: sayfaVar ? 'ÜRÜNLERİNİZİ DEĞERLENDİRİN' : 'SİPARİŞİNİZDEKİ ÜRÜNLER',
+        sag: (k) => {
+          const sayfa = ek.sayfalar[kalemKimligi(k) ?? '']
+          return sayfa
+            ? `<a href="${SITE}/urun/${encodeURIComponent(sayfa)}#yorum" style="color: #836835; font-size: 13px;">Değerlendirin</a>`
+            : ''
+        },
+      })}
+      ${sayfaVar ? `<p style="${KUCUK_YAZI}">Değerlendirmeler yayınlanmadan önce incelenir.</p>` : ''}`,
+      { onMetin: 'Umarız beğenirsiniz. Bir sorun olursa bu e-postayı yanıtlayabilirsiniz.', satici: ek.satici }
+    ),
+  }
+}
+
+/**
+ * Müşteriye: siparişiniz iptal edildi (Faz 15).
+ *
+ * Tahsilat/iade durumu SİPARİŞ KAYDINDAN türetilir. "Ödeme alınmadı" cümlesi,
+ * parası alınmış bir siparişte asla çıkmaz; havalede para kendiliğinden
+ * dönmediği için "gönderildi" ancak panelde işaretlendikten sonra yazılır.
+ */
+export function orderCancelledEmail(order: SiparisSatiri, ek: SiparisEki = BOS_EK) {
+  const havale = havaleMi(order)
+  const iadeEdildi = Boolean(order.payment_refunded_at)
+  const odendi = Boolean(order.iyzico_payment_id) || Boolean(order.metadata?.havale?.odeme_onaylandi) || iadeEdildi
+  const tutar = `<strong style="color: #2A1E1E;">${formatPrice(order.total)}</strong>`
+
+  const para = !odendi
+    ? havale
+      ? 'Ödeme hesabımıza ulaşmadığı için iade işlemi gerekmedi. Ödemeyi yaptıysanız bu e-postayı yanıtlayın.'
+      : 'Ödeme alınmadığı için iade işlemi gerekmedi.'
+    : havale
+      ? iadeEdildi
+        ? `${tutar} tutarındaki ödemeniz, havale/EFT yaptığınız hesaba gönderildi.`
+        : `${tutar} tutarındaki ödemenizi en geç ${GERI_ODEME_GUN} gün içinde havale/EFT yaptığınız hesaba göndereceğiz; gönderdiğimizde e-postayla bildireceğiz.`
+      : iadeEdildi
+        ? `${tutar} tutarındaki ödemeniz kartınıza iade edildi. Kartınıza yansıması bankanıza göre ${BANKA_YANSIMA_LABEL} sürebilir.`
+        : `${tutar} tutarındaki ödemenizin iadesi işleme alındı; sonucu ayrıca bildireceğiz.`
+
+  return {
+    subject: `Siparişiniz iptal edildi — ${order.order_number}`,
+    html: kabuk(
+      'Siparişiniz iptal edildi',
+      `${paragraf(`${htmlKacir(order.order_number)} numaralı siparişiniz iptal edildi. ${para}`)}
+      ${siparisBlogu(order, ek, { baslik: 'İPTAL EDİLEN SİPARİŞ' })}
+      <p style="${KUCUK_YAZI}">Sorunuz olursa bu e-postayı yanıtlayabilirsiniz.</p>`,
+      { satici: ek.satici, onMetin: odendi ? `Ödemenizin iadesi hakkında bilgi içerir.` : 'Ödeme alınmadı.' }
+    ),
+  }
+}
+
+/**
+ * Kalem iptali — ürün siparişten çıkarıldı (Faz 30).
+ *
+ * 22 Ara 2026: ürün ancak müşteriyle görüşülüp kabul alındıktan sonra
+ * çıkarılır (panelde onay kutusu). Ön bilgilendirme formu da "sizinle
+ * iletişime geçeriz, tek taraflı iptal etmeyiz" diyor; posta aynı şeyi söyler.
+ */
+export function kalemIptalEmail(
+  order: SiparisSatiri,
+  ek: SiparisEki,
+  kalem: { ad: string; adet: number; iadeTutari: number; sebep?: string | null }
+) {
+  const tutar = formatPrice(kalem.iadeTutari)
+  return {
+    subject: `Siparişinizde bir değişiklik — ${order.order_number}`,
+    html: kabuk(
+      'Bir ürün siparişinizden çıkarıldı',
+      `${paragraf(
+        `Sizinle görüştüğümüz gibi <strong style="color: #2A1E1E;">${htmlKacir(kalem.ad)}</strong> ürününü siparişinizden çıkardık. Kalan ürünlerinizi hazırlıyoruz; kargoya verildiğinde ayrıca haber vereceğiz.`
+      )}
+      ${kalem.sebep ? paragraf(htmlKacir(kalem.sebep)) : ''}
+      ${kutu(`<p style="margin: 0 0 6px; font-size: 14px; line-height: 1.7;"><strong>Çıkarılan ürün:</strong> ${htmlKacir(kalem.ad)}${kalem.adet > 1 ? ` (${kalem.adet} adet)` : ''}</p>
+        <p style="margin: 0; font-size: 14px; line-height: 1.7;"><strong>Size dönecek tutar:</strong> ${tutar}</p>
+        <p style="margin: 8px 0 0; font-size: 13px; line-height: 1.7; color: #7A5048;">${
+          havaleMi(order)
+            ? `${tutar}, en geç ${GERI_ODEME_GUN} gün içinde havale/EFT yaptığınız hesaba gönderilecek.`
+            : `${tutar} kartınıza iade edildi. Kartınıza yansıması bankanıza göre ${BANKA_YANSIMA_LABEL} sürebilir.`
+        }</p>`)}
+      ${numaraKutusu(order.order_number)}
+      ${siparisBlogu(order, ek, { baslik: 'SİPARİŞİNİZİN GÜNCEL HÂLİ' })}`,
+      { onMetin: `${kalem.ad} siparişinizden çıkarıldı.`, satici: ek.satici }
+    ),
+  }
+}
+
+/**
+ * e-Arşiv faturasının müşteriye iletilmesi (30 Kas 2026). Yasal teslim postası:
  * pazarlama satırı, kupon ya da bağlantı çağrısı YOK; PDF ekte.
  */
 export function faturaMaili(orderNumber: string, belgeNo: string) {
   return {
     subject: `Faturanız — ${orderNumber}`,
-    html: shell(
+    html: kabuk(
       'Faturanız',
-      `<p style="color: #7A5048; margin-bottom: 30px;">Siparişinizin e-Arşiv faturası ekte PDF olarak yer alıyor.</p>
-    ${orderNumberBox(orderNumber)}
-    <p style="color: #7A5048; font-size: 14px; line-height: 1.8;">Fatura numarası: ${belgeNo}</p>`
+      `${paragraf('Siparişinizin e-Arşiv faturası ekte PDF olarak yer alıyor.')}
+      ${numaraKutusu(orderNumber)}
+      <p style="${KUCUK_YAZI}">Fatura numarası: ${htmlKacir(belgeNo)}</p>`,
+      { onMetin: 'e-Arşiv faturanız ektedir.' }
     ),
   }
 }
 
-export function shippingNotificationEmail(order: OrderLike, trackingNumber: string) {
+/* ── İade ve iptal talebi ────────────────────────────────────────────────── */
+
+/**
+ * Müşteriye: iade/iptal talebi alındı teyidi (Faz 20).
+ *
+ * Mesafeli Sözleşmeler Yönetmeliği m.11/2 son cümle: internet sitesi üzerinden
+ * cayma hakkı sunuluyorsa, talebin ulaştığına ilişkin teyit bilgisinin
+ * tüketiciye DERHÂL iletilmesi ZORUNLUDUR. Bu posta o yükümlülüğü karşılıyor.
+ */
+export function talepTeyidiEmail(params: { orderNumber: string; tip: 'return' | 'cancel'; gonderimGunu: number }) {
+  const iade = params.tip === 'return'
+  const ad = iade ? 'İade' : 'İptal'
   return {
-    subject: `Siparişiniz Kargoya Verildi — ${order.order_number}`,
-    html: shell(
-      'Siparişiniz Yolda! 🚚',
-      `<p style="color: #7A5048; margin-bottom: 30px;">Siparişiniz kargoya verildi. Aşağıdaki takip numarasını kullanarak kargonuzu takip edebilirsiniz.</p>
-    ${orderNumberBox(order.order_number)}
-    <div style="background: #2A1E1E; padding: 20px; margin-bottom: 30px; text-align: center;">
-      <p style="margin: 0 0 8px; font-size: 12px; color: #C89080; letter-spacing: 0.1em; text-transform: uppercase;">Kargo Takip Numarası</p>
-      <p style="margin: 0; font-size: 24px; font-weight: 600; color: #FFF8F6; letter-spacing: 0.2em;">${trackingNumber}</p>
-    </div>
-    <p style="text-align: center; margin-bottom: 24px;">
-      <a href="${SITE}/kargo-takip?kod=${encodeURIComponent(trackingNumber)}" style="display: inline-block; background: #C89080; color: #2A1E1E; padding: 14px 32px; text-decoration: none; font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase;">Kargomu takip et</a>
-    </p>
-    <p style="color: #7A5048; font-size: 14px; line-height: 1.8;">Bağlantıya tıklayarak siparişinizin güncel durumunu görebilirsiniz.</p>`
+    subject: `${ad} talebinizi aldık — ${params.orderNumber}`,
+    html: kabuk(
+      `${ad} talebiniz alındı`,
+      `${paragraf(
+        `${ad} talebiniz bize ulaştı; en kısa sürede inceleyeceğiz. Talebinizin durumunu <a href="${htmlKacir(takipAdresi(params.orderNumber))}" style="${BAGLANTI}">kargo takip sayfasından</a> sipariş numaranız ve e-postanızla görebilirsiniz.`
+      )}
+      ${numaraKutusu(params.orderNumber)}
+      ${
+        iade
+          ? kutu(`<p style="margin: 0 0 8px; font-size: 14px;"><strong>Sırada ne var?</strong></p>
+             <p style="margin: 0; font-size: 13px; line-height: 1.8; color: #7A5048;">
+               Talebinizi onayladığımızda ürünü hangi kargo firmasıyla ve nasıl göndereceğinizi
+               ayrı bir e-postayla bildireceğiz. <strong>İade kargo ücreti bize aittir</strong>,
+               sizden hiçbir bedel talep edilmez.
+             </p>
+             <p style="margin: 10px 0 0; font-size: 12px; line-height: 1.7; color: #7A5048;">
+               Cayma bildiriminizi gönderdiğiniz tarihten itibaren ${params.gonderimGunu} gün içinde
+               ürünü kargoya vermeniz gerekir.
+             </p>`)
+          : ''
+      }
+      <p style="${KUCUK_YAZI}">Bu e-posta, talebinizin tarafımıza ulaştığının teyididir.</p>`,
+      { onMetin: `${ad} talebiniz bize ulaştı.` }
     ),
   }
 }
 
-export type ReviewInviteProduct = { slug: string; display_title: string; image?: string | null }
-
-export function reviewInviteEmail(order: OrderLike, products: ReviewInviteProduct[]) {
-  const rows = products
-    .map(
-      (product) => `
-      <tr>
-        <td style="padding: 12px 0; border-bottom: 1px solid #F0E8E0;" width="64">
-          ${product.image ? `<img src="${product.image}" width="56" height="56" alt="" style="display:block; width:56px; height:56px; object-fit:cover; border:1px solid #E8D8D0;">` : ''}
-        </td>
-        <td style="padding: 12px 12px; border-bottom: 1px solid #F0E8E0; font-size: 14px;">${product.display_title}</td>
-        <td style="padding: 12px 0; border-bottom: 1px solid #F0E8E0; text-align: right;">
-          <a href="${SITE}/urun/${product.slug}#yorum" style="color: #836835; font-size: 12px; text-decoration: underline;">Değerlendir</a>
-        </td>
-      </tr>`
-    )
-    .join('')
+/**
+ * Müşteriye: iade onaylandı, kargo talimatı (Faz 20).
+ * Kod ve firma panelden elle girilir (Kargonomi API'sinde iade ucu yok).
+ */
+export function iadeTalimatiEmail(params: {
+  order: SiparisSatiri
+  ek?: SiparisEki
+  kargoFirmasi: string
+  /**
+   * Anlaşmalı iade kodu. Faz 30: BOŞ OLABİLİR. Kod firma bazında, kargo
+   * firmasıyla yapılan anlaşmadan gelir (Kargonomi API'sinde iade ucu yok —
+   * belgeler okundu). Kod yokken akış durmaz: müşteriye karşı ödemeli
+   * gönderim talimatı gider, ücreti yine biz öderiz. 22 Ara 2026: o hâlde konu
+   * ve gövde de koddan söz etmez ("İade kodunuz hazır" yazıyordu, kod yoktu).
+   */
+  iadeKodu: string | null
+  sonGun: Date
+  adres: string[]
+}) {
+  const { order, ek = BOS_EK, iadeKodu } = params
+  const firma = htmlKacir(params.kargoFirmasi)
+  const sube = htmlKacir(subeIfadesi(params.kargoFirmasi))
+  const tarih = tarihYaz(params.sonGun)
+  const LI = 'margin: 0 0 6px;'
 
   return {
-    subject: `Siparişiniz Teslim Edildi — ${order.order_number}`,
-    html: shell(
-      'Siparişiniz Teslim Edildi',
-      `<p style="color: #7A5048; margin-bottom: 30px;">Umarız beğenirsiniz. Deneyiminizi paylaşırsanız diğer müşterilerimize yardımcı olursunuz.</p>
-    ${orderNumberBox(order.order_number)}
-    ${
-      rows
-        ? `<h3 style="font-size: 14px; letter-spacing: 0.1em; text-transform: uppercase; color: #7A5048; margin-bottom: 8px;">Ürünlerini Değerlendir</h3>
-    <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom: 24px;">${rows}</table>`
-        : ''
-    }
-    <p style="color: #A88070; font-size: 12px; line-height: 1.8;">Değerlendirmeler yayınlanmadan önce incelenir.</p>`
+    subject: `${iadeKodu ? 'İade kodunuz hazır' : 'İade talebiniz onaylandı'} — ${order.order_number}`,
+    html: kabuk(
+      'İade talebiniz onaylandı',
+      `${paragraf(
+        iadeKodu
+          ? 'Aşağıdaki kodu kullanarak ürünü ücretsiz olarak bize gönderebilirsiniz.'
+          : 'Ürünü aşağıdaki kargo firmasıyla ücretsiz olarak bize gönderebilirsiniz.'
+      )}
+      ${iadeKodu ? koyuKutu('İADE KARGO KODU', iadeKodu, params.kargoFirmasi) : koyuKutu('KARGO FİRMASI', params.kargoFirmasi, 'Karşı ödemeli, ücret bize ait')}
+      ${numaraKutusu(order.order_number)}
+      ${kutu(`<p style="margin: 0 0 10px; font-size: 14px;"><strong>Nasıl gönderirsiniz?</strong></p>
+        <ol style="margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.8; color: #7A5048;">
+          <li style="${LI}">Ürünü, varsa kutusu ve koruyucu ambalajıyla birlikte paketleyin.</li>
+          <li style="${LI}">Takının çizilmemesi için yumuşak bir bezle sarın; kutuyu boşluk kalmayacak şekilde doldurun.</li>
+          ${
+            iadeKodu
+              ? `<li style="${LI}">Paketin üzerine <strong>${htmlKacir(iadeKodu)}</strong> kodunu, adınızı ve telefonunuzu yazın.</li>
+                 <li style="${LI}">En yakın <strong>${sube}</strong> bırakın ve kodu görevliye belirtin.</li>`
+              : `<li style="${LI}">Paketin üzerine aşağıdaki iade adresini, adınızı ve telefonunuzu yazın.</li>
+                 <li style="${LI}">En yakın <strong>${sube}</strong> bırakın ve gönderinin <strong>karşı ödemeli</strong> olduğunu görevliye belirtin.</li>`
+          }
+        </ol>
+        <p style="margin: 10px 0 0; font-size: 13px; line-height: 1.7; color: #7A5048;">
+          <strong>Ücret ödemeyin.</strong> İade kargo bedeli bize aittir; şubede sizden ücret istenirse bizimle iletişime geçin.
+        </p>`)}
+      ${paragraf(`Ürünü <strong style="color: #2A1E1E;">${tarih}</strong> tarihine kadar ${firma} ile kargoya vermeniz gerekiyor. Ödemeniz, ürünü kargoya verdiğiniz tarihten itibaren en geç ${GERI_ODEME_GUN} gün içinde iade edilir; iade yapıldığında size ayrıca e-posta göndeririz.`)}
+      ${
+        params.adres.length > 0
+          ? kutu(`${etiket('İADE ADRESİ')}<p style="margin: 0; font-size: 14px; line-height: 1.7;">${params.adres.map((a) => htmlKacir(a)).join('<br>')}</p>`)
+          : ''
+      }
+      ${siparisBlogu(order, ek, { baslik: 'SİPARİŞİNİZDEKİ ÜRÜNLER', tutarsiz: true })}`,
+      { onMetin: `Ürünü ${tarih} tarihine kadar kargoya verebilirsiniz.`, satici: ek.satici }
     ),
   }
 }
+
+/**
+ * Müşteriye: para iade edildi (Faz 20).
+ *
+ * 22 Ara 2026: havale siparişinde kart cümleleri yazıyordu ve posta, para
+ * hareketi olmadan gidebiliyordu. Havalede yalnız paranın bankadan gönderildiği
+ * panelde işaretlenince gider; `neden` hangi paranın döndüğünü söyler.
+ */
+export function iadeTamamlandiEmail(params: {
+  orderNumber: string
+  tutar: number | null
+  yontem: 'kart' | 'havale'
+  neden?: 'iade' | 'iptal' | 'urun'
+}) {
+  const havale = params.yontem === 'havale'
+  const tutar = params.tutar != null ? `<strong style="color: #2A1E1E;">${formatPrice(params.tutar)}</strong> tutarındaki ödemeniz` : 'ödemeniz'
+  const giris =
+    params.neden === 'iptal'
+      ? 'İptal edilen siparişiniz için'
+      : params.neden === 'urun'
+        ? 'Siparişinizden çıkarılan ürünün bedeli olan'
+        : 'İade ettiğiniz ürün bize ulaştı;'
+  return {
+    subject: `${havale ? 'İadeniz gönderildi' : 'İadeniz tamamlandı'} — ${params.orderNumber}`,
+    html: kabuk(
+      havale ? 'İadeniz gönderildi' : 'İadeniz tamamlandı',
+      `${paragraf(
+        havale
+          ? `${giris} ${tutar}, havale/EFT yaptığınız hesaba gönderildi.`
+          : `${giris} ${tutar} kartınıza iade edildi.`
+      )}
+      ${numaraKutusu(params.orderNumber)}
+      ${
+        havale
+          ? ''
+          : kutu(`<p style="margin: 0; font-size: 13px; line-height: 1.8; color: #7A5048;">
+              Bankanız, kendisine ulaşan tutarı kullanılabilir limitinize <strong>tek seferde</strong> eklemekle
+              yükümlüdür. Kartınıza yansıması bankanıza bağlı olarak <strong>${BANKA_YANSIMA_LABEL}</strong>
+              sürebilir; bu süre bizim kontrolümüzde değildir.
+            </p>`)
+      }
+      <p style="${KUCUK_YAZI}">Bir sorun olduğunu düşünüyorsanız bu e-postayı yanıtlayabilirsiniz.</p>`,
+      { onMetin: params.tutar != null ? `${formatPrice(params.tutar)} iade edildi.` : 'Ödemeniz iade edildi.' }
+    ),
+  }
+}
+
+/* ── Hesap ve kupon ──────────────────────────────────────────────────────── */
 
 /**
  * Hesap silme teyidi (Faz 14). Kullanıcıya neyin silindiğini ve neyin yasal
@@ -305,260 +565,57 @@ export function reviewInviteEmail(order: OrderLike, products: ReviewInviteProduc
  * "işlemin sonucundan haberdar edilme" beklentisini karşılar.
  */
 export function accountDeletedEmail(params: { anonimSiparis: number }) {
+  const LISTE = 'margin: 0; padding-left: 18px; color: #7A5048; line-height: 1.8; font-size: 14px;'
+  const LI = 'margin-bottom: 6px;'
   const siparisSatiri =
     params.anonimSiparis > 0
-      ? `<li style="margin-bottom: 6px;"><strong>${params.anonimSiparis} sipariş kaydı</strong> — kişisel bilgiler çıkarılarak anonim biçimde saklandı</li>`
-      : `<li style="margin-bottom: 6px;">Saklanması gereken sipariş kaydınız bulunmuyordu</li>`
+      ? `<li style="${LI}"><strong>${params.anonimSiparis} sipariş kaydı</strong> — kişisel bilgiler çıkarılarak anonim biçimde saklandı</li>`
+      : `<li style="${LI}">Saklanması gereken sipariş kaydınız bulunmuyordu</li>`
 
   return {
     subject: 'Hesabınız silindi — NB Steelora',
-    html: shell(
+    html: kabuk(
       'Hesabınız silindi',
-      `<p style="color: #7A5048; line-height: 1.8; margin-bottom: 24px;">
-        Talebiniz üzerine NB Steelora hesabınız silindi. Bu e-postayı, işlemin tamamlandığını
-        bilmeniz için gönderiyoruz.
-      </p>
-
-      <div style="background: #FFF8F6; border: 1px solid #E8D8D0; padding: 20px; margin-bottom: 24px;">
-        <p style="margin: 0 0 10px; font-size: 12px; color: #C89080; letter-spacing: 0.1em; text-transform: uppercase;">Silinenler</p>
-        <ul style="margin: 0; padding-left: 18px; color: #7A5048; line-height: 1.8; font-size: 14px;">
-          <li style="margin-bottom: 6px;">Ad, e-posta, telefon ve giriş bilgileriniz</li>
-          <li style="margin-bottom: 6px;">Kayıtlı adresleriniz ve fatura bilgileriniz</li>
-          <li style="margin-bottom: 6px;">Favorileriniz ve çerez tercihi kaydınız</li>
-          <li style="margin-bottom: 6px;">Yorumlarınızdaki yazar bilgisi (yorum metni anonim olarak kalır)</li>
-        </ul>
-      </div>
-
-      <div style="background: #FFFFFF; border: 1px solid #E8D8D0; padding: 20px; margin-bottom: 24px;">
-        <p style="margin: 0 0 10px; font-size: 12px; color: #C89080; letter-spacing: 0.1em; text-transform: uppercase;">Yasal zorunlulukla kalanlar</p>
-        <ul style="margin: 0; padding-left: 18px; color: #7A5048; line-height: 1.8; font-size: 14px;">
-          ${siparisSatiri}
-        </ul>
-        <p style="margin: 12px 0 0; color: #A88070; font-size: 13px; line-height: 1.7;">
+      `${paragraf('Talebiniz üzerine NB Steelora hesabınız silindi. Bu e-postayı, işlemin tamamlandığını bilmeniz için gönderiyoruz.')}
+      ${kutu(`${etiket('SİLİNENLER')}
+        <ul style="${LISTE}">
+          <li style="${LI}">Ad, e-posta, telefon ve giriş bilgileriniz</li>
+          <li style="${LI}">Kayıtlı adresleriniz ve fatura bilgileriniz</li>
+          <li style="${LI}">Favorileriniz ve çerez tercihi kaydınız</li>
+          <li style="${LI}">Yorumlarınızdaki yazar bilgisi ve fotoğraf (yorum metni anonim olarak kalır)</li>
+        </ul>`)}
+      ${kutu(`${etiket('YASAL ZORUNLULUKLA KALANLAR')}
+        <ul style="${LISTE}">${siparisSatiri}</ul>
+        <p style="margin: 12px 0 0; color: #7A5048; font-size: 13px; line-height: 1.7;">
           Vergi Usul Kanunu ve Türk Ticaret Kanunu, satış kayıtlarının 10 yıl saklanmasını
           zorunlu kılar. Bu kayıtlarda sipariş numarası, ürünler, tutarlar ve tarih durur;
           adınız, e-postanız, telefonunuz ve adresiniz çıkarılmıştır — kayıt size geri
-          bağlanamaz.
-        </p>
-      </div>
-
-      <p style="color: #A88070; font-size: 13px; line-height: 1.8;">
-        Bu işlemi siz yapmadıysanız lütfen hemen bizimle iletişime geçin.
-        Dilediğiniz zaman yeniden üye olabilirsiniz.
-      </p>
-
-      <p style="text-align: center; margin: 32px 0 0;">
-        <a href="${SITE}" style="display: inline-block; background: #2A1E1E; color: #FFF8F6; padding: 16px 40px; text-decoration: none; font-size: 12px; letter-spacing: 0.15em; text-transform: uppercase;">
-          Mağazaya dön
-        </a>
-      </p>`
+          bağlanamaz. Üye olmadan verdiğiniz siparişler hesabınıza bağlı değildir; onlardaki
+          bilgileriniz için bu e-postayı yanıtlayabilirsiniz.
+        </p>`)}
+      <p style="${KUCUK_YAZI}">Bu işlemi siz yapmadıysanız lütfen bizimle iletişime geçin. Dilediğiniz zaman yeniden üye olabilirsiniz.</p>
+      ${dugme('Mağazaya dön', SITE)}`,
+      { onMetin: 'Hesabınız ve kişisel bilgileriniz silindi.' }
     ),
   }
 }
 
-/** Panel bağlantısı — bildirim maillerinde tek tıkla ilgili ekrana gitmek için. */
-const PANEL = `${SITE}/panel`
-
-function satirlarHtml(items: any[] | null | undefined): string {
-  const liste = Array.isArray(items) ? items : []
-  if (liste.length === 0) return '<li>—</li>'
-  return liste
-    .map(
-      (i) =>
-        `<li style="margin-bottom:4px;">${i?.quantity ?? 1} × ${i?.name ?? 'Ürün'} — ${formatPrice(
-          Number(i?.price) || 0
-        )}</li>`
-    )
-    .join('')
+function kuponKosullari(sonKullanim: Date | null, kullanimHakki: number, minSepet = 0): string {
+  return `<ul style="margin: 0 0 24px; padding-left: 18px; font-size: 13px; line-height: 1.8; color: #7A5048;">
+      <li>Yalnızca bu e-postanın gönderildiği adrese tanımlıdır.</li>
+      <li>${kullanimHakki > 1 ? `${kullanimHakki} kez kullanılabilir.` : 'Bir kez kullanılabilir.'}</li>
+      ${minSepet > 0 ? `<li>${formatPrice(minSepet)} ve üzeri sepetlerde geçerlidir.</li>` : ''}
+      ${sonKullanim ? `<li><strong>${tarihYaz(sonKullanim)}</strong> tarihine kadar geçerlidir.</li>` : ''}
+      <li>Diğer kampanyalarla birleştirilemez. Sepetinizde daha yüksek bir indirim varsa o uygulanır; kodunuz harcanmadan sizde kalır.</li>
+    </ul>`
 }
+
+const kuponDegeri = (oran: number, tip: 'percent' | 'fixed') => (tip === 'fixed' ? formatPrice(oran) : `%${oran}`)
+
+const KOD_NEREYE = 'Ödeme adımında <strong>"İndirim kodunuz var mı?"</strong> yazısına dokunup kodu girmeniz yeterli.'
 
 /**
- * Müşteriye: siparişiniz iptal edildi / iadeniz işlendi (Faz 15).
- * İptal akışında hiç mail gitmiyordu; müşteri parasının iade edildiğini
- * yalnız ekranda görüyordu.
- */
-export function orderCancelledEmail(
-  order: OrderLike & {
-    total?: number | null
-    payment_refunded_at?: string | null
-    iyzico_payment_id?: string | null
-  },
-  iadeEdildiParam?: boolean
-) {
-  // Tahsilat/iade durumu SİPARİŞ KAYDINDAN türetilir; çağıranın gönderdiği
-  // bayrak yalnız aynı istekte yapılan iadeyi eklemek için kullanılır. Böylece
-  // "tahsilat yapılmadı" metni, parası çekilmiş bir siparişte asla çıkmaz.
-  const iadeEdildi = Boolean(order.payment_refunded_at) || Boolean(iadeEdildiParam)
-  // Havale/EFT (7 Kas 2026): ödeme panelden onaylandıysa tahsilat VAR —
-  // iyzico kimliği olmadığı için eski kural "tahsilat yapılmadı" derdi.
-  const havaleOdendi = Boolean((order.metadata as any)?.havale?.odeme_onaylandi)
-  const tahsilatVardi = Boolean(order.iyzico_payment_id) || iadeEdildi || havaleOdendi
-  return {
-    subject: `Siparişiniz İptal Edildi — ${order.order_number}`,
-    html: shell(
-      'Siparişiniz iptal edildi',
-      `${orderNumberBox(order.order_number)}
-      <p style="color:#7A5048;line-height:1.8;margin-bottom:20px;">
-        ${order.order_number} numaralı siparişiniz iptal edildi.
-        ${
-          iadeEdildi
-            ? `Ödemeniz (<strong>${formatPrice(Number(order.total) || 0)}</strong>) bankanıza iade edildi.
-               Kartınıza yansıması bankanıza göre <strong>${BANKA_YANSIMA_LABEL}</strong> sürebilir.`
-            : havaleOdendi
-              ? `Ödemeniz (<strong>${formatPrice(Number(order.total) || 0)}</strong>) en geç 14 gün içinde,
-                 havale/EFT yaptığınız hesaba geri gönderilecek.`
-              : tahsilatVardi
-              ? `Ödemenizin (<strong>${formatPrice(Number(order.total) || 0)}</strong>) iadesi işleme alındı;
-                 sonucu ayrıca bildireceğiz.`
-              : 'Tahsilat yapılmadığı için iade işlemi gerekmedi.'
-        }
-      </p>
-      <p style="color:#A88070;font-size:13px;line-height:1.8;">
-        Sorunuz olursa bu e-postayı yanıtlayabilir ya da
-        <a href="mailto:info@nbsteelora.com" style="color:#C89080;">info@nbsteelora.com</a>
-        adresine yazabilirsiniz.
-      </p>`
-    ),
-  }
-}
-
-/** Yöneticiye: yeni sipariş (Faz 15). */
-export function adminNewOrderEmail(order: any) {
-  const adres = order?.shipping_address ?? {}
-  // Faz 27: müşteri metni HTML'e KAÇIRILARAK gömülür. `gift_note` ve
-  // `guest_email` doğrudan gömülüyordu; müşterinin yazdığı bir metin
-  // yöneticinin gelen kutusunda ham HTML olarak çalışabilirdi.
-  const musteri = htmlKacir(adres.fullName || adres.full_name || order?.guest_email || 'Müşteri')
-  return {
-    subject: `🛒 Yeni sipariş — ${order.order_number} · ${formatPrice(Number(order.total) || 0)}`,
-    html: shell(
-      'Yeni sipariş',
-      `${orderNumberBox(order.order_number)}
-      <p style="color:#7A5048;line-height:1.8;margin:0 0 12px;">
-        <strong>${musteri}</strong> · ${htmlKacir(order?.guest_email ?? '—')}<br>
-        Tutar: <strong>${formatPrice(Number(order.total) || 0)}</strong>
-        ${Number(order?.discount_amount) > 0 ? ` (indirim ${formatPrice(Number(order.discount_amount))})` : ''}
-      </p>
-      <ul style="color:#7A5048;line-height:1.7;font-size:14px;padding-left:18px;margin:0 0 16px;">
-        ${satirlarHtml(order?.items)}
-      </ul>
-      ${
-        order?.gift_note
-          ? `<div style="background:#FFF8E6;border:1px solid #E8D8A0;padding:14px;margin-bottom:16px;">
-               <p style="margin:0 0 4px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#A88070;">Sipariş notu</p>
-               <p style="margin:0;color:#2A1E1E;">${htmlKacir(order.gift_note)}</p>
-             </div>`
-          : ''
-      }
-      <p style="text-align:center;margin:24px 0 0;">
-        <a href="${PANEL}/siparisler" style="display:inline-block;background:#2A1E1E;color:#FFF8F6;padding:14px 32px;text-decoration:none;font-size:12px;letter-spacing:.15em;text-transform:uppercase;">Panelde aç</a>
-      </p>`
-    ),
-  }
-}
-
-/**
- * Yöneticiye: müşteri maili ULAŞMADI (Faz 34).
- *
- * GERÇEK OLAY (26 Eki 2026): sipariş onayı müşterinin adresinden kalıcı
- * olarak geri döndü (adres yok); kimse fark etmedi, sonraki her gönderim
- * sessizce durduruldu. Mesafeli Sözleşmeler Yönetmeliği m.11/2 gereği
- * sipariş teyidi tüketiciye ULAŞMALI — bunun yolu müşteriyi arayıp doğru
- * adresi almak. Bu mail BB'yi o an haberdar eder.
- */
-export function adminMailUlasmadiEmail(
-  order: any,
-  konu: string,
-  olay: 'bounced' | 'complained'
-) {
-  const sikayet = olay === 'complained'
-  const adres = order?.shipping_address ?? {}
-  const musteri = htmlKacir(adres.fullName || adres.full_name || 'Müşteri')
-  const telefon = htmlKacir(adres.phone || '—')
-  return {
-    subject: sikayet
-      ? `⚠️ Müşteri mailimizi spam işaretledi — ${order.order_number}`
-      : `⚠️ Müşteriye mail ULAŞMADI — ${order.order_number}`,
-    html: shell(
-      sikayet ? 'Mail spam olarak işaretlendi' : 'Müşteriye mail ulaşmadı',
-      `${orderNumberBox(order.order_number)}
-      <p style="color:#7A5048;line-height:1.8;margin:0 0 12px;">
-        <strong>&quot;${htmlKacir(konu)}&quot;</strong> ${
-          sikayet
-            ? 'başlıklı mail müşteri tarafından <strong>spam olarak işaretlendi</strong>. Bu adrese artık hiçbir mail gönderilmiyor.'
-            : 'başlıklı mail müşterinin adresinden <strong>kalıcı olarak geri döndü</strong>; adres büyük ihtimalle yanlış yazılmış ya da kapalı. Bu adrese sonraki hiçbir mail (kargo bildirimi dahil) ulaşmayacak.'
-        }
-      </p>
-      <p style="color:#7A5048;line-height:1.8;margin:0 0 12px;">
-        ${musteri} · ${telefon}<br>
-        ${
-          sikayet
-            ? 'Müşteri açıkça istemedikçe engeli kaldırmayın.'
-            : 'Müşteriyi arayıp doğru e-posta adresini alın, panelde siparişin içinden düzeltin; ulaşmayan mailler yeni adrese kendiliğinden yeniden gider.'
-        }
-      </p>
-      <p style="text-align:center;margin:24px 0 0;">
-        <a href="${PANEL}/siparisler/${order.id}" style="display:inline-block;background:#2A1E1E;color:#FFF8F6;padding:14px 32px;text-decoration:none;font-size:12px;letter-spacing:.15em;text-transform:uppercase;">Siparişi aç</a>
-      </p>`
-    ),
-  }
-}
-
-/** Yöneticiye: iptal/iade talebi (Faz 15). */
-export function adminOrderRequestEmail(order: any, tur: 'cancel' | 'return', mesaj?: string | null) {
-  const baslik = tur === 'cancel' ? 'İptal talebi' : 'İade talebi'
-  return {
-    subject: `⚠️ ${baslik} — ${order.order_number}`,
-    html: shell(
-      baslik,
-      `${orderNumberBox(order.order_number)}
-      <p style="color:#7A5048;line-height:1.8;margin:0 0 12px;">
-        Müşteri <strong>${baslik.toLowerCase()}</strong> oluşturdu.
-        Tutar: <strong>${formatPrice(Number(order.total) || 0)}</strong>
-      </p>
-      ${mesaj ? `<p style="color:#7A5048;line-height:1.8;margin:0 0 12px;">Müşteri mesajı: ${htmlKacir(mesaj)}</p>` : ''}
-      <p style="color:#A88070;font-size:13px;line-height:1.7;">
-        ${
-          tur === 'cancel'
-            ? 'Onayladığınızda sipariş iptal edilir ve stok geri eklenir. Kartla ödendiyse para karta otomatik geri verilir; havale/EFT ile ödendiyse tutarı müşterinin ödeme yaptığı hesaba sizin göndermeniz gerekir.'
-            : 'Ürün size ulaşıp panelde teslim alındı işaretlendikten sonra para iadesi yapılır: kartla ödendiyse karta otomatik, havale/EFT ile ödendiyse müşterinin ödeme yaptığı hesaba sizin göndermenizle.'
-        }
-      </p>
-      <p style="text-align:center;margin:24px 0 0;">
-        <a href="${PANEL}/siparisler" style="display:inline-block;background:#2A1E1E;color:#FFF8F6;padding:14px 32px;text-decoration:none;font-size:12px;letter-spacing:.15em;text-transform:uppercase;">Talebi incele</a>
-      </p>`
-    ),
-  }
-}
-
-/** Yöneticiye: yeni yorum (Faz 15). */
-export function adminNewReviewEmail(params: { urun: string; puan: number; govde: string; yazar?: string | null }) {
-  return {
-    subject: `⭐ Yeni yorum (${params.puan}/5) — ${htmlKacir(params.urun)}`,
-    html: shell(
-      'Yeni ürün yorumu',
-      `<p style="color:#7A5048;line-height:1.8;margin:0 0 12px;">
-        <strong>${htmlKacir(params.urun)}</strong> · ${params.puan}/5
-        ${params.yazar ? ` · ${htmlKacir(params.yazar)}` : ''}
-      </p>
-      <div style="background:#FFF8F6;border:1px solid #E8D8D0;padding:16px;margin-bottom:16px;">
-        <p style="margin:0;color:#2A1E1E;line-height:1.7;">${htmlKacir(params.govde)}</p>
-      </div>
-      <p style="color:#A88070;font-size:13px;">Yorum onaylanana kadar sitede görünmez.</p>
-      <p style="text-align:center;margin:24px 0 0;">
-        <a href="${PANEL}/yorumlar" style="display:inline-block;background:#2A1E1E;color:#FFF8F6;padding:14px 32px;text-decoration:none;font-size:12px;letter-spacing:.15em;text-transform:uppercase;">Yorumları aç</a>
-      </p>`
-    ),
-  }
-}
-
-/**
- * İkinci sipariş kuponu (Faz 17) — teslimat sonrası kişiye özel, tek
- * kullanımlık kod. Değerlendirme davetinden AYRI gönderilir: kupon içeren
- * ileti ticari nitelik taşır ve kendi abonelik satırını gerektirir.
- */
-/**
- * Panelden elle üretilen kişiye özel kupon maili (Faz 11E).
+ * Panelden elle üretilen kişiye özel kupon postası (Faz 11E).
  *
  * Metin BB'nin panelde yazdığı/seçtiği başlık+gövdeden gelir (Faz 21
  * kütüphanesi, "Başka öner" destekli); kupon kuralları burada sabittir çünkü
@@ -575,101 +632,262 @@ export function kisiselKuponEmail(params: {
   sonKullanim: Date | null
   kullanimHakki: number
 }) {
-  const tarih = params.sonKullanim
-    ? params.sonKullanim.toLocaleDateString('tr-TR', {
-        day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Istanbul',
-      })
-    : null
-  const deger = params.tip === 'fixed' ? formatPrice(params.oran) : `%${params.oran}`
+  const deger = kuponDegeri(params.oran, params.tip)
   return {
     subject: `${deger} indirim kodunuz — NB Steelora`,
-    html: shell(
-      htmlKacir(params.baslik),
-      `<p style="color:#7A5048;line-height:1.8;margin:0 0 20px;">${htmlKacir(params.govde)}</p>
-
-      <div style="background:#2A1E1E;padding:24px;text-align:center;margin-bottom:24px;">
-        <p style="margin:0 0 8px;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:#C89080;">
-          Kişiye özel indirim kodunuz
-        </p>
-        <p style="margin:0;font-size:24px;letter-spacing:.18em;color:#FFF8F6;font-weight:600;">
-          ${htmlKacir(params.kod)}
-        </p>
-        <p style="margin:8px 0 0;font-size:18px;color:#FFF8F6;">${deger}</p>
-      </div>
-
-      <p style="color:#7A5048;line-height:1.8;margin:0 0 8px;">
-        Kodu ödeme adımındaki <strong>"İndirim Kodu"</strong> alanına yazmanız yeterli.
-      </p>
-      <ul style="color:#A88070;font-size:13px;line-height:1.8;padding-left:18px;margin:0 0 24px;">
-        <li>Yalnızca bu e-postanın gönderildiği adrese tanımlıdır.</li>
-        <li>${params.kullanimHakki > 1 ? `${params.kullanimHakki} kez kullanılabilir.` : 'Bir kez kullanılabilir.'}</li>
-        ${tarih ? `<li><strong>${tarih}</strong> tarihine kadar geçerlidir.</li>` : ''}
-        <li>
-          Diğer kampanyalarla birleştirilemez. Sepetinizde daha yüksek bir indirim varsa o
-          uygulanır — kodunuz harcanmadan sizde kalır.
-        </li>
-      </ul>
-
-      <p style="text-align:center;margin:0;">
-        <a href="${SITE}/urunler" style="display:inline-block;background:#2A1E1E;color:#FFF8F6;padding:16px 40px;text-decoration:none;font-size:12px;letter-spacing:.15em;text-transform:uppercase;">
-          Ürünleri keşfet
-        </a>
-      </p>`
+    html: kabuk(
+      params.baslik,
+      `${paragraf(htmlKacir(params.govde))}
+      ${koyuKutu('KİŞİYE ÖZEL İNDİRİM KODUNUZ', params.kod, deger)}
+      ${paragraf(KOD_NEREYE)}
+      ${kuponKosullari(params.sonKullanim, params.kullanimHakki)}
+      ${dugme('Ürünleri keşfedin', `${SITE}/urunler`)}`,
+      { onMetin: `Kodunuz: ${params.kod}` }
     ),
   }
 }
 
+/**
+ * İkinci sipariş kuponu (Faz 17) — teslimat sonrası kişiye özel, tek
+ * kullanımlık kod.
+ *
+ * TİCARİ İLETİDİR (22 Ara 2026): yalnız bülten onayı süren adrese gider
+ * (lib/kuponlar/ikinciSiparis); gövdede listeden çıkma yolu ve satıcının
+ * kimliği yazar. Onayı olmayan müşteri kodu Hesabım'da ve kargo takip
+ * sonucunda görür.
+ */
 export function secondOrderCouponEmail(params: {
   orderNumber: string
   kod: string
   oran: number
-  sonKullanim: Date
+  tip: 'percent' | 'fixed'
+  minSepet?: number
+  sonKullanim: Date | null
+  satici?: string | null
 }) {
-  const tarih = params.sonKullanim.toLocaleDateString('tr-TR', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'Europe/Istanbul',
-  })
-
+  const deger = kuponDegeri(params.oran, params.tip)
+  const cikis = `mailto:${ORG_EMAIL}?subject=${encodeURIComponent('Bülten aboneliğinden çıkmak istiyorum')}`
   return {
-    subject: `Bir sonraki seçiminiz için %${params.oran} — NB Steelora`,
-    html: shell(
-      'Size özel bir teşekkür',
-      `<p style="color:#7A5048;line-height:1.8;margin:0 0 20px;">
-        ${params.orderNumber} numaralı siparişiniz elinize ulaştı. Umarız seçtiğiniz parça
-        sizi memnun etmiştir. Bize ikinci kez güvenmenizi çok isteriz — bu yüzden yalnızca
-        size ait, tek kullanımlık bir indirim kodu ayırdık.
-      </p>
+    subject: `Bir sonraki siparişiniz için ${deger} — NB Steelora`,
+    html: kabuk(
+      'Bir sonraki siparişiniz için',
+      `${paragraf(
+        `${htmlKacir(params.orderNumber)} numaralı siparişiniz elinize ulaştı. Teşekkür olarak yalnız size ait, tek kullanımlık bir indirim kodu ayırdık.`
+      )}
+      ${koyuKutu('KİŞİYE ÖZEL İNDİRİM KODUNUZ', params.kod, deger)}
+      ${paragraf(KOD_NEREYE)}
+      ${kuponKosullari(params.sonKullanim, 1, params.minSepet)}
+      ${dugme('Ürünleri keşfedin', `${SITE}/urunler`)}
+      <p style="${KUCUK_YAZI} font-size: 12px;">Bu e-postayı, bültenimize onay verdiğiniz için alıyorsunuz. Artık almak istemiyorsanız <a href="${htmlKacir(cikis)}" style="${BAGLANTI}">abonelikten çıkın</a>; ücretsizdir.</p>`,
+      { onMetin: `Kodunuz: ${params.kod}`, satici: params.satici }
+    ),
+  }
+}
 
-      <div style="background:#2A1E1E;padding:24px;text-align:center;margin-bottom:24px;">
-        <p style="margin:0 0 8px;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:#C89080;">
-          Kişiye özel indirim kodunuz
-        </p>
-        <p style="margin:0;font-size:24px;letter-spacing:.18em;color:#FFF8F6;font-weight:600;">
-          ${params.kod}
-        </p>
-        <p style="margin:8px 0 0;font-size:18px;color:#FFF8F6;">%${params.oran}</p>
-      </div>
+/* ── Yönetici bildirimleri ───────────────────────────────────────────────── */
 
-      <p style="color:#7A5048;line-height:1.8;margin:0 0 8px;">
-        Kodu ödeme adımındaki <strong>"İndirim Kodu"</strong> alanına yazmanız yeterli.
-      </p>
-      <ul style="color:#A88070;font-size:13px;line-height:1.8;padding-left:18px;margin:0 0 24px;">
-        <li>Yalnızca bu e-postanın gönderildiği adrese tanımlıdır.</li>
-        <li>Bir kez kullanılabilir.</li>
-        <li><strong>${tarih}</strong> tarihine kadar geçerlidir.</li>
-        <li>
-          Diğer kampanyalarla birleştirilemez. Sepetinizde daha yüksek bir indirim varsa o
-          uygulanır — kodunuz harcanmadan sizde kalır.
-        </li>
-      </ul>
+function musteriSatiri(order: SiparisSatiri): string {
+  const a = order.shipping_address ?? {}
+  return paragraf(
+    [a.full_name || a.fullName || 'Müşteri', telefonYaz(a.phone), order.guest_email]
+      .filter(Boolean)
+      .map((s) => htmlKacir(s))
+      .join(' · ')
+  )
+}
 
-      <p style="text-align:center;margin:0;">
-        <a href="${SITE}/urunler" style="display:inline-block;background:#2A1E1E;color:#FFF8F6;padding:16px 40px;text-decoration:none;font-size:12px;letter-spacing:.15em;text-transform:uppercase;">
-          Koleksiyonu keşfet
-        </a>
-      </p>`
+/** Hediye notu yöneticide ayrı ve belirgin durur: karta yazılacak metin bu. */
+function hediyeNotuKutusu(order: SiparisSatiri): string {
+  const not = String(order.gift_note ?? '').trim()
+  return not
+    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin: 0 0 24px;"><tr><td style="background: #FFF8E6; border: 1px solid #E8D8A0; padding: 14px 16px;">${etiket('HEDİYE NOTU')}<p style="margin: 0; font-size: 14px; line-height: 1.7;">${htmlKacir(not).replace(/\r?\n/g, '<br>')}</p></td></tr></table>`
+    : ''
+}
+
+/** Yöneticiye: yeni sipariş (Faz 15). */
+export function adminNewOrderEmail(order: SiparisSatiri, ek: SiparisEki = BOS_EK) {
+  return {
+    subject: `Yeni sipariş — ${order.order_number} · ${formatPrice(order.total)}`,
+    html: kabuk(
+      'Yeni sipariş',
+      `${numaraKutusu(order.order_number)}
+      ${musteriSatiri(order)}
+      ${hediyeNotuKutusu(order)}
+      ${siparisBlogu(order, ek)}
+      ${adresBlogu({ shipping_address: order.shipping_address })}
+      ${dugme('Panelde aç', panelSiparisi(order))}`,
+      { onMetin: `${urunSayisi(order)} ürün, ${formatPrice(order.total)}` }
+    ),
+  }
+}
+
+/** Havale/EFT · yöneticiye "ödeme bekleniyor" bildirimi (7 Kas 2026). */
+export function adminHavaleSiparisiEmail(order: SiparisSatiri, ek: SiparisEki = BOS_EK) {
+  const sonGun = sonOdemeGunu(order)
+  return {
+    subject: `Havale bekleniyor — ${order.order_number} · ${formatPrice(order.total)}`,
+    html: kabuk(
+      'Yeni sipariş: havale bekleniyor',
+      `${numaraKutusu(order.order_number)}
+      ${musteriSatiri(order)}
+      ${paragraf(
+        `Beklenen tutar: <strong style="color: #2A1E1E;">${formatPrice(order.total)}</strong> · açıklama: <strong style="color: #2A1E1E;">${htmlKacir(order.order_number)}</strong>${sonGun ? ` · son gün: ${sonGun}` : ''}`
+      )}
+      ${paragraf(
+        'Para hesaba geçince panelde siparişi açıp <strong>"Ödeme geldi, onayla"</strong> düğmesine basın: stok düşer, müşteriye onay e-postası gider. Ödeme gelmezse siparişi iptal edin.'
+      )}
+      ${dugme('Siparişi aç', panelSiparisi(order))}
+      ${hediyeNotuKutusu(order)}
+      ${siparisBlogu(order, ek)}
+      ${adresBlogu({ shipping_address: order.shipping_address })}`,
+      { onMetin: `Beklenen tutar ${formatPrice(order.total)}` }
+    ),
+  }
+}
+
+/**
+ * Yöneticiye: müşteri postası ULAŞMADI (Faz 34).
+ *
+ * GERÇEK OLAY (26 Eki 2026): sipariş onayı müşterinin adresinden kalıcı
+ * olarak geri döndü (adres yok); kimse fark etmedi, sonraki her gönderim
+ * sessizce durduruldu. Mesafeli Sözleşmeler Yönetmeliği m.11/2 gereği
+ * sipariş teyidi tüketiciye ULAŞMALI — bunun yolu müşteriyi arayıp doğru
+ * adresi almak. Bu posta BB'yi o an haberdar eder.
+ */
+export function adminMailUlasmadiEmail(order: SiparisSatiri, konu: string, olay: 'bounced' | 'complained') {
+  const sikayet = olay === 'complained'
+  return {
+    subject: sikayet
+      ? `Müşteri e-postamızı spam işaretledi — ${order.order_number}`
+      : `Müşteriye e-posta ulaşmadı — ${order.order_number}`,
+    html: kabuk(
+      sikayet ? 'E-posta spam olarak işaretlendi' : 'Müşteriye e-posta ulaşmadı',
+      `${numaraKutusu(order.order_number)}
+      ${paragraf(
+        `<strong style="color: #2A1E1E;">&quot;${htmlKacir(konu)}&quot;</strong> ${
+          sikayet
+            ? 'başlıklı e-posta müşteri tarafından <strong>spam olarak işaretlendi</strong>. Bu adrese artık hiçbir e-posta gönderilmiyor.'
+            : 'başlıklı e-posta müşterinin adresinden <strong>kalıcı olarak geri döndü</strong>; adres büyük ihtimalle yanlış yazılmış ya da kapalı. Bu adrese sonraki hiçbir e-posta (kargo bildirimi dahil) ulaşmayacak.'
+        }`
+      )}
+      ${musteriSatiri(order)}
+      ${paragraf(
+        sikayet
+          ? 'Müşteri açıkça istemedikçe engeli kaldırmayın.'
+          : 'Müşteriyi arayıp doğru e-posta adresini alın, panelde siparişin içinden düzeltin; ulaşmayan e-postalar yeni adrese kendiliğinden yeniden gider.'
+      )}
+      ${dugme('Siparişi aç', panelSiparisi(order))}`
+    ),
+  }
+}
+
+/** Yöneticiye: iptal/iade talebi (Faz 15). */
+export function adminOrderRequestEmail(
+  order: Pick<SiparisSatiri, 'order_number' | 'total' | 'metadata'>,
+  tur: 'cancel' | 'return',
+  mesaj?: string | null
+) {
+  const baslik = tur === 'cancel' ? 'İptal talebi' : 'İade talebi'
+  const havale = havaleMi(order)
+  const para = havale
+    ? 'Sipariş havale/EFT ile ödendi: tutarı müşterinin ödeme yaptığı hesaba bankadan sizin göndermeniz, sonra panelde işaretlemeniz gerekir.'
+    : 'Kartla ödendiyse para karta otomatik geri verilir.'
+  return {
+    subject: `${baslik} — ${order.order_number}`,
+    html: kabuk(
+      baslik,
+      `${numaraKutusu(order.order_number)}
+      ${paragraf(
+        `Müşteri <strong>${tur === 'cancel' ? 'iptal' : 'iade'} talebi</strong> oluşturdu. Tutar: <strong style="color: #2A1E1E;">${formatPrice(order.total)}</strong>`
+      )}
+      ${mesaj ? paragraf(`Müşteri mesajı: ${htmlKacir(mesaj)}`) : ''}
+      <p style="${KUCUK_YAZI}">${
+        tur === 'cancel'
+          ? `Onayladığınızda sipariş iptal edilir ve stok geri eklenir. ${para}`
+          : `Ürün size ulaşıp panelde teslim alındı işaretlendikten sonra para iadesi yapılır. ${para}`
+      }</p>
+      ${dugme('Talebi incele', `${PANEL}/siparisler?tab=talepler`)}`
+    ),
+  }
+}
+
+/** Yöneticiye: yeni yorum (Faz 15). */
+export function adminNewReviewEmail(params: {
+  urun: string
+  puan: number
+  govde: string
+  yazar?: string | null
+  /** Bu e-postayla bu ürünün teslim alındığı bulundu mu? */
+  dogrulandi: boolean
+}) {
+  return {
+    subject: `Yeni yorum (${params.puan}/5) — ${params.urun}`,
+    html: kabuk(
+      'Yeni ürün yorumu',
+      `${paragraf(
+        `<strong style="color: #2A1E1E;">${htmlKacir(params.urun)}</strong> · ${params.puan}/5${params.yazar ? ` · ${htmlKacir(params.yazar)}` : ''}`
+      )}
+      ${kutu(`<p style="margin: 0; font-size: 14px; line-height: 1.7;">${htmlKacir(params.govde)}</p>`)}
+      <p style="${KUCUK_YAZI}">${
+        params.dogrulandi
+          ? 'Satın alım doğrulandı. Yorum onaylanana kadar sitede görünmez.'
+          : 'Bu e-postayla teslim edilmiş bir sipariş bulunamadı. Satın alımı doğrulanmayan yorum yayınlanamaz.'
+      }</p>
+      ${dugme('Yorumları aç', `${PANEL}/yorumlar`)}`
+    ),
+  }
+}
+
+/**
+ * Değerlendirmesi yayınlanmayan müşteriye (22 Ara 2026). Yönetmelik, yayınlanmayan
+ * değerlendirmenin sahibine haber verilmesini istiyor; panelde "Sil" derken
+ * gerekçe yazılırsa gider. İndirim ya da ürün önerisi yazılmaz.
+ */
+export function yorumYayinlanmadiEmail(params: { ad: string; urun: string; gerekce: string }) {
+  return {
+    subject: 'Değerlendirmenizi yayınlayamadık',
+    html: kabuk(
+      'Değerlendirmeniz hakkında',
+      `${paragraf(`Merhaba${params.ad ? ` ${htmlKacir(params.ad)}` : ''},`)}
+      ${paragraf(`${htmlKacir(params.urun)} için yazdığınız değerlendirmeyi yayınlayamadık.`)}
+      ${kutu(`<p style="margin: 0; font-size: 14px; line-height: 1.7;">Neden: ${htmlKacir(params.gerekce)}</p>`)}
+      ${paragraf('Metni düzeltip ürünün sayfasından yeniden gönderebilirsiniz.')}`
+    ),
+  }
+}
+
+/** Mağazanın haber alması gereken kargo durumları ve yapılacak iş (22 Ara 2026). */
+export const KARGO_SORUNLARI: Partial<Record<KargoDurumu, string>> = {
+  teslim_edilemedi:
+    'Kargo paketi teslim edemedi. Müşteriyi arayıp adresi ve uygun günü doğrulayın, sonra kargo firmasına yeniden dağıtım verin; alınmayan paket mağazaya geri döner.',
+  iade_surecinde:
+    'Paket mağazaya geri dönüyor. Müşteriyi arayıp yeniden gönderim mi yoksa iptal mi istediğini öğrenin.',
+  kayip:
+    'Kargo firması paketi kayıp olarak işaretledi. Firmaya kayıp başvurusu açın ve müşteriyi arayın; yeni ürün gönderimi ya da para iadesi gerekir.',
+}
+
+/**
+ * Yöneticiye: pakette sorun var (22 Ara 2026).
+ *
+ * KUSUR: teslim edilemeyen, geri dönen ya da kaybolan pakette hiç kimseye
+ * haber gitmiyor, sipariş "Kargoda" kalıyordu; takip sayfası ise müşteriye
+ * "sizinle iletişime geçiyoruz" diyordu.
+ */
+export function adminKargoSorunuEmail(
+  order: SiparisSatiri,
+  gonderi: { durum: KargoDurumu; firma: string | null; takipKodu: string | null }
+) {
+  const durum = DURUM_ETIKETLERI[gonderi.durum]
+  return {
+    subject: `Kargo sorunu: ${durum.toLocaleLowerCase('tr-TR')} — ${order.order_number}`,
+    html: kabuk(
+      `Kargo sorunu: ${durum.toLocaleLowerCase('tr-TR')}`,
+      `${numaraKutusu(order.order_number)}
+      ${paragraf(KARGO_SORUNLARI[gonderi.durum] ?? durum)}
+      ${musteriSatiri(order)}
+      ${paragraf(`Kargo firması: ${htmlKacir(gonderi.firma || 'bilinmiyor')} · takip kodu: ${htmlKacir(gonderi.takipKodu || 'yok')}`)}
+      ${adresBlogu({ shipping_address: order.shipping_address })}
+      ${dugme('Siparişi aç', panelSiparisi(order))}`
     ),
   }
 }
@@ -689,405 +907,98 @@ export function kritikUyariEmail(params: {
   const tr = (d: string) =>
     new Date(d).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul', dateStyle: 'medium', timeStyle: 'short' })
 
-  const detaySatirlari = params.detay
-    ? Object.entries(params.detay)
-        .map(
-          ([k, v]) =>
-            `<tr><td style="padding:4px 12px 4px 0;color:#A88070;font-size:12px;">${k}</td>
-             <td style="padding:4px 0;color:#2A1E1E;font-size:12px;font-family:monospace;">${String(v).slice(0, 300)}</td></tr>`
-        )
-        .join('')
-    : ''
+  const detaySatirlari = Object.entries(params.detay ?? {})
+    .map(
+      ([k, v]) =>
+        `<tr><td valign="top" style="padding: 4px 12px 4px 0; color: #7A5048; font-size: 12px;">${htmlKacir(k)}</td>
+         <td style="padding: 4px 0; font-size: 12px; font-family: monospace;">${htmlKacir(String(v).slice(0, 300))}</td></tr>`
+    )
+    .join('')
 
   return {
-    subject: `🚨 ${params.baslik} — NB Steelora`,
-    html: shell(
+    subject: `Kritik uyarı: ${params.baslik} — NB Steelora`,
+    html: kabuk(
       params.baslik,
-      `<div style="background:#FEF2F2;border:1px solid #FECACA;padding:16px;margin-bottom:16px;">
-        <p style="margin:0;color:#991B1B;font-size:13px;line-height:1.7;font-family:monospace;">${params.mesaj.slice(0, 800)}</p>
-      </div>
+      `${uyariKutusu(`<p style="margin: 0; color: #991B1B; font-size: 13px; line-height: 1.7; font-family: monospace;">${htmlKacir(params.mesaj.slice(0, 800))}</p>`)}
       ${
         params.bastirilan > 0
-          ? `<p style="color:#7A5048;font-size:13px;margin:0 0 12px;">
-               Bu hata son bir saatte <strong>${params.bastirilan} kez daha</strong> tekrarlandı
-               ${params.ilkGorulme ? `(ilk görülme ${tr(params.ilkGorulme)})` : ''}.
-             </p>`
+          ? paragraf(
+              `Bu hata son bir saatte <strong>${params.bastirilan} kez daha</strong> tekrarlandı${params.ilkGorulme ? ` (ilk görülme ${tr(params.ilkGorulme)})` : ''}.`
+            )
           : ''
       }
-      ${detaySatirlari ? `<table style="width:100%;border-collapse:collapse;margin-bottom:16px;">${detaySatirlari}</table>` : ''}
-      <p style="color:#A88070;font-size:12px;line-height:1.7;">
-        Uyarı tipi: <code>${params.tip}</code>. Aynı hata için saatte en fazla bir uyarı
-        gönderilir. Sağlık durumunu <a href="${SITE}/api/health" style="color:#7A5048;">/api/health</a>
+      ${detaySatirlari ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin: 0 0 16px;">${detaySatirlari}</table>` : ''}
+      <p style="${KUCUK_YAZI}">
+        Uyarı tipi: <code>${htmlKacir(params.tip)}</code>. Aynı hata için saatte en fazla bir uyarı
+        gönderilir. Sağlık durumunu <a href="${SITE}/api/health" style="${BAGLANTI}">/api/health</a>
         adresinden de görebilirsiniz.
       </p>
-      <p style="text-align:center;margin:24px 0 0;">
-        <a href="${PANEL}" style="display:inline-block;background:#2A1E1E;color:#FFF8F6;padding:14px 32px;text-decoration:none;font-size:12px;letter-spacing:.15em;text-transform:uppercase;">Paneli aç</a>
-      </p>`
+      ${dugme('Paneli aç', PANEL)}`
     ),
   }
 }
 
-/** Yöneticiye: günlük sağlık raporu (Faz 19). */
-export function saglikRaporuEmail(params: {
+function uyariKutusu(icHtml: string): string {
+  return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin: 0 0 20px;"><tr><td style="background: #FEF2F2; border: 1px solid #FECACA; padding: 16px;">${icHtml}</td></tr></table>`
+}
+
+export type SaglikRaporu = {
   gun: string
   ziyaretci: number
   oturum: number
   sayfaGoruntuleme: number
   sepeteEkleme: number
   odemeBaslatma: number
+  /** Yalnız ödemesi alınmış ve iade edilmemiş siparişler (lib/analytics/kampanyaRaporu · satisMi). */
   siparis: number
   ciro: number
+  /** Dün açılıp ödemesi beklenen havale siparişleri. */
+  havaleBekleyen: { adet: number; tutar: number }
+  /** Dün yarım kalan kart ödemeleri ve bankaların yanıtları. */
+  yarimKart: { adet: number; yanitlar: string[] }
   syncDurum: string
   syncYasiSaat: number | null
   stokKuyrugu: { bekleyen: number; basarisiz: number }
   uyarilar: string[]
-}) {
+}
+
+/** Yöneticiye: günlük sağlık raporu (Faz 19). */
+export function saglikRaporuEmail(params: SaglikRaporu) {
   const satir = (ad: string, deger: string | number) =>
     `<tr>
-      <td style="padding:8px 0;border-bottom:1px solid #F0E4DE;color:#7A5048;font-size:13px;">${ad}</td>
-      <td style="padding:8px 0;border-bottom:1px solid #F0E4DE;color:#2A1E1E;font-size:13px;text-align:right;font-weight:600;">${deger}</td>
+      <td style="padding: 8px 0; border-bottom: 1px solid #F0E4DE; color: #7A5048; font-size: 13px;">${ad}</td>
+      <td align="right" style="padding: 8px 0; border-bottom: 1px solid #F0E4DE; font-size: 13px; font-weight: 600;">${htmlKacir(deger)}</td>
     </tr>`
 
-  const sorunVar = params.uyarilar.length > 0
+  const n = params.uyarilar.length
 
   return {
-    subject: `${sorunVar ? '⚠️' : '✅'} Günlük rapor · ${params.gun} — NB Steelora`,
-    html: shell(
-      `Günlük Rapor · ${params.gun}`,
+    subject: `Günlük rapor · ${params.gun} · ${n > 0 ? `${n} uyarı` : 'sorun yok'} — NB Steelora`,
+    html: kabuk(
+      `Günlük rapor · ${params.gun}`,
       `${
-        sorunVar
-          ? `<div style="background:#FEF2F2;border:1px solid #FECACA;padding:16px;margin-bottom:20px;">
-               <p style="margin:0 0 8px;color:#991B1B;font-size:13px;font-weight:600;">Dikkat gerektiren ${params.uyarilar.length} konu:</p>
-               <ul style="margin:0;padding-left:18px;color:#991B1B;font-size:13px;line-height:1.8;">
-                 ${params.uyarilar.map((u) => `<li>${u}</li>`).join('')}
-               </ul>
-             </div>`
-          : `<div style="background:#F0FDF4;border:1px solid #BBF7D0;padding:14px;margin-bottom:20px;">
-               <p style="margin:0;color:#166534;font-size:13px;">Her şey yolunda — dikkat gerektiren bir durum yok.</p>
-             </div>`
+        n > 0
+          ? uyariKutusu(`<p style="margin: 0 0 8px; color: #991B1B; font-size: 13px; font-weight: 600;">Dikkat gerektiren ${n} konu:</p>
+               <ul style="margin: 0; padding-left: 18px; color: #991B1B; font-size: 13px; line-height: 1.8;">
+                 ${params.uyarilar.map((u) => `<li>${htmlKacir(u)}</li>`).join('')}
+               </ul>`)
+          : `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin: 0 0 20px;"><tr><td style="background: #F0FDF4; border: 1px solid #BBF7D0; padding: 14px; color: #166534; font-size: 13px;">Dikkat gerektiren bir durum yok.</td></tr></table>`
       }
-      <table style="width:100%;border-collapse:collapse;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin: 0 0 24px;">
         ${satir('Ziyaretçi', params.ziyaretci)}
         ${satir('Oturum', params.oturum)}
         ${satir('Sayfa görüntüleme', params.sayfaGoruntuleme)}
         ${satir('Sepete ekleme', params.sepeteEkleme)}
         ${satir('Ödeme başlatma', params.odemeBaslatma)}
-        ${satir('Sipariş', params.siparis)}
+        ${satir('Satış (ödemesi alınmış)', params.siparis)}
         ${satir('Ciro', formatPrice(params.ciro))}
+        ${params.havaleBekleyen.adet > 0 ? satir('Havale bekleyen', `${params.havaleBekleyen.adet} · ${formatPrice(params.havaleBekleyen.tutar)}`) : ''}
+        ${params.yarimKart.adet > 0 ? satir('Yarım kalan kart ödemesi', `${params.yarimKart.adet}${params.yarimKart.yanitlar.length ? ` · ${params.yarimKart.yanitlar.join(', ')}` : ''}`) : ''}
         ${satir('Senkron', `${params.syncDurum}${params.syncYasiSaat != null ? ` · ${params.syncYasiSaat} sa önce` : ''}`)}
         ${satir('Stok kuyruğu', `${params.stokKuyrugu.bekleyen} bekleyen · ${params.stokKuyrugu.basarisiz} başarısız`)}
       </table>
-      <p style="text-align:center;margin:28px 0 0;">
-        <a href="${PANEL}/analiz" style="display:inline-block;background:#2A1E1E;color:#FFF8F6;padding:14px 32px;text-decoration:none;font-size:12px;letter-spacing:.15em;text-transform:uppercase;">Analizi aç</a>
-      </p>`
-    ),
-  }
-}
-
-/**
- * Müşteriye: iade/iptal talebi alındı teyidi (Faz 20).
- *
- * Mesafeli Sözleşmeler Yönetmeliği m.11/2 son cümle: internet sitesi üzerinden
- * cayma hakkı sunuluyorsa, talebin ulaştığına ilişkin teyit bilgisinin
- * tüketiciye DERHÂL iletilmesi ZORUNLUDUR. Bu mail o yükümlülüğü karşılıyor —
- * önceden talep anında müşteriye hiçbir şey gitmiyordu.
- */
-export function talepTeyidiEmail(params: {
-  orderNumber: string
-  tip: 'return' | 'cancel'
-  gonderimGunu: number
-}) {
-  const iade = params.tip === 'return'
-  return {
-    subject: `${iade ? 'İade' : 'İptal'} talebinizi aldık — ${params.orderNumber}`,
-    html: shell(
-      `${iade ? 'İade' : 'İptal'} Talebiniz Alındı`,
-      `${orderNumberBox(params.orderNumber)}
-      <p style="color:#7A5048;line-height:1.8;margin:0 0 16px;">
-        ${iade ? 'İade' : 'İptal'} talebiniz bize ulaştı. Talebinizi en kısa sürede
-        inceleyip sonucunu size bildireceğiz.
-      </p>
-      ${
-        iade
-          ? `<div style="background:#FFF8F6;border:1px solid #E8D8D0;padding:16px;margin-bottom:16px;">
-               <p style="margin:0 0 8px;color:#2A1E1E;font-size:14px;"><strong>Sırada ne var?</strong></p>
-               <p style="margin:0;color:#7A5048;font-size:13px;line-height:1.8;">
-                 Talebinizi onayladığımızda size <strong>iade kargo kodunu</strong> ve
-                 ürünü hangi kargo şubesine bırakacağınızı ayrı bir e-postayla
-                 göndereceğiz. <strong>İade kargo ücreti bize aittir</strong> — sizden
-                 hiçbir bedel talep edilmez.
-               </p>
-               <p style="margin:10px 0 0;color:#A88070;font-size:12px;">
-                 Cayma bildiriminizi gönderdiğiniz tarihten itibaren
-                 ${params.gonderimGunu} gün içinde ürünü kargoya vermeniz gerekir.
-               </p>
-             </div>`
-          : ''
-      }
-      <p style="color:#A88070;font-size:12px;line-height:1.7;">
-        Bu e-posta, talebinizin tarafımıza ulaştığının teyididir.
-        Sorularınız için <a href="mailto:${ORG_EMAIL}" style="color:#7A5048;">${ORG_EMAIL}</a>.
-      </p>`
-    ),
-  }
-}
-
-/**
- * Müşteriye: iade onaylandı, kargo kodu ve talimat (Faz 20).
- * Kod ve firma panelden elle girilir (Kargonomi API'sinde iade ucu yok).
- */
-export function iadeTalimatiEmail(params: {
-  orderNumber: string
-  kargoFirmasi: string
-  /**
-   * Anlaşmalı iade kodu. Faz 30: BOŞ OLABİLİR. Kod firma bazında, kargo
-   * firmasıyla yapılan anlaşmadan gelir (Kargonomi API'sinde iade ucu yok —
-   * belgeler okundu). Kod yokken akış durmaz: müşteriye karşı ödemeli
-   * gönderim talimatı gider, ücreti yine biz öderiz.
-   */
-  iadeKodu: string | null
-  sonGun: Date
-  adres: string[]
-}) {
-  const tarih = params.sonGun.toLocaleDateString('tr-TR', {
-    timeZone: 'Europe/Istanbul',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  })
-
-  return {
-    subject: `İade kodunuz hazır — ${params.orderNumber}`,
-    html: shell(
-      'İade Talebiniz Onaylandı',
-      `${orderNumberBox(params.orderNumber)}
-      <p style="color:#7A5048;line-height:1.8;margin:0 0 16px;">
-        İade talebiniz onaylandı. Aşağıdaki kodu kullanarak ürünü ücretsiz olarak
-        bize gönderebilirsiniz.
-      </p>
-
-      ${
-        params.iadeKodu
-          ? `<div style="background:#2A1E1E;padding:20px;text-align:center;margin-bottom:20px;">
-               <p style="margin:0 0 6px;color:#A88070;font-size:11px;letter-spacing:.15em;text-transform:uppercase;">İade Kargo Kodu</p>
-               <p style="margin:0;color:#FFF8F6;font-size:22px;letter-spacing:.1em;font-family:monospace;">${params.iadeKodu}</p>
-               <p style="margin:8px 0 0;color:#A88070;font-size:13px;">${params.kargoFirmasi}</p>
-             </div>`
-          : `<div style="background:#2A1E1E;padding:20px;text-align:center;margin-bottom:20px;">
-               <p style="margin:0 0 6px;color:#A88070;font-size:11px;letter-spacing:.15em;text-transform:uppercase;">Gönderim Şekli</p>
-               <p style="margin:0;color:#FFF8F6;font-size:20px;letter-spacing:.06em;">Karşı ödemeli</p>
-               <p style="margin:8px 0 0;color:#A88070;font-size:13px;">${params.kargoFirmasi}</p>
-             </div>`
-      }
-
-      <div style="background:#FFF8F6;border:1px solid #E8D8D0;padding:16px;margin-bottom:16px;">
-        <p style="margin:0 0 10px;color:#2A1E1E;font-size:14px;"><strong>Nasıl gönderirsiniz?</strong></p>
-        <ol style="margin:0;padding-left:18px;color:#7A5048;font-size:13px;line-height:1.9;">
-          <li>Ürünü, varsa kutusu ve koruyucu ambalajıyla birlikte paketleyin.</li>
-          <li>Takının çizilmemesi için yumuşak bir bezle sarın; kutuyu boşluk kalmayacak şekilde doldurun.</li>
-          ${
-            params.iadeKodu
-              ? `<li>Paketin üzerine <strong>${params.iadeKodu}</strong> kodunu, adınızı ve telefonunuzu yazın.</li>
-                 <li>En yakın <strong>${subeIfadesi(params.kargoFirmasi)}</strong> bırakın ve kodu görevliye belirtin.</li>`
-              : `<li>Paketin üzerine aşağıdaki iade adresini, adınızı ve telefonunuzu yazın.</li>
-                 <li>En yakın <strong>${subeIfadesi(params.kargoFirmasi)}</strong> bırakın ve gönderinin <strong>karşı ödemeli</strong> olduğunu görevliye belirtin.</li>`
-          }
-        </ol>
-        <p style="margin:12px 0 0;color:#A88070;font-size:12px;">
-          <strong>Ücret ödemeyin.</strong> İade kargo bedeli bize aittir; şubede sizden ücret istenirse
-          bizimle iletişime geçin.
-        </p>
-      </div>
-
-      <p style="color:#7A5048;font-size:13px;line-height:1.8;margin:0 0 16px;">
-        Ürünü <strong>${tarih}</strong> tarihine kadar kargoya vermeniz gerekiyor.
-        Paket bize ulaştığında inceleyip ödemenizi iade edeceğiz ve size ayrıca
-        bilgi vereceğiz.
-      </p>
-
-      ${
-        params.adres.length > 0
-          ? `<div style="border-top:1px solid #F0E4DE;padding-top:14px;">
-               <p style="margin:0 0 6px;color:#A88070;font-size:11px;letter-spacing:.1em;text-transform:uppercase;">İade Adresi</p>
-               <p style="margin:0;color:#2A1E1E;font-size:13px;line-height:1.7;">${params.adres.join('<br>')}</p>
-             </div>`
-          : ''
-      }`
-    ),
-  }
-}
-
-/** Müşteriye: ürün ulaştı, para iade edildi (Faz 20). */
-export function iadeTamamlandiEmail(params: {
-  orderNumber: string
-  tutar: number | null
-  geriOdemeGun: number
-}) {
-  return {
-    subject: `İadeniz tamamlandı — ${params.orderNumber}`,
-    html: shell(
-      'İadeniz Tamamlandı',
-      `${orderNumberBox(params.orderNumber)}
-      <p style="color:#7A5048;line-height:1.8;margin:0 0 16px;">
-        İade ettiğiniz ürün bize ulaştı ve ödemeniz
-        ${params.tutar != null ? `<strong>${formatPrice(params.tutar)}</strong> ` : ''}
-        iade edildi.
-      </p>
-      <div style="background:#F0FDF4;border:1px solid #BBF7D0;padding:16px;margin-bottom:16px;">
-        <p style="margin:0;color:#166534;font-size:13px;line-height:1.8;">
-          Kredi kartıyla ödeme yaptıysanız bankanız, bize ulaşan tutarı kullanılabilir
-          limitinize <strong>tek seferde</strong> eklemekle yükümlüdür. Kartınıza
-          yansıması bankanıza bağlı olarak <strong>${BANKA_YANSIMA_LABEL}</strong> sürebilir; bu süre
-          bizim kontrolümüzde değildir.
-        </p>
-      </div>
-      <p style="color:#A88070;font-size:12px;line-height:1.7;">
-        Bir sorun olduğunu düşünüyorsanız
-        <a href="mailto:${ORG_EMAIL}" style="color:#7A5048;">${ORG_EMAIL}</a> adresinden
-        bize yazın. Tekrar görüşmek dileğiyle.
-      </p>`
-    ),
-  }
-}
-
-/**
- * Kalem iptali — tedarik edilemeyen ürünün bedeli iade edildi (Faz 30).
- *
- * Ton: özür dileyen ama telaşsız. Müşteri iki şeyi net bilmeli — hangi ürün
- * çıkarıldı ve parası ne zaman hesabına döner.
- */
-export function kalemIptalEmail(
-  order: OrderLike & { total?: number | null },
-  kalem: { ad: string; adet: number; iadeTutari: number; sebep?: string | null }
-) {
-  return {
-    subject: `Siparişinizde bir değişiklik — ${order.order_number}`,
-    html: shell(
-      'Bir ürün siparişinizden çıkarıldı',
-      `<p style="color:#7A5048;line-height:1.8;margin:0 0 20px;">
-        Siparişinizdeki <strong>${htmlKacir(kalem.ad)}</strong> ürününü tedarik edemedik.
-        Bu ürünü siparişinizden çıkardık ve bedelini iade ettik. Kusurumuza bakmayın.
-      </p>
-      ${orderNumberBox(order.order_number)}
-      <div style="background:#FFF8E6;border:1px solid #E8D8A0;padding:16px;margin:0 0 20px;">
-        <p style="margin:0 0 6px;color:#2A1E1E;">
-          <strong>Çıkarılan ürün:</strong> ${htmlKacir(kalem.ad)}${kalem.adet > 1 ? ` (${kalem.adet} adet)` : ''}
-        </p>
-        <p style="margin:0;color:#2A1E1E;">
-          <strong>İade edilen tutar:</strong> ${formatPrice(kalem.iadeTutari)}
-        </p>
-      </div>
-      ${
-        kalem.sebep
-          ? `<p style="color:#7A5048;font-size:14px;line-height:1.8;margin:0 0 20px;">${htmlKacir(kalem.sebep)}</p>`
-          : ''
-      }
-      <p style="color:#7A5048;font-size:14px;line-height:1.8;margin:0 0 20px;">
-        İade, kartınızı veren bankaya göre <strong>${BANKA_YANSIMA_LABEL}</strong> içinde hesabınıza yansır.
-        Siparişinizin kalan ürünleri hazırlanmaya devam ediyor; kargoya verildiğinde ayrıca
-        haber vereceğiz.
-      </p>
-      <p style="color:#7A5048;font-size:14px;line-height:1.8;margin:0;">
-        Siparişinizin güncel tutarı: <strong>${formatPrice(Number(order.total) || 0)}</strong>
-      </p>`
-    ),
-  }
-}
-
-/**
- * Havale/EFT · müşteriye ÖDEME BİLGİLERİ (7 Kas 2026).
- *
- * Sipariş anında gider. Sözleşme bu anda kuruluyor; ön bilgilendirmenin
- * kalıcı veri saklayıcısıyla verilmesi gereği (Mesafeli Sözleşmeler Yön.)
- * bu mailin içindeki özetle karşılanır — kart siparişinde bunu onay maili
- * yapıyordu.
- */
-export function havaleTalimatiEmail(order: OrderLike & { metadata?: any }) {
-  const h = (order.metadata as any)?.havale ?? {}
-  const items = Array.isArray(order.items) ? order.items : []
-  const lines = items
-    .map((item: any) => {
-      const line = (Number(item.price) || 0) * (Number(item.quantity) || 1)
-      return `<div style="padding: 10px 0; border-bottom: 1px solid #F0E8E0;">
-        <p style="margin: 0; font-size: 14px;">${htmlKacir(String(item.name ?? 'Ürün'))}${Number(item.quantity) > 1 ? ` × ${Number(item.quantity)}` : ''}</p>
-        <p style="margin: 4px 0 0; font-size: 12px; color: #7A5048;">${formatPrice(line)}</p>
-      </div>`
-    })
-    .join('')
-  const satir = (etiket: string, deger: string) =>
-    `<tr><td style="padding:6px 0;color:#7A5048;font-size:13px;width:110px;vertical-align:top;">${etiket}</td><td style="padding:6px 0;font-size:15px;font-weight:600;">${deger}</td></tr>`
-
-  return {
-    subject: `Siparişiniz alındı, ödeme bilgileri — ${order.order_number}`,
-    html: shell(
-      'Siparişiniz Alındı',
-      `<p style="color: #7A5048; margin-bottom: 24px; line-height: 1.7;">
-        Siparişiniz için teşekkür ederiz. Ödemenizi aşağıdaki hesaba havale/EFT ile
-        gönderdiğinizde siparişinizi onaylayıp kargoya hazırlıyoruz. Onaylandığında
-        size ayrıca e-posta göndereceğiz.
-      </p>
-      ${orderNumberBox(order.order_number)}
-      <div style="background:#FFFFFF;border:2px solid #2A1E1E;padding:20px;margin-bottom:24px;">
-        <p style="margin:0 0 12px;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:#C89080;">Ödeme bilgileri</p>
-        <table style="border-collapse:collapse;width:100%;">
-          ${satir('Tutar', formatPrice(order.total ?? 0))}
-          ${satir('Alıcı', htmlKacir(String(h.alici ?? '')))}
-          ${satir('Banka', htmlKacir(String(h.banka ?? '')))}
-          ${satir('IBAN', `<span style="font-family:Menlo,Consolas,monospace;letter-spacing:.04em;">${htmlKacir(String(h.iban_bicimli ?? h.iban ?? ''))}</span>`)}
-          ${satir('Açıklama', htmlKacir(order.order_number))}
-        </table>
-        <p style="margin:14px 0 0;font-size:13px;line-height:1.7;color:#2A1E1E;">
-          Açıklama alanına yalnız sipariş numaranızı yazın; ödemenizi bununla eşleştiriyoruz.
-          Ödemenizi 2 gün içinde yapmanızı rica ederiz; ödemesi ulaşmayan siparişler iptal edilir.
-        </p>
-      </div>
-      <h3 style="font-size: 14px; letter-spacing: 0.1em; text-transform: uppercase; color: #7A5048; margin-bottom: 12px;">Sipariş Detayları</h3>
-      ${lines}
-      ${
-        Number(h?.indirim?.tutar) > 0
-          ? `<p style="margin:10px 0 0;font-size:13px;color:#7A5048;">Havale/EFT indirimi (%${Number(h.indirim.oran)}): −${formatPrice(Number(h.indirim.tutar))}</p>`
-          : ''
-      }
-      <div style="padding: 14px 0; border-top: 2px solid #E8D8D0; margin-top: 8px;">
-        <p style="margin:0 0 6px;color:#7A5048;">Kargo: ${SHIPPING_LINE_LABEL}</p>
-        <p style="margin:0;font-size:18px;font-weight:600;">Ödenecek tutar: ${formatPrice(order.total ?? 0)}</p>
-      </div>
-      ${onBilgilendirmeOzeti(order)}`
-    ),
-  }
-}
-
-/** Havale/EFT · yöneticiye "ödeme bekleniyor" bildirimi (7 Kas 2026). */
-export function adminHavaleSiparisiEmail(order: any) {
-  const adres = order?.shipping_address ?? {}
-  const musteri = htmlKacir(adres.fullName || adres.full_name || order?.guest_email || 'Müşteri')
-  return {
-    subject: `Havale bekleniyor — ${order.order_number} · ${formatPrice(Number(order.total) || 0)}`,
-    html: shell(
-      'Yeni sipariş: havale bekleniyor',
-      `${orderNumberBox(order.order_number)}
-      <p style="color:#7A5048;line-height:1.8;margin:0 0 12px;">
-        <strong>${musteri}</strong> · ${htmlKacir(order?.guest_email ?? '—')}<br>
-        Beklenen tutar: <strong>${formatPrice(Number(order.total) || 0)}</strong> · açıklama: <strong>${htmlKacir(order.order_number)}</strong>
-      </p>
-      <ul style="color:#7A5048;line-height:1.7;font-size:14px;padding-left:18px;margin:0 0 16px;">
-        ${satirlarHtml(order?.items)}
-      </ul>
-      ${
-        order?.gift_note
-          ? `<div style="background:#FFF8E6;border:1px solid #E8D8A0;padding:14px;margin-bottom:16px;">
-               <p style="margin:0 0 4px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#A88070;">Sipariş notu</p>
-               <p style="margin:0;color:#2A1E1E;">${htmlKacir(order.gift_note)}</p>
-             </div>`
-          : ''
-      }
-      <p style="color:#7A5048;line-height:1.7;margin:0 0 16px;">
-        Para hesaba geçince panelde siparişi açıp <strong>"Ödeme geldi, onayla"</strong> düğmesine basın:
-        stok düşer, müşteriye onay maili gider. Ödeme gelmezse siparişi iptal edin.
-      </p>
-      <p style="text-align:center;margin:24px 0 0;">
-        <a href="${PANEL}/siparisler/${order.id}" style="display:inline-block;background:#2A1E1E;color:#FFF8F6;padding:14px 32px;text-decoration:none;font-size:12px;letter-spacing:.15em;text-transform:uppercase;">Siparişi aç</a>
-      </p>`
+      ${dugme('Paneli aç', PANEL)}`,
+      { onMetin: n > 0 ? params.uyarilar[0] : `${params.siparis} satış, ${formatPrice(params.ciro)}` }
     ),
   }
 }

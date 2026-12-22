@@ -79,7 +79,7 @@ export default function SenkronClient({
           <div>
             <p className="text-[13px] font-medium text-[var(--p-ink)]">Trendyol senkronu</p>
             <p className="text-[12px] text-[var(--p-muted)]">
-              Aktif ürün: {aktifUrun} · pasif: {pasifUrun} · otomatik koşu her gün 09:00 (cron)
+              Aktif ürün: {aktifUrun} · pasif: {pasifUrun} · otomatik koşu her gün 12.00
             </p>
           </div>
           <PButton className="ml-auto" onClick={tetikle} disabled={kosuyor}>

@@ -63,5 +63,12 @@ export function titleFor(pathname: string): { title: string; group: string | nul
       }
     }
   }
-  return { title: 'Panel', group: null }
+  // Ayrıntı ekranları: "Panel / Panel" yerine ne açıldığı yazsın.
+  const AYRINTI: [string, string, string][] = [
+    ['/panel/siparisler/', 'Sipariş', 'Siparişler'],
+    ['/panel/urunler/', 'Ürün', 'Ürünler'],
+    ['/panel/uyeler/', 'Üye', 'Üyeler'],
+  ]
+  const a = AYRINTI.find(([onek]) => pathname.startsWith(onek))
+  return a ? { title: a[1], group: a[2] } : { title: 'Panel', group: null }
 }

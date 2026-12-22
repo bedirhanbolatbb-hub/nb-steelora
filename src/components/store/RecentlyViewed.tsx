@@ -1,6 +1,8 @@
 'use client'
 
 import { useRecentlyViewed } from '@/hooks/useRecentlyViewed'
+import { LISTING_COLUMNS } from '@/lib/catalog/listing'
+import { vitrinOku } from '@/lib/supabase/oku'
 import { useEffect, useState } from 'react'
 import ProductCardV2 from './ProductCardV2'
 
@@ -12,20 +14,16 @@ export default function RecentlyViewed({ currentSlug }: { currentSlug: string })
     const slugsToShow = items.filter((s) => s !== currentSlug).slice(0, 4)
     if (slugsToShow.length === 0) return
 
-    // 8 Kas 2026 (hız): Supabase istemcisi ilk yükte değil, burada iner.
+    // Kitaplıksız okuma (22 Ara 2026): dört kart için 54 KB'lık Supabase
+    // istemcisi iniyordu. Tükenen ürün de gösterilir — müşteri ona bakmıştı.
     let iptal = false
     ;(async () => {
-      const { createClient } = await import('@/lib/supabase/client')
-      const { data } = await createClient()
-        .from('products_display')
-        .select('*')
-        .in('slug', slugsToShow)
-      if (iptal || !data) return
-      // Keep the order from slugsToShow
-      const sorted = slugsToShow
-        .map((slug) => data.find((p) => p.slug === slug))
-        .filter(Boolean)
-      setProducts(sorted)
+      const satirlar = await vitrinOku<any>(
+        'products_display',
+        `select=${LISTING_COLUMNS.replace(/\s/g, '')}&slug=in.(${slugsToShow.map(encodeURIComponent).join(',')})`
+      )
+      if (iptal || !satirlar) return
+      setProducts(slugsToShow.map((slug) => satirlar.find((p) => p.slug === slug)).filter(Boolean))
     })()
     return () => {
       iptal = true

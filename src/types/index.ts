@@ -22,6 +22,8 @@ export interface Product {
   display_title: string;
   display_price: number;
   display_images: string[];
+  /** stainless_steel, plated_brass, beaded, unknown (lib/catalog/material). */
+  material_type?: string | null;
 
   // Site yönetimi
   collection_id: string | null;
@@ -32,6 +34,9 @@ export interface Product {
   created_at: string;
   updated_at: string;
   last_synced_at: string;
+
+  /** Aynı modelin diğer seçenek sayısı (lib/catalog/variants); yalnız kart verisinde. */
+  option_count?: number;
 }
 
 export interface Collection {

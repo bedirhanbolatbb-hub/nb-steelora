@@ -25,6 +25,10 @@ export default function GirisFormu() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ password, hatirla }),
       })
+      if (res.status === 429) {
+        const dk = Math.max(1, Math.ceil(Number(res.headers.get('retry-after') ?? 900) / 60))
+        throw new Error(`Çok fazla yanlış deneme oldu. ${dk} dakika sonra yeniden deneyin; bu sürede doğru parola da kabul edilmez.`)
+      }
       if (!res.ok) throw new Error('Parola hatalı')
       router.push('/panel')
       router.refresh()

@@ -1,0 +1,53 @@
+/* Türkçe harfler: Ğ ğ İ Ş ş ₺ (22 Ara 2026).
+ *
+ * Google bu altı karakteri "latin-ext" dosyasında veriyor (ı, ç, ö, ü zaten
+ * "latin" dosyasında). Her yeni ziyaretçi yalnız bunlar için 106 KB yazı dosyası
+ * indiriyordu (Inter 85 KB, Playfair 21 KB). Aynı dosyalardan yalnız bu harfler
+ * alındı: 3,3 KB + 2,8 KB. Harflerin çizimi, ölçüsü ve ağırlık ekseni aynıdır.
+ *
+ * Aile adı ve ağırlıklar next/font/google'ın ürettiğiyle AYNI olmalı: tarayıcı
+ * yüzleri ancak o zaman tek yazı tipi sayar. Bu dosya app/layout.tsx'te yazı
+ * tiplerinden SONRA yüklenir; aynı harfi iki yüz kapsıyorsa son tanımlanan
+ * kullanılır. Türkçe dışı harfler (č, ő…) eskisi gibi latin-ext'ten gelir.
+ * Playfair'de ₺ yok; başlıktaki ₺ eskiden de yedek yazı tipinden geliyordu.
+ */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('./inter-tr.woff2') format('woff2');
+  unicode-range: U+011E-011F, U+0130, U+015E-015F, U+20BA;
+}
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('./inter-tr.woff2') format('woff2');
+  unicode-range: U+011E-011F, U+0130, U+015E-015F, U+20BA;
+}
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('./inter-tr.woff2') format('woff2');
+  unicode-range: U+011E-011F, U+0130, U+015E-015F, U+20BA;
+}
+@font-face {
+  font-family: 'Playfair Display';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('./playfair-tr.woff2') format('woff2');
+  unicode-range: U+011E-011F, U+0130, U+015E-015F;
+}
+@font-face {
+  font-family: 'Playfair Display';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('./playfair-tr.woff2') format('woff2');
+  unicode-range: U+011E-011F, U+0130, U+015E-015F;
+}

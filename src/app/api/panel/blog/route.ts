@@ -61,7 +61,6 @@ export async function POST(request: Request) {
     content,
     excerpt: typeof body?.excerpt === 'string' ? body.excerpt.trim() || null : null,
     cover_image: coverImage,
-    read_time: Math.max(1, Math.min(60, Number(body?.read_time) || 4)),
     published: body?.published !== false,
     published_at: body?.published_at || new Date().toISOString(),
     updated_at: new Date().toISOString(),

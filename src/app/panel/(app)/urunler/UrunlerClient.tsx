@@ -7,6 +7,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ExternalLink, SlidersHorizontal, X } from 'lucide-react'
 import { cn, formatPrice } from '@/lib/utils'
+import { ROZET_SECENEKLERI } from '@/lib/catalog/badge'
 import { PBadge, PButton, PInput, PSelect, PSayfaNotu } from '../_components/ui'
 import { PDialog, useToast } from '../_components/overlays'
 
@@ -60,9 +61,9 @@ function DurumRozetleri({ p }: { p: UrunSatiri }) {
     <span className="flex flex-wrap items-center gap-1">
       {!p.active && <PBadge tone="danger">pasif</PBadge>}
       {p.active && p.stock === 1 && <PBadge tone="warning">stok 1</PBadge>}
-      {p.badge && <PBadge tone="accent">{p.badge}</PBadge>}
+      {p.badge && <PBadge tone="accent">{ROZET_SECENEKLERI.find((r) => r.value === p.badge)?.label ?? p.badge}</PBadge>}
       {p.featured && <PBadge tone="accent">öne çıkan</PBadge>}
-      {p.hasOverride && <PBadge tone="neutral">override</PBadge>}
+      {p.hasOverride && <PBadge tone="neutral">elle düzenlendi</PBadge>}
     </span>
   )
 }
@@ -215,8 +216,8 @@ export default function UrunlerClient({
           <option key={k} value={k}>{k}</option>
         ))}
       </PSelect>
-      <PSelect value={params.gender} onChange={(e) => guncelle({ gender: e.target.value })} aria-label="Gender">
-        <option value="">Gender: tümü</option>
+      <PSelect value={params.gender} onChange={(e) => guncelle({ gender: e.target.value })} aria-label="Kadın / erkek">
+        <option value="">Kadın/erkek: tümü</option>
         <option value="women">Kadın</option>
         <option value="men">Erkek</option>
         <option value="bos">Boş</option>
@@ -230,7 +231,7 @@ export default function UrunlerClient({
         <option value="">İşaret: tümü</option>
         <option value="rozetli">Rozetli</option>
         <option value="one-cikan">Öne çıkan</option>
-        <option value="override">Override&apos;lı</option>
+        <option value="override">Elle düzenlenenler</option>
       </PSelect>
     </div>
   )
@@ -542,8 +543,13 @@ export default function UrunlerClient({
           </>
         }
       >
-        <label className="mb-1 block text-[12px] text-[var(--p-muted)]">Rozet metni (ör. Yeni, İndirim)</label>
-        <PInput value={rozetMetni} onChange={(e) => setRozetMetni(e.target.value)} maxLength={24} autoFocus />
+        <label className="mb-1 block text-[12px] text-[var(--p-muted)]">Rozet</label>
+        <PSelect value={rozetMetni} onChange={(e) => setRozetMetni(e.target.value)} autoFocus>
+          <option value="">Seçin…</option>
+          {ROZET_SECENEKLERI.map((r) => (
+            <option key={r.value} value={r.value}>{r.label}</option>
+          ))}
+        </PSelect>
         <p className="mt-2 text-[12px] text-[var(--p-muted)]">
           Vitrindeki öncelik: Son 1 adet &gt; bu rozet &gt; Yeni.
         </p>

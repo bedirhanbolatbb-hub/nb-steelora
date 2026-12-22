@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse, type NextFetchEvent } from 'next/server'
-import { createServerClient } from '@supabase/ssr'
-import { cspUret } from '@/lib/security/basliklar'
+import { cspSabit, cspUret } from '@/lib/security/basliklar'
 import { panelCereziGecerliMi } from '@/lib/admin/panelOturumu'
-import { yayindakiPaylasimlar } from '@/lib/instagram/paylasimlar'
+import { paylasimSeckisiTaze } from '@/lib/instagram/paylasimlar'
 import { sayilirMi, tarayiciBul } from '@/lib/izleme/tarayicilar'
 import { tarayiciZiyaretiYaz } from '@/lib/izleme/tarayiciSayaci'
 import { OTURUM_CEREZI_ADI, OTURUM_CEREZI_SECENEKLERI, eskiProjeCerezi } from '@/lib/auth/oturumCerezi'
@@ -59,6 +58,7 @@ async function musteriOturumunuTazele(
   if (!url || !anahtar) return yazilacak
   if (!request.cookies.getAll().some((c) => c.name.startsWith('sb-'))) return yazilacak
   try {
+    const { createServerClient } = await import('@supabase/ssr')
     const supabase = createServerClient(url, anahtar, {
       cookies: {
         getAll: () => request.cookies.getAll(),
@@ -115,6 +115,16 @@ const GIZLI_ONEKLER = ['/hesabim', '/odeme', '/siparis-tamamlandi']
  */
 const KAPILI_ONEKLER = ['/panel', '/hesabim', '/odeme', '/siparis-tamamlandi', '/giris', '/kayit', '/sifremi-unuttum']
 
+/**
+ * Kapılı öneklerin altındaki GERÇEK sayfalar. Bunların dışındaki alt yol 404'tür;
+ * 404 sayfası önbellekten verilir (app/global-not-found.tsx) ve istek başı nonce
+ * taşıyamaz, bu yüzden vitrinin sabit politikasını alır.
+ */
+const KAPILI_SAYFALAR = new Set([
+  '/hesabim', '/odeme', '/odeme/basarili', '/odeme/basarisiz', '/siparis-tamamlandi',
+  '/giris', '/giris/google', '/kayit', '/sifremi-unuttum',
+])
+
 const onekte = (yol: string, onek: string) => yol === onek || yol.startsWith(`${onek}/`)
 
 /** İsteği olduğu gibi geçirir; tarayıcı isteğinde yanıta yalnız tanı başlığı ekler. */
@@ -147,7 +157,7 @@ export async function proxy(request: NextRequest, event: NextFetchEvent) {
   // olduğu gibi (önbellekten) verilir.
   if (pathname === '/') {
     const kaynak = (request.nextUrl.searchParams.get('utm_source') || '').toLowerCase()
-    if (kaynak === 'instagram' && yayindakiPaylasimlar().length > 0) {
+    if (kaynak === 'instagram' && paylasimSeckisiTaze()) {
       return NextResponse.rewrite(new URL(`/instagram${request.nextUrl.search}`, request.url))
     }
     return dokunmadanGecir(tarayici?.ad ?? null)
@@ -174,6 +184,8 @@ export async function proxy(request: NextRequest, event: NextFetchEvent) {
     }
     return guvenlikEkle(NextResponse.next(), csp, true)
   }
+
+  if (!KAPILI_SAYFALAR.has(pathname)) return guvenlikEkle(NextResponse.next(), cspSabit(false), true)
 
   // Önce oturum tazelenir: yeni çerezler isteğe yazıldıktan SONRA başlıklar
   // kopyalanır, böylece sayfa aynı istekte yeni oturumu okur.

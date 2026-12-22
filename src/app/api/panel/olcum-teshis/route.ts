@@ -27,10 +27,17 @@ type Olay = {
   product_id: string | null
   value: number | null
   order_id: string | null
-  meta?: { utm_source?: unknown } | null
+  meta?: { utm_source?: unknown; js?: unknown } | null
 }
 
 const GUN = 86400000
+
+/**
+ * Tarayıcı işareti (meta.js) sayfa görüntüleme değildir ve kaynak taşımaz
+ * (22 Ara 2026): oturumun ilk satırı o olunca giriş sayfası listeden düşüyor,
+ * sayfa sayısı da gecelik özetten hep fazla çıkıyordu.
+ */
+const sayfaMi = (o: Olay) => o.event === 'page_view' && Number(o.meta?.js) !== 1
 
 function istanbulGun(iso: string): string {
   return new Date(iso).toLocaleDateString('sv-SE', { timeZone: 'Europe/Istanbul' })
@@ -108,7 +115,7 @@ export async function GET(request: Request) {
       oturumlar.set(o.session_id, s)
     }
     s.olay++
-    if (o.event === 'page_view') s.pv++
+    if (sayfaMi(o)) s.pv++
     if (o.event === 'product_view') s.urun++
     const t = new Date(o.occurred_at).getTime()
     s.ilk = Math.min(s.ilk, t)
@@ -146,9 +153,10 @@ export async function GET(request: Request) {
       gunluk.set(g, d)
     }
     d.olay++
-    d.oturum.add(o.session_id)
+    // Satın alma satırının oturumu 'order:…'; gecelik özet de ziyaretçi saymaz.
+    if (!o.session_id.startsWith('order:')) d.oturum.add(o.session_id)
     d.vid.add(o.visitor_id || o.session_id)
-    if (o.event === 'page_view') d.pv++
+    if (sayfaMi(o)) d.pv++
     if (o.event === 'product_view') d.urun++
     if (o.event === 'purchase') d.siparis++
   }
@@ -189,7 +197,7 @@ export async function GET(request: Request) {
   const cokCihazli = oturumListesi.filter((s) => s.cihaz.includes(','))
   const cokUyeli = oturumListesi.filter((s) => s.uyeSayisi > 1)
 
-  const pvler = olaylar.filter((o) => o.event === 'page_view')
+  const pvler = olaylar.filter(sayfaMi)
 
   // ── Tek hareketlik oturumlar gerçek insan mı? ──
   //

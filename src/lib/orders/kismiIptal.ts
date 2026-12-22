@@ -5,7 +5,10 @@ import { ayniTrGunu, kalemIadePayi, kartOdemesiniGeriVer } from '@/lib/tosla/kar
 import { increaseStock } from '@/lib/trendyol/stockUpdate'
 import { kuyrugaEkle, kuyrugaIsle } from '@/lib/trendyol/stokKuyrugu'
 import { kalemIptalEmail } from '@/lib/emails/templates'
+import { siparisEkiGetir } from '@/lib/emails/siparisEki'
 import { musteriMailiGonder } from '@/lib/emails/musteriMaili'
+import { havaleMi } from './siparisTipi'
+import { geriEklenecekAdet } from './stokEksigi'
 
 /**
  * Sipariş içinden TEK ÜRÜN iptali — kısmi iade (Faz 30).
@@ -19,6 +22,11 @@ import { musteriMailiGonder } from '@/lib/emails/musteriMaili'
  * Kısmi tutar her zaman "iade" yoluyla gider (iptal yalnız tam tutar);
  * Tosla ödeme günü kapanmadan kısmi iadeyi reddederse BB'ye açık bir mesaj
  * döner, hiçbir şey değişmez.
+ *
+ * HAVALE (22 Ara 2026): para kendiliğinden dönmez. Ürün çıkarılır, geri
+ * gönderilecek tutar siparişe borç olarak yazılır (iptal_kalemler,
+ * gonderildi_at boş); panel "Para geri gönderildi" denene kadar hatırlatır
+ * (lib/orders/havaleTakibi · havaleIadeBorclari).
  *
  * ESKİ iyzico SİPARİŞİ (7 Kas 2026 öncesi): iyzico
  * `/payment/refund` ucu SEPET KALEMİ bazında çalışıyor. `payment/detail`
@@ -90,15 +98,14 @@ export async function kalemIptalEt(
   const adet = Number(kalem?.quantity) || 1
 
   // ── 1) Para iadesi ──────────────────────────────────────────────────
-  if (!order.iyzico_payment_id) {
+  const havale = havaleMi(order)
+  if (!order.iyzico_payment_id && !havale) {
     return { ok: false, status: 400, hata: 'Ödeme kaydı yok — iade yapılamaz' }
   }
 
-  let iadeTutari: number
-  let odemeIzi: Record<string, unknown>
-  if (toslaOdemesiMi(order.iyzico_payment_id)) {
-    const kimlik = toslaKimligi()
-    if (!kimlik) return { ok: false, status: 503, hata: 'Kart ödeme bilgileri (Tosla) tanımlı değil — iade yapılamaz' }
+  const toslaMi = toslaOdemesiMi(order.iyzico_payment_id)
+  let iadeTutari = 0
+  if (havale || toslaMi) {
     const brut = (k: any) => (Number(k?.price) || 0) * (Number(k?.quantity) || 1)
     iadeTutari = kalemIadePayi({
       kalemBrut: brut(kalem),
@@ -109,6 +116,14 @@ export async function kalemIptalEt(
     if (!Number.isFinite(iadeTutari) || iadeTutari <= 0) {
       return { ok: false, status: 400, hata: 'İade tutarı hesaplanamadı' }
     }
+  }
+
+  let odemeIzi: Record<string, unknown>
+  if (havale) {
+    odemeIzi = { saglayici: 'havale', gonderildi_at: null }
+  } else if (toslaMi) {
+    const kimlik = toslaKimligi()
+    if (!kimlik) return { ok: false, status: 503, hata: 'Kart ödeme bilgileri (Tosla) tanımlı değil — iade yapılamaz' }
     try {
       const g = await kartOdemesiniGeriVer(kimlik, order, { tutarTl: iadeTutari })
       odemeIzi = { saglayici: 'tosla', yol: g.yol, ...(g.zaten ? { zaten: true } : {}) }
@@ -157,16 +172,22 @@ export async function kalemIptalEt(
   }
 
   // ── 2) Stok geri ────────────────────────────────────────────────────
+  // Satılırken stokta olmayan adet geri eklenmez (lib/orders/stokEksigi).
+  const geriEklenen = geriEklenecekAdet(order, productId, adet)
   try {
-    await increaseStock(productId, adet)
+    if (geriEklenen > 0) await increaseStock(productId, geriEklenen)
   } catch (e: any) {
     // Para iade edildi; stok geri eklenemezse siparişi yine güncelleriz ama
     // panelde iz kalır. Sessizce yutmak, envanteri sessizce bozmak olurdu.
     console.error('[kısmi-iptal] yerel stok geri eklenemedi:', productId, e?.message)
   }
+  const oncekiIptaller = ((order.metadata as any)?.iptal_kalemler ?? []) as unknown[]
   try {
-    await kuyrugaEkle({ orderId, items: [{ productId, quantity: adet }], yon: 'iade' })
-    await kuyrugaIsle()
+    // Siparişin kendi satırlarıyla ve önceki kalem iptalleriyle çakışmayan sıra.
+    if (geriEklenen > 0) {
+      await kuyrugaEkle({ orderId, items: [{ productId, quantity: geriEklenen }], yon: 'iade', ilkSira: 1000 + oncekiIptaller.length })
+      await kuyrugaIsle()
+    }
   } catch (e: any) {
     console.error('[kısmi-iptal] Trendyol kuyruğu:', e?.message)
   }
@@ -174,10 +195,11 @@ export async function kalemIptalEt(
   // ── 3) Sipariş kaydı ────────────────────────────────────────────────
   const kalan = kalemler.filter((_, i) => i !== indeks)
   const yeniToplam = Math.round((Number(order.total || 0) - iadeTutari) * 100) / 100
-  const mevcutMeta = (order.metadata as Record<string, unknown>) ?? {}
-  const iptaller = Array.isArray((mevcutMeta as any).iptal_kalemler)
-    ? [...(mevcutMeta as any).iptal_kalemler]
-    : []
+  // Para ve stok adımları saniyeler sürüyor: kayıt yazmadan hemen önce yeniden
+  // okunur ki arada konan posta damgası ya da iç not silinmesin (22 Ara 2026).
+  const { data: son } = await supabase.from('orders').select('metadata').eq('id', orderId).maybeSingle()
+  const mevcutMeta = ((son ?? order).metadata as Record<string, unknown>) ?? {}
+  const iptaller = [...oncekiIptaller]
   iptaller.push({
     productId,
     ad: kalem?.name ?? null,
@@ -201,10 +223,13 @@ export async function kalemIptalEt(
   // ── 4) Müşteri bilgilendirmesi ──────────────────────────────────────
   let mailGonderildi = false
   try {
-    const { subject, html } = kalemIptalEmail(
-      { ...(order as any), total: Math.max(0, yeniToplam) },
-      { ad: kalem?.name ?? 'Ürün', adet, iadeTutari, sebep: sebep ?? null }
-    )
+    const guncel = { ...order, items: kalan, total: Math.max(0, yeniToplam) }
+    const { subject, html } = kalemIptalEmail(guncel, await siparisEkiGetir(guncel), {
+      ad: kalem?.name ?? 'Ürün',
+      adet,
+      iadeTutari,
+      sebep: sebep ?? null,
+    })
     const gonderim = await musteriMailiGonder({
       eposta: order.guest_email,
       orderNumber: order.order_number,

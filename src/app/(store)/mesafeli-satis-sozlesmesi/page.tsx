@@ -6,10 +6,12 @@ import {
   GERI_ODEME_GUN,
   HAKEM_HEYETI_SINIRI_TL,
   HAKEM_HEYETI_YILI,
+  SOZLESME_KOPYASI,
   SOZLESME_YOLLARI,
 } from '@/lib/legal/sozlesme'
 import { ORG_EMAIL, sayfaUstVerisi } from '@/lib/seo'
 import { HAZIRLIK_LABEL, TASIMA_LABEL } from '@/lib/shipping'
+import { IADE_TASIYICI_LISTESI } from '@/lib/shipping/firmalar'
 import SaticiKunyesi from '@/components/store/SaticiKunyesi'
 import { kunyeGetir } from '@/lib/legal/veriSorumlusu'
 import { createServiceClient } from '@/lib/supabase/service'
@@ -20,7 +22,7 @@ export const metadata: Metadata = sayfaUstVerisi({
   aciklama: 'Satıcı ve alıcı bilgileri, sipariş konusu, ödeme, teslimat ve cayma hakkı koşullarını içeren mesafeli satış sözleşmesi.',
   yol: '/mesafeli-satis-sozlesmesi',
 })
-export const dynamic = 'force-dynamic'
+export const revalidate = 86400
 
 export default async function MesafeliSatisSozlesmesiPage() {
   // Satıcı bilgileri tek kaynaktan (panel → Site Metinleri künyesi).
@@ -57,9 +59,10 @@ export default async function MesafeliSatisSozlesmesiPage() {
       <h2>3. Ürün Bilgileri</h2>
       <p>
         Satışa konu ürünlerin cinsi, miktarı, fiyatı ve temel nitelikleri sipariş onay
-        sayfasında ve e-posta ile gönderilen sipariş özetinde belirtilmiştir. Ürün görselleri
-        temsilidir; renk, boyut gibi özelliklerde ekran farklılıklarından kaynaklanan küçük
-        sapmalar olabilir.
+        sayfasında ve e-posta ile gönderilen sipariş özetinde belirtilmiştir. Fotoğraflar
+        satılan ürünü gösterir; ekran farklılıklarından kaynaklanan küçük renk ve boyut
+        sapmaları olabilir. Yapay zekâ ile üretilen görseller, görselin üzerinde ayrıca
+        belirtilir.
       </p>
 
       <h2>4. Fiyat ve Ödeme</h2>
@@ -83,7 +86,13 @@ export default async function MesafeliSatisSozlesmesiPage() {
           ulaştığında onaylanır. Ödemesi iki gün içinde ulaşmayan siparişi SATICI iptal edebilir.
         </li>
       </ul>
-      <p>SATICI, sipariş onaylanmadan önce fiyat değişikliği yapma hakkını saklı tutar.</p>
+      {/* 22 Ara 2026 · ESASA İLİŞKİN: "sipariş onaylanmadan önce fiyat değişikliği yapma
+          hakkı" cümlesi kalktı. Havalede sipariş para ulaşınca onaylandığı için, para
+          yoldayken fiyat artırılabilir anlamı çıkıyordu (haksız şart). */}
+      <p>
+        Sipariş verildiği anda ekranda gösterilen toplam tutar geçerlidir; SATICI, verilmiş
+        siparişin fiyatını değiştirmez.
+      </p>
 
       <h2>5. Teslimat</h2>
       <ul>
@@ -109,7 +118,10 @@ export default async function MesafeliSatisSozlesmesiPage() {
       <p>Cayma hakkının kullanılmasına ilişkin esaslar:</p>
       <ul>
         <li>
-          ALICI, Hesabım → Siparişlerim ekranından iade talebi oluşturabilir,{' '}
+          ALICI, üye olmadan{' '}
+          <Link prefetch={false} href="/kargo-takip">kargo takip sayfasından</Link> (sipariş numarası ve
+          e-posta adresiyle) ya da üyeyse Hesabım → Siparişlerim ekranından iade talebi
+          oluşturabilir,{' '}
           <Link prefetch={false} href={SOZLESME_YOLLARI.caymaFormu}>örnek cayma formunu</Link> gönderebilir
           ya da açık bir cayma beyanını {ORG_EMAIL} adresine iletebilir. Form kullanmak
           zorunlu değildir; talep SATICI'ya ulaştığında derhâl teyit bildirimi gönderilir.
@@ -119,8 +131,10 @@ export default async function MesafeliSatisSozlesmesiPage() {
           içinde ürünü SATICI'ya geri gönderir (Yönetmelik m.13/1).
         </li>
         <li>
-          <strong>İade kargo ücreti SATICI'ya aittir.</strong> Yönetmelikte tüketiciye iade
-          masrafı yükleyen hüküm bulunmamaktadır.
+          <strong>İade kargo ücreti SATICI'ya aittir.</strong> İade gönderisi için{' '}
+          {IADE_TASIYICI_LISTESI} kullanılır; hangisinin kullanılacağı ve iade kodu, talep
+          onaylandığında e-posta ile bildirilir. ALICI'nın bulunduğu yerde bu firmanın şubesi
+          yoksa ürün, ek ücret alınmadan adresinden aldırılır.
         </li>
         <li>
           ALICI, ürünü işleyişine, teknik özelliklerine ve kullanım talimatlarına uygun
@@ -144,7 +158,7 @@ export default async function MesafeliSatisSozlesmesiPage() {
         <li>
           <strong>m.15/1(b)</strong> — ALICI'nın istekleri veya kişisel ihtiyaçları
           doğrultusunda hazırlanan ürünler (isim/harf/tarih yazdırılan ya da özel ölçüye
-          göre üretilen ürünler).
+          göre üretilen ürünler; hazır harf kolye ve küpeler bu gruba girmez).
         </li>
       </ul>
       <p>
@@ -172,7 +186,7 @@ export default async function MesafeliSatisSozlesmesiPage() {
           __html: surumBloguHtml(
             MESAFELI_SURUMU,
             { surum: surumSatiri.mesafeli_surum, yururluk: surumSatiri.mesafeli_yururluk },
-            'Siparişinizi onayladığınız anda geçerli olan sözleşme sürümü siparişinize kaydedilir.'
+            `Siparişinizi onayladığınız anda geçerli olan sözleşme sürümü siparişinize kaydedilir. Bu sürümün <a href="${SOZLESME_KOPYASI}">değişmeyen kopyasını</a> dilediğiniz zaman açabilirsiniz.`
           ),
         }}
       />

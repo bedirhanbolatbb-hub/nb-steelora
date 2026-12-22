@@ -62,6 +62,20 @@ export function herkeseIndirimMi(s: IndirimSatiri): boolean {
   return (Number(s.discount_value) || 0) > 0
 }
 
+/**
+ * Koşulu olan ama fiyatı yine de düşüren otomatik indirim (üyelere, ilk
+ * siparişe, sepet tutarına…). Kural şartlı indirimleri de kapsıyor; "önceki
+ * fiyat"a etkisi hukukçuyla netleşmediği için panelde yasak değil UYARI üretir.
+ */
+export function kosulluIndirimMi(s: IndirimSatiri): boolean {
+  return (
+    ['cart_discount', 'item_discount'].includes(String(s.type ?? '')) &&
+    !s.requires_code &&
+    (Number(s.discount_value) || 0) > 0 &&
+    !herkeseIndirimMi(s)
+  )
+}
+
 /** Verilen anı İstanbul'un SONRAKİ gece yarısına yuvarlar (an tam gece yarısıysa bir sonrakine). */
 export function sonrakiGeceYarisi(an: Date): Date {
   const yerel = new Date(an.getTime() + TR_OFSET_MS)
@@ -96,7 +110,9 @@ export type OnGunCakismasi = {
 export function onGunCakismasi(
   baslangic: Date | string,
   satirlar: IndirimSatiri[],
-  haric?: string | null
+  haric?: string | null,
+  /** Pencerede aranan indirim türü; varsayılan herkese açık olanlar. */
+  sayilir: (s: IndirimSatiri) => boolean = herkeseIndirimMi
 ): OnGunCakismasi | null {
   const s = new Date(baslangic).getTime()
   if (!Number.isFinite(s)) return null
@@ -107,7 +123,7 @@ export function onGunCakismasi(
   for (const r of satirlar) {
     if (haric && r.id === haric) continue
     if (r.is_active === false) continue
-    if (!herkeseIndirimMi(r)) continue
+    if (!sayilir(r)) continue
     const bas = r.starts_at ? new Date(r.starts_at).getTime() : -Infinity
     const bit = r.ends_at ? new Date(r.ends_at).getTime() : Infinity
     // Dönem [bas, bit] ile pencere [pencereBas, s) kesişiyor mu?

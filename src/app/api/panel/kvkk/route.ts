@@ -135,7 +135,7 @@ export async function POST(request: Request) {
 
   const { error } = await supabase
     .from('analytics_events')
-    .update({ visitor_id: null })
+    .update({ visitor_id: null, user_id: null })
     .eq('visitor_id', visitorId)
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
 

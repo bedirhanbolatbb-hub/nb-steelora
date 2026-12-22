@@ -21,7 +21,7 @@ import {
 } from '@/lib/tosla/kartOdemesi'
 import { toslaOdemeSayfasiMi } from '@/lib/tosla/ortak'
 import { kaynakGrubu } from '@/lib/analytics/kaynak'
-import { odemeCevabi, sssTamami } from '@/lib/legal/sss'
+import { guvenCevabi, odemeCevabi, sssTamami } from '@/lib/legal/sss'
 
 let gecti = 0
 let kaldi = 0
@@ -221,8 +221,9 @@ console.log('site metinleri')
 esit('Tosla dönüşü trafik kaynağı sayılmaz', kaynakGrubu('entegrasyon.tosla.com'), 'ic')
 esit('SSS: kart kapalıyken havale metni', odemeCevabi(false).startsWith('Şu an ödemeler havale/EFT ile'), true)
 esit('SSS: kart açıkken iki yol', odemeCevabi(true).startsWith('Kartla ya da havale/EFT ile'), true)
-// 24 Kas 2026'da ödeme sorusunun ardına taksit sorusu eklendi; liste bu ikisiyle biter.
-esit('SSS listesi ödeme ve taksit sorusuyla biter', sssTamami(true).slice(-2).map((s) => s.soru), ['Nasıl ödeme yapabilirim?', 'Taksit ya da kapıda ödeme var mı?'])
+// Ödeme sorusunun ardından taksit (24 Kas 2026) ve güven sorusu (22 Ara 2026) gelir.
+esit('SSS listesi ödeme, taksit ve güven sorusuyla biter', sssTamami(true).slice(-3).map((s) => s.soru), ['Nasıl ödeme yapabilirim?', 'Taksit ya da kapıda ödeme var mı?', 'Bu mağazaya nasıl güvenebilirim?'])
+esit('güven cevabı: puan yoksa ve kart kapalıysa cümleleri yazılmaz', /Trendyol|3D Secure|null|false/.test(guvenCevabi(false, null)), false)
 
 console.log(`\n${gecti} geçti, ${kaldi} kaldı`)
 if (kaldi > 0) process.exit(1)

@@ -4,6 +4,7 @@ import LegalPageLayout from '@/components/store/LegalPageLayout'
 import { getSiteContent } from '@/lib/supabase/content'
 import { AYIP_ISPAT_AY, AYIP_ZAMANASIMI_YIL, AZAMI_TESLIM_GUN, BANKA_YANSIMA_LABEL, CAYMA_SURESI_GUN, GERI_GONDERME_GUN, GERI_ODEME_GUN, HAKEM_HEYETI_SINIRI_TL, HAKEM_HEYETI_YILI, ONARIM_DEGISIM_IS_GUNU, SOZLESME_YOLLARI } from '@/lib/legal/sozlesme'
 import { FREE_SHIPPING_LABEL, HAZIRLIK_LABEL, TASIMA_LABEL, TESLIM_CUMLESI } from '@/lib/shipping'
+import { IADE_TASIYICI_LISTESI } from '@/lib/shipping/firmalar'
 import { ORG_EMAIL, sayfaUstVerisi } from '@/lib/seo'
 import { WHATSAPP_URL } from '@/lib/contact'
 
@@ -12,7 +13,7 @@ export const metadata: Metadata = sayfaUstVerisi({
   aciklama: 'Ücretsiz kargo, hazırlık ve taşıma süreleri, 14 gün cayma (iade) hakkı, iade ve değişim adımları.',
   yol: '/kargo-ve-iade',
 })
-export const dynamic = 'force-dynamic'
+export const revalidate = 86400
 
 /**
  * Kargo ve iade sayfası — Faz 20'de yeniden yazıldı.
@@ -40,8 +41,7 @@ export default async function KargoVeIadePage() {
       {/* İki süre ART ARDA işler; tek bir toplam gibi okunmasın diye tablodan
           önce açıkça yazılır (Faz 11F kapanış — yeni vaat değil, netleşme). */}
       <p>
-        <strong>{TESLIM_CUMLESI}</strong> İki süre art arda işler: hazırlık biter, kargo
-        oradan devralır.
+        <strong>{TESLIM_CUMLESI}</strong> Bu iki süre birbirini izler.
       </p>
 
       {/* 24 Kas 2026 tasarım denetimi: üç sütunlu tablo 390 px'te ekrandan
@@ -54,7 +54,7 @@ export default async function KargoVeIadePage() {
           [
             'Kargo taşıma süresi',
             TASIMA_LABEL,
-            'Kargoya verildikten SONRA başlar; hazırlık süresine eklenir.',
+            'Kargoya verildikten sonra başlar, hazırlık süresine eklenir.',
           ],
           ['Yasal azami süre', `${AZAMI_TESLIM_GUN} gün`, 'Aşılırsa sözleşmeyi feshedebilirsiniz.'],
           ['Takip', 'E-posta ile', 'Takip numarası hazır olunca gönderilir.'],
@@ -81,11 +81,14 @@ export default async function KargoVeIadePage() {
           MSY m.9/2; iade süresi sozlesme.ts'ten. */}
       <h2>Sipariş İptali</h2>
       <p>
-        Siparişiniz kargoya verilmeden önce iptal etmek isterseniz {ORG_EMAIL} adresine ya da{' '}
+        Siparişinizi kargoya verilmeden önce iptal etmek isterseniz{' '}
+        <Link prefetch={false} href="/kargo-takip">kargo takip sayfasında</Link> sipariş numaranız ve
+        e-posta adresinizle sorgulayıp &quot;İptal talebi oluştur&quot; düğmesine basın; üyeyseniz
+        Hesabım → Siparişlerim ekranını da kullanabilirsiniz. Dilerseniz {ORG_EMAIL} adresine ya da{' '}
         <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer">
           WhatsApp hattımıza
         </a>{' '}
-        sipariş numaranızla yazmanız yeterlidir; gerekçe göstermeniz gerekmez. Talebinizi
+        sipariş numaranızla yazmanız da yeterlidir; gerekçe göstermeniz gerekmez. Talebinizi
         aldığımızı size bildiririz ve siparişiniz kargoya verilmez. Ödeme yaptıysanız tahsil
         edilen tutarın tamamı, talebinizin bize ulaştığı tarihten itibaren en geç{' '}
         <strong>{GERI_ODEME_GUN} gün</strong> içinde ödeme yaptığınız yönteme tek seferde iade
@@ -110,7 +113,7 @@ export default async function KargoVeIadePage() {
       </p>
       <p>
         <strong>Ürünü geri gönderme.</strong> Cayma bildiriminizi gönderdiğiniz tarihten
-        itibaren <strong>{GERI_GONDERME_GUN} gün</strong> içinde ürünü bize ulaştırın.
+        itibaren <strong>{GERI_GONDERME_GUN} gün</strong> içinde ürünü bildirdiğimiz kargoya verin.
         Ürünü, işleyişini ve özelliklerini anlamak için makul ölçüde inceleyebilirsiniz;
         bu incelemeden doğan değişikliklerden sorumlu tutulmazsınız.{' '}
         <strong>Ambalajı açmanız cayma hakkınızı ortadan kaldırmaz.</strong>
@@ -120,15 +123,15 @@ export default async function KargoVeIadePage() {
         {iadeFirmasi ? (
           <>İade gönderileriniz <strong>{iadeFirmasi}</strong> ile yapılır; kargo firmasını ve iade kodunu talebiniz onaylandığında e-posta ile bildiririz.</>
         ) : (
-          <>Talebiniz onaylandığında kullanacağınız kargo firmasını ve iade kodunu e-posta ile bildiririz. İade ücretini hiçbir hâlde sizden talep etmeyiz.</>
+          <>İade gönderiniz için {IADE_TASIYICI_LISTESI} kullanılır; hangisiyle göndereceğinizi ve iade kodunu talebiniz onaylandığında e-posta ile bildiririz. Bulunduğunuz yerde şubesi yoksa ürünü ek ücret almadan adresinizden aldırırız.</>
         )}
       </p>
       <p>
         <strong>Geri ödeme.</strong> Ürünü iade kargosuna teslim ettiğiniz tarihten itibaren
-        en geç <strong>{GERI_ODEME_GUN} gün</strong> içinde iade işlemini başlatırız; varsa
-        teslimat masrafları dâhil tahsil edilen tüm tutar, ödeme yaptığınız yönteme tek
-        seferde iade edilir. Kredi kartı ile ödediyseniz bankanız, bize ulaşan tutarı
-        kullanılabilir limitinize tek seferde eklemekle yükümlüdür;{' '}
+        en geç <strong>{GERI_ODEME_GUN} gün</strong> içinde, varsa teslimat masrafları dâhil
+        tahsil edilen tüm tutarı ödeme yaptığınız yönteme tek seferde iade ederiz. Kredi
+        kartı ile ödediyseniz bankanız, kendisine ulaşan tutarı kullanılabilir limitinize
+        tek seferde eklemekle yükümlüdür;{' '}
         <strong>kartınıza yansıması bankanıza bağlı olarak {BANKA_YANSIMA_LABEL} sürebilir</strong> ve
         bu süre bizim kontrolümüzde değildir. Havale/EFT ile ödediyseniz tutar, ödemeyi
         gönderdiğiniz hesaba havale ile iade edilir.
@@ -149,8 +152,9 @@ export default async function KargoVeIadePage() {
         </li>
       </ul>
       <p>
-        Küpe ve piercing dâhil diğer tüm ürünlerde ambalajı açmanız iade hakkınızı
-        etkilemez.
+        Harf kolye ve harf küpelerimiz hazır üründür, kişiye özel sayılmaz; iade
+        edebilirsiniz. Küpe ve piercing dâhil diğer tüm ürünlerde ambalajı açmanız
+        iade hakkınızı etkilemez.
       </p>
 
       <h2>Değişim</h2>

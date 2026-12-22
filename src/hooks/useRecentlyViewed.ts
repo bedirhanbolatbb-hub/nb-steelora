@@ -1,5 +1,6 @@
 import { create } from 'zustand'
-import { persist } from 'zustand/middleware'
+import { createJSONStorage, persist } from 'zustand/middleware'
+import { guvenliDepo } from '@/lib/depo'
 
 interface RecentlyViewedStore {
   items: string[]
@@ -17,6 +18,6 @@ export const useRecentlyViewed = create<RecentlyViewedStore>()(
       },
       clear: () => set({ items: [] }),
     }),
-    { name: 'nb-steelora-recently-viewed' }
+    { name: 'nb-steelora-recently-viewed', storage: createJSONStorage(() => guvenliDepo) }
   )
 )

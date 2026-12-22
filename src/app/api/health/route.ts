@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { createServiceClient } from '@/lib/supabase/service'
+import { kargonomiKontrol, resendKontrol, type Kontrol } from './disServisler'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 30
@@ -22,8 +23,6 @@ export const maxDuration = 30
  */
 
 const SYNC_UYARI_SAAT = 26 // günlük cron 09:00; 26 saat = bir tur kaçırılmış
-
-type Kontrol = { ad: string; ok: boolean; not?: string }
 
 async function dbKontrol(): Promise<{ kontrol: Kontrol; syncYasiSaat: number | null; syncDurum: string | null }> {
   try {
@@ -52,43 +51,6 @@ async function dbKontrol(): Promise<{ kontrol: Kontrol; syncYasiSaat: number | n
     }
   } catch (e: any) {
     return { kontrol: { ad: 'veritabani', ok: false, not: e?.message }, syncYasiSaat: null, syncDurum: null }
-  }
-}
-
-async function kargonomiKontrol(): Promise<Kontrol> {
-  const token = process.env.KARGONOMI_TOKEN || ''
-  if (!token) return { ad: 'kargonomi', ok: false, not: 'token tanımsız' }
-  try {
-    // Yan etkisiz GET; yetkiyi de doğrular. Gönderi uçlarına DOKUNULMAZ
-    // (/shipments POST kredi harcar).
-    const res = await fetch('https://app.kargonomi.com.tr/api/v1/user/credit', {
-      headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
-      cache: 'no-store',
-      signal: AbortSignal.timeout(8000),
-    })
-    return { ad: 'kargonomi', ok: res.ok, not: res.ok ? undefined : `HTTP ${res.status}` }
-  } catch (e: any) {
-    return { ad: 'kargonomi', ok: false, not: e?.name === 'TimeoutError' ? 'zaman aşımı' : e?.message }
-  }
-}
-
-async function resendKontrol(): Promise<Kontrol> {
-  const key = process.env.RESEND_API_KEY || ''
-  if (!key) return { ad: 'resend', ok: false, not: 'anahtar tanımsız' }
-  try {
-    const res = await fetch('https://api.resend.com/domains', {
-      headers: { Authorization: `Bearer ${key}` },
-      cache: 'no-store',
-      signal: AbortSignal.timeout(8000),
-    })
-    // 401/403: anahtar "yalnız gönderim" kapsamlı olabilir — bu bir arıza
-    // DEĞİLDİR, mail gönderimi çalışmaya devam eder. Ayrı işaretlenir.
-    if (res.status === 401 || res.status === 403) {
-      return { ad: 'resend', ok: true, not: 'anahtar yalnız gönderim kapsamlı (arıza değil)' }
-    }
-    return { ad: 'resend', ok: res.ok, not: res.ok ? undefined : `HTTP ${res.status}` }
-  } catch (e: any) {
-    return { ad: 'resend', ok: false, not: e?.name === 'TimeoutError' ? 'zaman aşımı' : e?.message }
   }
 }
 

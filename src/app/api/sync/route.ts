@@ -2,6 +2,8 @@ import { NextResponse, after } from 'next/server'
 import { indexNowBildir } from '@/lib/indexnow'
 import { SITE_URL } from '@/lib/seo'
 import { gonderileriYokla } from '@/lib/shipping/yoklama'
+import { kartSupurgesiniBaslat } from '@/lib/odeme/kartSupurgesi'
+import { stokKuyrugunuIsle } from '@/lib/odeme/odemeSonrasi'
 import { adminIstegiMi, cronIstegiMi } from '@/lib/admin/requireAdmin'
 import { revalidatePath } from 'next/cache'
 import {
@@ -13,6 +15,7 @@ import {
   startRun,
 } from '@/lib/trendyol/syncRun'
 import { HEDEFLI_TAZELEME_SINIRI, urunleriTazele, vitriniYenile } from '@/lib/cache/vitrin'
+import { kardesSluglar } from '@/lib/catalog/variantGroup'
 
 export const maxDuration = 60
 
@@ -58,7 +61,10 @@ async function runSync() {
       // pasife çekme ya da çok sayıda değişiklikte bütün vitrin.
       const sluglar = result.vitrinSluglari ?? []
       if (!result.tamTazeleme && sluglar.length > 0 && sluglar.length <= HEDEFLI_TAZELEME_SINIRI) {
-        after(() => urunleriTazele(sluglar))
+        // Fiyatı ya da "stokta var mı"sı değişen ölçünün kardeş sayfaları da.
+        after(async () =>
+          urunleriTazele([...new Set([...sluglar, ...(await kardesSluglar(result.degisenSluglar))])], result.degisenSluglar)
+        )
       } else {
         after(vitriniYenile)
       }
@@ -148,6 +154,10 @@ export async function POST(request: Request) {
 export async function GET(request: Request) {
   // Vercel cron bu yoldan gelir: koşunun tamamı burada işlenir.
   if (cronIstegiMi(request)) {
+    kartSupurgesiniBaslat('[sync]')
+    // Trendyol'a yazılamamış satış önce yazılır; yoksa senkron düşmemiş adedi
+    // geri getirir ve son parça iki kanalda birden satılabilir.
+    await stokKuyrugunuIsle('[sync]')
     try {
       return await runSync()
     } catch (error: any) {

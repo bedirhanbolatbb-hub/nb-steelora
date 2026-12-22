@@ -59,24 +59,33 @@ hepsi ziyaretçi olarak yazılıyordu.
 
 | Kusur | Çözüm |
 |---|---|
-| Çok gezen robotlar | `lib/analytics/makine.ts` — kimliğe değil DAVRANIŞA bakar: günde 80+ farklı sayfa, ya da 30+ hareket ve dakikada 10+ hareket. Satır SİLİNMEZ, sayılmaz; geçmiş günler de düzelir |
-| Tek sayfalık robotlar | `components/store/TarayiciDogrula.tsx` — gerçek tarayıcılar oturum başına bir kez kendini işaretler; panelde "Gerçek tarayıcı" kartı |
+| Çok gezen robotlar | `lib/analytics/makine.ts` — kimliğe değil DAVRANIŞA bakar: günde 80+ farklı sayfa, ya da 30+ sayfa hareketi ve dakikada 10+ (arama, sepet ve favori hıza girmez — 22 Ara 2026). Satır SİLİNMEZ, sayılmaz; geçmiş günler de düzelir |
+| Tek sayfalık robotlar | `components/store/TarayiciDogrula.tsx` — gerçek tarayıcılar oturum başına bir kez kendini işaretler; panelde "Yeni açılış" kartı (22 Ara 2026'ya kadar adı "Gerçek tarayıcı") |
 | Mailin 1.000 satır sınırı | Gecelik özet artık sayfalayarak okuyor |
 | İki farklı ziyaretçi tanımı | Tek tanım; mail ile panel aynı sayıyı yazar |
 | "%99 doğrudan" | Kaynak artık SAYFA değil ZİYARETÇİ sayar; her oturum girdiği ilk dış kaynakla bir kez |
 | Kampanya ayrımı yok | `utm_source` etiketi taşınıyor; bağlantıyı etiketleyince kaynağı tahmin etmeye gerek kalmıyor |
-| Kendi trafiğimiz | Panel oturumu açık tarayıcı sayılmaz; diğer cihazlar için `/api/olcum-tercihi?durum=kapali` |
+| Kendi trafiğimiz | Panele bir kez girilen tarayıcı bir yıl sayılmaz (22 Ara 2026; önceden yalnız oturum açıkken); diğer cihazlar için `/api/olcum-tercihi?durum=kapali`. Instagram uygulamasının içindeki tarayıcının çerezleri ayrıdır, adres orada da bir kez açılır |
+| Kendi deneme siparişlerimiz | Ölçümü kapalı cihazdan verilen sipariş `metadata.deneme` ile işaretlenir, satın alma ve ciro sayılmaz (22 Ara 2026) |
 
 ## Sayıların anlamı
 
 - **Günlük tekil ziyaretçi** — çerezsiz sayım. Aynı kişi aynı gün kaç kez
   gelirse gelsin bir, ertesi gün yeniden sayılır. Haftalık toplam, günlük
   sayıların toplamıdır; "kaç farklı kişi" değildir.
-- **Gerçek tarayıcı** — JavaScript çalıştırdığı doğrulanan ziyaretçi. İhtiyatlı
-  sayıdır: reklam engelleyici kullanan gerçek müşteri de doğrulanamayabilir.
-  **Gerçek ziyaretçi sayısı bu ikisinin arasındadır.** Doğrulama 13 Eylül'de
-  başladı; öncesi için kart "—" gösterir, uydurma sayı basılmaz.
-- **Tek sayfada ayrılan** — tek hareket yapıp çıkanların oranı.
+- **Yeni açılış** — siteyi o gün yeni açan ziyaretçi. 14 Kasım'dan beri sayfa
+  görüntüleme de tarayıcıda yazıldığı için günlük tekil ziyaretçiyle arasındaki
+  fark robot değildir: gece yarısını geçen, bağlantısı değişen ya da açık kalmış
+  sekmesine dönen kişilerdir. Daha eski dönemlerde fark robotları da içerir.
+  İşaret 13 Eylül'de başladı; öncesi için kart "—" gösterir, uydurma sayı basılmaz.
+- **Tek sayfada ayrılan** — ikinci sayfaya geçmeyen, arama, sepet ya da favori de
+  kullanmayan ziyaretçilerin oranı.
+- **Nereden geldi, nereye kadar ilerledi** (22 Ara 2026) — KİŞİ sayar: aynı kişi
+  bir adımı kaç kez yaparsa yapsın bir. "Sipariş verdi", teşekkür sayfasına
+  ulaşan kişidir; ödemesi beklenen havale siparişi de girer. Altındaki "Dönüşüm
+  hunisi" ise hareket sayar.
+- **Yarım kalan sepetler** (22 Ara 2026) — sepetinde ürün kalıp sipariş vermeyen
+  kişiler. Son 30 dakikada hareketi olanlar girmez; tutar indirimsiz fiyatladır.
 - **Ölçüm sağlığı** — panelin en üstünde: bu dönemde ne kadar robot trafiği
   ayıklandı, sayılar ne kadar güvenilir.
 
@@ -90,8 +99,9 @@ https://www.nbsteelora.com/urunler?utm_source=instagram&utm_medium=profil
 https://www.nbsteelora.com/urunler?utm_source=instagram&utm_medium=hikaye
 ```
 
-`utm_source` değeri panelde kaynak olarak görünür. Alan adı yazımı kullanılırsa
-(instagram, google, facebook) doğru gruba düşer.
+`utm_source` değeri panelde kaynak olarak görünür. Bilinen adlar (instagram, ig,
+facebook, google, tiktok, pinterest, whatsapp, chatgpt …) doğru gruba düşer ve
+alan adıyla aynı satırda toplanır; liste `lib/analytics/kaynak.ts`.
 
 ## Ne yapılmadı
 

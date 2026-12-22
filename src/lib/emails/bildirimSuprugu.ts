@@ -1,119 +1,111 @@
 import { createServiceClient } from '@/lib/supabase/service'
-import { adminNewOrderEmail } from './templates'
-import { sendMail } from './send'
+import { havaleMi, type SiparisSatiri } from '@/lib/orders/siparisTipi'
+import { siparisiIlerlet } from '@/lib/orders/otomatikDurum'
 import { bildirimAdresi } from './bildirim'
+import { musteriMailiEngeli } from './musteriMaili'
+import { iptalPostasiGerekli, siparisPostasiGonder } from './siparisPostasi'
+import { yoneticiyeSiparisBildir } from './yoneticiBildirimi'
 
 /**
- * Yönetici bildirimi emniyet ağı (Faz 29).
+ * Sipariş postalarının emniyet ağı (Faz 29, müşteri turu 22 Ara 2026).
  *
  * İlk gerçek siparişte bildirim maili kayboldu ve BB siparişten haberdar
- * olmadı. Bildirimin ödeme callback'inin son adımı olması yapısal bir
+ * olmadı. Bildirimin ödeme dönüşünün son adımı olması yapısal bir
  * kırılganlıktı: o zincirde herhangi bir yerde süre dolarsa kaybolan tam
  * olarak son adım oluyor.
  *
- * Callback artık gönderimi siparişe DAMGALIYOR. Burası damgasız kalanları
- * bulup gönderiyor — yani bildirim, callback'in tamamlanmasına bağlı olmaktan
- * çıkıyor. Gecelik sağlık işinden çağrılır.
+ * Her gönderim siparişe damgalanır (lib/emails/damga). Burası damgasız
+ * kalanları bulup AYNI postayı gönderir; gecelik sağlık işinden çağrılır.
+ * Yeni bir posta türü değildir, yeni bir zamanda gönderim de değildir: posta
+ * sağlayıcı o an düştüğü için hiç gitmemiş olanlar tamamlanır.
  */
+
+/**
+ * Müşteri turu yalnız bu andan sonra verilen siparişlere bakar. Daha eskilerde
+ * elle ilerletilen siparişin postası gitmiş ama damgası yok; onlara ikinci kez
+ * yazılmasın.
+ */
+const MUSTERI_TURU_BASLANGIC = Date.parse('2026-12-23T00:00:00+03:00')
+
+const YONETICI_PENCERESI_SAAT = 48
+const MUSTERI_PENCERESI_SAAT = 7 * 24
+/** Yanıttan sonra (after) gönderilmekte olan postayla yarışmasın. */
+const TAZE_DK = 10
 
 export type SuprukSonucu = {
   bakilan: number
-  gonderilen: number
+  /** Yeniden gönderilen yönetici bildirimleri (sipariş no). */
+  yonetici: string[]
+  /** Yeniden gönderilen müşteri postaları ("NBS-… · onay"). */
+  musteri: string[]
   hata: number
-  siparisler: string[]
 }
 
-/** Bu tür daha önce damgalandı mı? */
-export async function bildirimDamgasi(orderId: string, tur: string): Promise<string | null> {
-  try {
-    const supabase = createServiceClient()
-    const { data } = await supabase.from('orders').select('metadata').eq('id', orderId).maybeSingle()
-    const d = (data?.metadata as any)?.bildirim?.[tur]
-    return typeof d === 'string' ? d : null
-  } catch {
-    // Okunamazsa "damgasız" varsayılır: iki mail, hiç mail olmamasından iyidir.
-    return null
-  }
+type Satir = SiparisSatiri & { id: string; status: string; created_at: string; updated_at: string | null }
+
+/** Bu siparişte gitmiş olması gerekirken damgası olmayan müşteri postaları. */
+export function eksikPostalar(o: SiparisSatiri): ('havale_talimati' | 'onay' | 'kargo' | 'teslimat' | 'iptal')[] {
+  const damga = o.metadata?.bildirim ?? {}
+  if (o.status === 'pending') return havaleMi(o) && !damga.havale_talimati ? ['havale_talimati'] : []
+  if (o.status === 'cancelled') return !damga.iptal && iptalPostasiGerekli(o) ? ['iptal'] : []
+  if (!['paid', 'preparing', 'shipped', 'delivered'].includes(String(o.status))) return []
+  const eksik: ('onay' | 'kargo' | 'teslimat')[] = []
+  if (!damga.onay) eksik.push('onay')
+  if (o.status === 'shipped' && o.tracking_number && !damga.kargo) eksik.push('kargo')
+  if (o.status === 'delivered' && !damga.teslimat && !o.review_invite_sent_at) eksik.push('teslimat')
+  return eksik
 }
 
-/** Gönderim damgası — orders.metadata.bildirim.<tur> = ISO zaman. */
-export async function bildirimDamgala(
-  orderId: string,
-  tur: string,
-  resendId?: string | null
-): Promise<void> {
-  try {
-    const supabase = createServiceClient()
-    const { data } = await supabase.from('orders').select('metadata').eq('id', orderId).maybeSingle()
-    const mevcut = (data?.metadata as Record<string, unknown>) ?? {}
-    const bildirim = (mevcut.bildirim as Record<string, unknown>) ?? {}
-    // Faz 11C: Resend mesaj id'si de saklanır — teslim edildi mi sorusunun
-    // cevabı ancak bu id ile sorgulanabiliyor. Eski damgalar (yalnız zaman)
-    // olduğu gibi kalır; id ayrı haritada durur, hiçbir okuyucu kırılmaz.
-    const idler = (mevcut.bildirim_id as Record<string, unknown>) ?? {}
-    await supabase
-      .from('orders')
-      .update({
-        metadata: {
-          ...mevcut,
-          bildirim: { ...bildirim, [tur]: new Date().toISOString() },
-          ...(resendId ? { bildirim_id: { ...idler, [tur]: resendId } } : {}),
-        },
-      })
-      .eq('id', orderId)
-  } catch (e: any) {
-    // Damga konamazsa süpürge aynı siparişi tekrar gönderebilir. İki bildirim,
-    // hiç bildirim olmamasından iyidir.
-    console.error('[bildirim] damga konamadı:', e?.message)
-  }
-}
+export async function siparisPostalariniSupur(simdi = Date.now()): Promise<SuprukSonucu> {
+  const sonuc: SuprukSonucu = { bakilan: 0, yonetici: [], musteri: [], hata: 0 }
+  const { data, error } = await createServiceClient()
+    .from('orders')
+    .select('*')
+    .gte('created_at', new Date(simdi - MUSTERI_PENCERESI_SAAT * 3_600_000).toISOString())
+    .lt('updated_at', new Date(simdi - TAZE_DK * 60_000).toISOString())
+    .order('created_at', { ascending: true })
+    .limit(200)
+  if (error) throw new Error(`siparişler okunamadı: ${error.message}`)
 
-/**
- * Son `saat` içinde ödemesi alınmış ama yönetici bildirimi damgalanmamış
- * siparişleri bulup bildirimi gönderir.
- *
- * Pencere bilerek dar: çok eski bir siparişi bugün bildirmek kafa karıştırır.
- */
-export async function bildirimleriSupur(saat = 48): Promise<SuprukSonucu> {
-  const sonuc: SuprukSonucu = { bakilan: 0, gonderilen: 0, hata: 0, siparisler: [] }
-  try {
-    const supabase = createServiceClient()
-    const sinir = new Date(Date.now() - saat * 3_600_000).toISOString()
-    const { data, error } = await supabase
-      .from('orders')
-      .select('*')
-      .gte('created_at', sinir)
-      // Ödemesi gerçekten alınmış siparişler; 'pending' ve iptaller hariç.
-      .in('status', ['paid', 'preparing', 'shipped', 'delivered'])
-      .order('created_at', { ascending: true })
+  const yoneticiAdresi = await bildirimAdresi()
+  for (const o of (data ?? []) as Satir[]) {
+    sonuc.bakilan++
+    const yas = Date.parse(o.created_at)
 
-    if (error || !data) return sonuc
-
-    const alici = await bildirimAdresi()
-    for (const o of data) {
-      sonuc.bakilan++
-      const damga = (o.metadata as any)?.bildirim?.yeni_siparis
-      if (damga) continue
+    // Yönetici: ödemesi alınmış ya da havalesi beklenen her sipariş.
+    const haberliOlmali = ['paid', 'preparing', 'shipped', 'delivered'].includes(o.status) || (o.status === 'pending' && havaleMi(o))
+    if (haberliOlmali && !o.metadata?.bildirim?.yeni_siparis && yas >= simdi - YONETICI_PENCERESI_SAAT * 3_600_000) {
       try {
-        const bildirim = adminNewOrderEmail(o)
-        const gonderim = await sendMail({
-          to: alici,
-          ...bildirim,
-          label: 'Admin new order (süpürge)',
-        })
-        if (gonderim.error) {
-          sonuc.hata++
-          continue
-        }
-        await bildirimDamgala(o.id, 'yeni_siparis')
-        sonuc.gonderilen++
-        sonuc.siparisler.push(o.order_number ?? o.id)
+        if ((await yoneticiyeSiparisBildir(o)).gonderildi) sonuc.yonetici.push(o.order_number)
+        else sonuc.hata++
       } catch {
         sonuc.hata++
       }
     }
-  } catch (e: any) {
-    console.error('[bildirim] süpürge hatası:', e?.message)
+
+    // Müşteri: adresi olmayan/engelli sipariş her gece hata saymasın.
+    if (yas < MUSTERI_TURU_BASLANGIC || musteriMailiEngeli(o.guest_email, o.order_number, yoneticiAdresi)) continue
+    const eksik = eksikPostalar(o)
+    if (!eksik.length) continue
+    try {
+      const gonderilen: string[] = []
+      for (const tur of eksik) {
+        if (tur === 'kargo' || tur === 'teslimat') continue
+        const g = await siparisPostasiGonder(o, tur)
+        if (g.gonderildi) gonderilen.push(tur)
+        else if (g.sebep === 'hata') sonuc.hata++
+      }
+      // Kargo ve teslim postası durum motorundan: teslimde kupon ve davet
+      // damgası da orada tamamlanır.
+      if (eksik.includes('kargo') || eksik.includes('teslimat')) {
+        const i = await siparisiIlerlet(o.id, o.status === 'delivered' ? 'delivered' : 'shipped', o.tracking_number ?? null)
+        gonderilen.push(...i.mailGonderildi)
+      }
+      if (gonderilen.length) sonuc.musteri.push(`${o.order_number} · ${gonderilen.join(' + ')}`)
+    } catch (e) {
+      sonuc.hata++
+      console.error('[bildirim-supurge]', o.order_number, e instanceof Error ? e.message : e)
+    }
   }
   return sonuc
 }

@@ -38,7 +38,7 @@ function supabaseCerezAdi(): string {
 
 export type CerezSatiri = {
   ad: string
-  tur: 'Çerez' | 'localStorage'
+  tur: 'Çerez' | 'localStorage' | 'sessionStorage'
   taraf: 'Birinci taraf' | 'Üçüncü taraf'
   amac: string
   sure: string
@@ -72,11 +72,100 @@ export const CEREZ_ENVANTERI: CerezSatiri[] = [
     sure: 'Siz silene kadar',
     kategori: 'Zorunlu',
   },
+  // 22 Ara 2026: kod tarandı; aşağıdaki işlevsel anahtarlar tabloda yoktu.
+  {
+    ad: 'nb_odeme_taslak',
+    tur: 'sessionStorage',
+    taraf: 'Birinci taraf',
+    amac: 'Ödeme formunda yazdıklarınızın sayfa yenilendiğinde kaybolmaması',
+    sure: 'Sipariş tamamlanana ya da sekme kapanana kadar',
+    kategori: 'Zorunlu',
+    kosul: 'Yalnız ödeme formunu doldurduğunuzda yazılır; kart bilgisi içermez',
+  },
+  {
+    ad: 'nb_kart_denemesi',
+    tur: 'sessionStorage',
+    taraf: 'Birinci taraf',
+    amac: 'Sonucu henüz gelmemiş kart ödemenizin hatırlatılması, iki kez ödeme yapmamanız için (sipariş numarası ve saat)',
+    sure: 'Ödemenin sonucu belli olana ya da sekme kapanana kadar',
+    kategori: 'Zorunlu',
+    kosul: 'Yalnız kartla ödeme sayfasına geçtiğinizde yazılır; kart bilgisi içermez',
+  },
+  {
+    ad: 'nb_kupon',
+    tur: 'localStorage',
+    taraf: 'Birinci taraf',
+    amac: 'Girdiğiniz indirim kodunun sepetten ödeme adımına taşınması',
+    sure: 'Sipariş tamamlanana ya da kodu kaldırana kadar',
+    kategori: 'Zorunlu',
+    kosul: 'Yalnız indirim kodu girdiğinizde yazılır',
+  },
+  {
+    ad: 'nb-bosaltilan',
+    tur: 'localStorage',
+    taraf: 'Birinci taraf',
+    amac: 'Kartla ödenen siparişten sonra sepetin yalnız bir kez boşaltılması (son sipariş numarası)',
+    sure: 'Siz silene kadar',
+    kategori: 'Zorunlu',
+    kosul: 'Yalnız kartla ödemeniz onaylandığında yazılır',
+  },
+  {
+    ad: 'nb_hosgeldin_karti',
+    tur: 'localStorage',
+    taraf: 'Birinci taraf',
+    amac: 'Hoş geldiniz kartının size bir kez gösterilmesi',
+    sure: 'Siz silene kadar',
+    kategori: 'Zorunlu',
+  },
+  {
+    ad: 'nb_tarayici_dogrulandi',
+    tur: 'sessionStorage',
+    taraf: 'Birinci taraf',
+    amac: 'Anonim ziyaret sayımında tarama robotlarının ayıklanması ("gönderildi" işareti, kimlik içermez)',
+    sure: 'Sekme kapanana kadar',
+    kategori: 'Zorunlu',
+  },
+  {
+    ad: 'nb_oturum_sabit',
+    tur: 'localStorage',
+    taraf: 'Birinci taraf',
+    amac: 'Üye girişinizin süresinin uzatılması (son uzatma zamanı)',
+    sure: 'Siz silene kadar',
+    kategori: 'Zorunlu',
+    kosul: 'Yalnız üye girişi yapıldığında yazılır',
+  },
+  {
+    ad: 'nb_google_giris',
+    tur: 'sessionStorage',
+    taraf: 'Birinci taraf',
+    amac: 'Google ile girişin güvenli tamamlanması (tek kullanımlık doğrulama değeri)',
+    sure: 'Giriş tamamlanana ya da sekme kapanana kadar',
+    kategori: 'Zorunlu',
+    kosul: 'Yalnız Google ile devam ettiğinizde yazılır',
+  },
+  {
+    ad: 'nb_yenileme',
+    tur: 'sessionStorage',
+    taraf: 'Birinci taraf',
+    amac: 'Sayfanın bir dosyası inmediğinde sayfanın kendiliğinden yalnız bir kez yenilenmesi (sayfa adresi)',
+    sure: 'Sekme kapanana kadar',
+    kategori: 'Zorunlu',
+    kosul: 'Yalnız sayfa eksik yüklendiğinde yazılır',
+  },
+  {
+    ad: 'nb_yeni_uye',
+    tur: 'sessionStorage',
+    taraf: 'Birinci taraf',
+    amac: 'Üyeliğinizin açıldığının, döndüğünüz sayfada bir kez bildirilmesi',
+    sure: 'Bildirim gösterilene ya da sekme kapanana kadar',
+    kategori: 'Zorunlu',
+    kosul: 'Yalnız üye olduğunuzda yazılır',
+  },
   {
     ad: 'nb_consent',
     tur: 'Çerez',
     taraf: 'Birinci taraf',
-    amac: 'Çerez tercihlerinizin hatırlanması (bu bandda verdiğiniz karar)',
+    amac: 'Çerez tercihlerinizin hatırlanması (çerez bandında verdiğiniz karar)',
     sure: '365 gün',
     kategori: 'Zorunlu',
   },
@@ -85,9 +174,18 @@ export const CEREZ_ENVANTERI: CerezSatiri[] = [
     tur: 'Çerez',
     taraf: 'Birinci taraf',
     amac: 'Üye girişi yaptığınızda oturumunuzun sürdürülmesi (Supabase kimlik doğrulama)',
-    sure: 'Oturum boyunca / yenilenene kadar',
+    sure: '400 gün; çıkış yaptığınızda silinir',
     kategori: 'Zorunlu',
     kosul: 'Yalnız üye girişi yapıldığında yazılır',
+  },
+  {
+    ad: `${supabaseCerezAdi()}-code-verifier`,
+    tur: 'Çerez',
+    taraf: 'Birinci taraf',
+    amac: 'Şifre sıfırlama bağlantısının güvenli tamamlanması (tek kullanımlık doğrulama değeri)',
+    sure: '400 gün ya da yeni şifre belirlenene kadar',
+    kategori: 'Zorunlu',
+    kosul: 'Yalnız şifre sıfırlama bağlantısı istediğinizde yazılır',
   },
   {
     ad: 'nb_vid',
@@ -129,5 +227,6 @@ ${satirlar}
 </table>
 </div>
 <p><small>Bu tablo, sitenin kodundan taranarak ve tarayıcıda doğrulanarak hazırlanmıştır.
-Çerez tercihinizi belirlemeden önce sitede hiçbir çerez yazılmaz.</small></p>`.trim()
+Üye girişi yapmadığınız ve şifre sıfırlama istemediğiniz sürece, çerez tercihinizi belirlemeden önce
+sitede hiçbir çerez yazılmaz.</small></p>`.trim()
 }

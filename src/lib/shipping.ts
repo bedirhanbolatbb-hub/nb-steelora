@@ -95,8 +95,13 @@ export const TESLIM_CUMLESI = `Siparişiniz ${HAZIRLIK_LABEL} içinde kargoya ve
 //
 // Yeni bir vaat DEĞİL: yukarıdaki iki aralığın takvime çevrilmiş hâli.
 // Müşteri "1–2 + 1–5 iş günü"yü kafasında toplamak zorunda kalmasın; sepet ve
-// ürün sayfası aynı hesabı gösterir. Hafta sonu atlanır. Resmî tatiller
-// hesaba katılmaz — bu yüzden metinde "tahmini" kelimesi hiç düşmez.
+// ürün sayfası aynı hesabı gösterir. Hafta sonu ve tarihi sabit resmî tatiller
+// atlanır (22 Ara 2026: 25 Aralık'tan sonraki siparişlerde 1 Ocak teslim günü
+// sayılıyordu). Dini bayramlar her yıl kayar, hesaba katılmaz — metinde
+// "tahmini" kelimesi bu yüzden hiç düşmez.
+
+/** Tarihi sabit resmî tatiller (ay-gün). */
+const SABIT_TATILLER = new Set(['01-01', '04-23', '05-01', '05-19', '07-15', '08-30', '10-29'])
 
 const ISTANBUL_SAAT_DILIMI = 'Europe/Istanbul'
 
@@ -129,7 +134,8 @@ function isGunuEkle(gun: Date, adet: number): Date {
   while (kalan > 0) {
     t.setUTCDate(t.getUTCDate() + 1)
     const haftaGunu = t.getUTCDay()
-    if (haftaGunu !== 0 && haftaGunu !== 6) kalan--
+    const tatil = SABIT_TATILLER.has(t.toISOString().slice(5, 10))
+    if (haftaGunu !== 0 && haftaGunu !== 6 && !tatil) kalan--
   }
   return t
 }

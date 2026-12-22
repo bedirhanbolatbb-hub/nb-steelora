@@ -29,7 +29,7 @@ export default function KirintiYolu({
     <>
       <JsonLd data={breadcrumbJsonLd(adimlar.map((a) => ({ name: a.ad, path: a.path })))} />
       <nav
-        aria-label="breadcrumb"
+        aria-label="Sayfa yolu"
         className={`flex flex-wrap items-center gap-1.5 text-[12px] font-body text-muted ${className}`}
       >
         {adimlar.map((a, i) => (

@@ -18,9 +18,12 @@
  *   1. Gün içinde 80'den fazla FARKLI sayfa gezmişse. (İnsan gezinmesinde
  *      bu sayı tek hanelerde kalır; gerçek verideki en yoğun insan oturumu
  *      26 farklı sayfa.)
- *   2. En az 30 hareket yapmış VE dakikada 10'dan fazla hareket üretmişse.
+ *   2. En az 30 sayfa hareketi yapmış VE dakikada 10'dan fazlasını üretmişse.
  *      (Gerçek veride 1,4 dakikada 267 hareket üreten bir oturum var —
- *      dakikada 190. İnsanda bu oran 2-3'ü geçmez.)
+ *      dakikada 190. İnsanda bu oran 2-3'ü geçmez.) Arama, sepet ve favori
+ *      kayıtları hıza girmez (22 Ara 2026): arama kutusu yazarken art arda
+ *      kayıt atıyor; telefonda dört arama yapan gerçek müşteri robot sanılıp
+ *      sepetiyle birlikte sayımdan siliniyordu.
  *
  * Eşikler gerçek veriye bakılarak seçildi ve İNSAN oturumlarını dışarıda
  * bırakmayacak kadar geniş: ölçülen en yoğun gerçek oturum (26 sayfa,
@@ -36,6 +39,8 @@
 export type OturumIzi = {
   /** Oturumdaki toplam hareket. */
   olay: number
+  /** Yalnız sayfa ve ürün görüntülemeler — hız ölçütü buna bakar. */
+  sayfaHareketi: number
   /** Gezilen FARKLI sayfa sayısı. */
   tekilYol: number
   /** İlk hareketin zamanı (ms). */
@@ -47,22 +52,22 @@ export type OturumIzi = {
 export const MAKINE_ESIGI = {
   /** Bu kadar farklı sayfa gezen oturum makinedir. */
   tekilYol: 80,
-  /** Hız ölçütünün devreye girmesi için gereken en az hareket. */
-  olay: 30,
-  /** Dakikada bu kadar hareket üreten oturum makinedir. */
-  dakikadaOlay: 10,
+  /** Hız ölçütünün devreye girmesi için gereken en az sayfa hareketi. */
+  sayfaHareketi: 30,
+  /** Dakikada bu kadar sayfa hareketi üreten oturum makinedir. */
+  dakikada: 10,
 } as const
 
 export function makineMi(iz: OturumIzi): boolean {
   if (iz.tekilYol >= MAKINE_ESIGI.tekilYol) return true
-  if (iz.olay < MAKINE_ESIGI.olay) return false
+  if (iz.sayfaHareketi < MAKINE_ESIGI.sayfaHareketi) return false
   // Süre sıfıra yakınsa (aynı saniyede yağan istekler) hız tanım gereği çok
   // yüksektir; en az bir saniye sayarak sonsuza bölmeyi engelliyoruz.
   const dakika = Math.max((iz.son - iz.ilk) / 60000, 1 / 60)
-  return iz.olay / dakika >= MAKINE_ESIGI.dakikadaOlay
+  return iz.sayfaHareketi / dakika >= MAKINE_ESIGI.dakikada
 }
 
-type OlayBenzeri = { session_id: string; path: string | null; occurred_at: string }
+type OlayBenzeri = { event: string; session_id: string; path: string | null; occurred_at: string }
 
 /** Olay listesinden oturum izlerini çıkarır. */
 export function izleriCikar<T extends OlayBenzeri>(
@@ -72,10 +77,11 @@ export function izleriCikar<T extends OlayBenzeri>(
   for (const o of olaylar) {
     let iz = izler.get(o.session_id)
     if (!iz) {
-      iz = { olay: 0, tekilYol: 0, ilk: Infinity, son: -Infinity, yollar: new Set() }
+      iz = { olay: 0, sayfaHareketi: 0, tekilYol: 0, ilk: Infinity, son: -Infinity, yollar: new Set() }
       izler.set(o.session_id, iz)
     }
     iz.olay++
+    if (o.event === 'page_view' || o.event === 'product_view') iz.sayfaHareketi++
     if (o.path) iz.yollar.add(o.path)
     const t = new Date(o.occurred_at).getTime()
     if (t < iz.ilk) iz.ilk = t

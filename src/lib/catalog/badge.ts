@@ -17,6 +17,19 @@ const KNOWN_BADGES: Record<string, string> = {
   sale: 'İndirim',
 }
 
+/** Panelde seçilebilen rozetler — products_badge_check kısıtının izin verdiği üç değer. */
+export const ROZET_SECENEKLERI = Object.entries(KNOWN_BADGES).map(([value, label]) => ({ value, label }))
+
+export function rozetAnahtari(v: unknown): v is string {
+  return typeof v === 'string' && v in KNOWN_BADGES
+}
+
+/** Son 14 günde mi eklendi. */
+export function yeniMi(eklenme: string | null | undefined): boolean {
+  const gecen = eklenme ? Date.now() - Date.parse(eklenme) : NaN
+  return gecen >= 0 && gecen <= NEW_BADGE_DAYS * 86_400_000
+}
+
 export function resolveBadge(product: {
   trendyol_stock?: number | null
   badge?: string | null
@@ -32,12 +45,5 @@ export function resolveBadge(product: {
     return { label: KNOWN_BADGES[custom.toLowerCase()] ?? custom, tone: 'custom' }
   }
 
-  if (product.created_at) {
-    const ageMs = Date.now() - new Date(product.created_at).getTime()
-    if (ageMs >= 0 && ageMs <= NEW_BADGE_DAYS * 24 * 60 * 60 * 1000) {
-      return { label: 'Yeni', tone: 'new' }
-    }
-  }
-
-  return null
+  return yeniMi(product.created_at) ? { label: 'Yeni', tone: 'new' } : null
 }

@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { MARKA_ALT_SATIR_BUYUK } from '@/lib/metin/marka'
 import { LISTE_SAYFALARI } from '@/lib/catalog/categories'
 import type { CollectionCard } from '@/lib/collections'
-import { WHATSAPP_URL } from '@/lib/contact'
+import { WHATSAPP_URL, YANIT_SAATLERI } from '@/lib/contact'
 import CerezTercihleriDugmesi from './CerezTercihleriDugmesi'
 import OdemeLogolari from './OdemeLogolari'
 import HesapBaglantilari from './HesapBaglantilari'
@@ -16,8 +16,9 @@ const categories = LISTE_SAYFALARI.map((c) => ({ href: `/kategori/${c.slug}`, la
 // 24 Kas 2026 tasarım denetimi: "Yardım" başlığı altında on bir bağlantı
 // vardı; yardım ile yasal metinler karışıktı. İki ayrı grup.
 const helpLinks = [
-  { href: '/kargo-takip', label: 'Sipariş Takibi' },
+  { href: '/kargo-takip', label: 'Kargo Takip' },
   { href: '/kargo-ve-iade', label: 'Kargo, İade ve Değişim' },
+  { href: '/islem-rehberi', label: 'İşlem Rehberi' },
   { href: '/sss', label: 'Sık Sorulan Sorular' },
   { href: '/blog', label: 'Takı Rehberi' },
   { href: '/hakkimizda', label: 'Hakkımızda' },
@@ -129,10 +130,10 @@ export default function Footer({
 
       {/* 24 Kas 2026 tasarım denetimi: alt bilgi telefonda ~1.300 px'ti; bağlantılar
           12 px yazı ve 30 px satırdı. Telefonda önce iletişim, sonra üç açılır
-          grup (yerel <details>, betik yok); geniş ekranda dört sütun. Yazı 14 px,
+          grup (yerel <details>, betik yok); geniş ekranda beş sütun. Yazı 14 px,
           satırlar 44 px. */}
       <div className="max-w-[1400px] mx-auto px-4 lg:px-8 py-10 lg:py-14">
-        <div className="md:grid md:grid-cols-4 md:gap-10">
+        <div className="md:grid md:grid-cols-3 md:gap-10 lg:grid-cols-5">
           {/* İletişim — telefonda en üstte */}
           <div className="md:order-last">
             <h4 className="mb-3 font-body text-[12px] font-semibold uppercase tracking-[0.14em] text-accent">
@@ -164,7 +165,7 @@ export default function Footer({
                 </a>
               </li>
               <li className="py-2 leading-relaxed">{(content.veri_sorumlusu_adres || '').trim() || 'Mezitli / Mersin / Türkiye'}</li>
-              <li className="py-1 text-line/60">Pazartesi–Cuma, 09.00–18.00</li>
+              <li className="py-1 text-line/60">{YANIT_SAATLERI}</li>
             </ul>
           </div>
 
@@ -230,29 +231,30 @@ export default function Footer({
                 </li>
               ))}
             </ul>
-
-            {/* Koleksiyonlar — adlar admin verisinden gelir */}
-            {collections.length > 0 && (
-              <>
-                <h4 className="mb-4 mt-8 font-body text-[12px] font-semibold uppercase tracking-[0.14em] text-accent">
-                  Koleksiyonlar
-                </h4>
-                <ul className="space-y-2.5">
-                  {collections.map((collection) => (
-                    <li key={collection.slug}>
-                      <Link
-                        href={`/koleksiyon/${collection.slug}`}
-                        prefetch={false}
-                        className="font-body text-[14px] text-line/80 transition-colors hover:text-accent"
-                      >
-                        {collection.name}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )}
           </div>
+
+          {/* Koleksiyonlar — adlar admin verisinden gelir. Kendi sütununda: 12
+              seçkiyle Alışveriş'in altında tek sütun 25 satıra çıkıyordu. */}
+          {collections.length > 0 && (
+            <div className="hidden md:block">
+              <h4 className="mb-4 font-body text-[12px] font-semibold uppercase tracking-[0.14em] text-accent">
+                Koleksiyonlar
+              </h4>
+              <ul className="space-y-2.5">
+                {collections.map((collection) => (
+                  <li key={collection.slug}>
+                    <Link
+                      href={`/koleksiyon/${collection.slug}`}
+                      prefetch={false}
+                      className="font-body text-[14px] text-line/80 transition-colors hover:text-accent"
+                    >
+                      {collection.name}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           <div className="hidden md:block">
             <h4 className="mb-4 font-body text-[12px] font-semibold uppercase tracking-[0.14em] text-accent">
@@ -301,10 +303,11 @@ export default function Footer({
 
       {/* Alt Şerit */}
       <div className="border-t border-line/10">
-        <div className="max-w-7xl mx-auto px-4 lg:px-8 py-6 flex flex-col items-center gap-4">
+        <div className="max-w-[1400px] mx-auto px-4 lg:px-8 py-6 flex flex-col items-center gap-4">
           {/* Kart logoları — Tosla sanal POS şartı (13 Kas 2026); ayrıntı bileşende. */}
           <OdemeLogolari />
-          <div className="flex flex-col sm:flex-row items-center justify-between w-full gap-4">
+          {/* Sağ boşluk: sabit WhatsApp balonu sosyal ağ simgelerini örtmesin. */}
+          <div className="flex flex-col sm:flex-row items-center justify-between w-full gap-4 sm:pr-20">
           <p className="text-center font-body text-[12px] leading-relaxed text-line/65 sm:text-left">
             {/* Satıcı künyesi — E-Ticaret Kanunu gereği; boş alanlar basılmaz. */}
             {kunye.length > 0 && (
@@ -339,7 +342,8 @@ export default function Footer({
                 {' · '}
               </>
             ) : null}
-            © 2026 NB Steelora®. Tüm hakları saklıdır.
+            © {new Date().toLocaleDateString('tr-TR', { year: 'numeric', timeZone: 'Europe/Istanbul' })} NB Steelora®. Tüm
+            hakları saklıdır.
             {' · '}
             {/* Rıza her zaman geri alınabilir olmalı (KVKK) — bandı yeniden açar. */}
             <CerezTercihleriDugmesi />

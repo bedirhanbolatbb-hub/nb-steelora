@@ -1,11 +1,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { bildirimDamgala } from '@/lib/emails/bildirimSuprugu'
 import { decreaseStock } from '@/lib/trendyol/stockUpdate'
 import { kuyrugaEkle, kuyrugaIsle } from '@/lib/trendyol/stokKuyrugu'
-import { orderConfirmationEmail, adminNewOrderEmail } from '@/lib/emails/templates'
-import { bildirimAdresi } from '@/lib/emails/bildirim'
-import { musteriMailiGonder } from '@/lib/emails/musteriMaili'
-import { sendMail } from '@/lib/emails/send'
+import { siparisPostasiGonder } from '@/lib/emails/siparisPostasi'
+import { yoneticiyeSiparisBildir } from '@/lib/emails/yoneticiBildirimi'
+import type { SiparisSatiri } from '@/lib/orders/siparisTipi'
 import { kullanimArtir } from '@/lib/campaigns/pricing'
 import { olayYaz } from '@/lib/analytics/track'
 
@@ -34,16 +32,19 @@ export async function odemeSonrasiIsle(
   etiket = '[odeme-sonrasi]'
 ): Promise<void> {
   // Satın alma ölçümü (Faz 12) — order_id üzerinde benzersiz indeks olduğu
-  // için tekrar çağrılsa bile ikinci satır yazılmaz (çift sayım yok).
-  await olayYaz({
-    event: 'purchase',
-    sessionId: `order:${order.order_number ?? order.id}`,
-    path: '/odeme',
-    device: 'desktop',
-    value: tahsilEdilen,
-    orderId: order.id,
-    meta: { kalem: Array.isArray(order.items) ? order.items.length : 0 },
-  })
+  // için tekrar çağrılsa bile ikinci satır yazılmaz (çift sayım yok). Kendi
+  // deneme siparişimiz ölçüme girmez (lib/analytics/kendiTrafik → denemeIsareti).
+  if (!order.metadata?.deneme) {
+    await olayYaz({
+      event: 'purchase',
+      sessionId: `order:${order.order_number ?? order.id}`,
+      path: '/odeme',
+      device: 'desktop',
+      value: tahsilEdilen,
+      orderId: order.id,
+      meta: { kalem: Array.isArray(order.items) ? order.items.length : 0 },
+    })
+  }
 
   // Kupon kullanım sayacı — bir kez (Faz 11). Tek seferlik olması stok
   // damgasıyla aynı kapıya bağlıdır: damga varsa bu blok da atlanır.
@@ -122,8 +123,8 @@ export async function odemeSonrasiIsle(
     console.error(`${etiket} kupon harcanamadı:`, kuponHata?.message)
   }
 
-  // Trendyol stok kuyruğu (Faz 16B): her hata yutulur — Trendyol'daki bir
-  // gecikme ödemeyi bozmaz.
+  // Trendyol stok kuyruğu (Faz 16B): burada yalnız YAZILIR. İşlemek
+  // (stokKuyrugunuIsle) çağıranın yanıtından sonradır.
   try {
     await kuyrugaEkle({
       orderId: order.id,
@@ -133,41 +134,43 @@ export async function odemeSonrasiIsle(
       })),
       yon: 'satis',
     })
-    const kuyrukSonuc = await kuyrugaIsle()
-    console.log(`${etiket} stok kuyruğu:`, JSON.stringify(kuyrukSonuc))
   } catch (kuyrukHata: any) {
     console.error(`${etiket} stok kuyruğu hatası (ödeme etkilenmedi):`, kuyrukHata?.message)
   }
 }
 
 /**
+ * Bekleyen stok kayıtlarını Trendyol'a yazar. Yanıttan SONRA (after) çağrılır
+ * (22 Ara 2026): canlı stoğu okuyup yazdığı için Trendyol ağırsa saniyeler
+ * sürüyor, bankadan dönen müşteri o süre boş sayfaya bakıyordu. Kayıt kuyrukta
+ * durduğu için iş kaybolmaz; kalanı günlük senkron işler. Her hata yutulur.
+ */
+export async function stokKuyrugunuIsle(etiket: string): Promise<void> {
+  try {
+    console.log(`${etiket} stok kuyruğu:`, JSON.stringify(await kuyrugaIsle()))
+  } catch (e) {
+    console.error(`${etiket} stok kuyruğu işlenemedi (sipariş etkilenmedi):`, e instanceof Error ? e.message : e)
+  }
+}
+
+/**
  * Yönetici + müşteri bildirimleri (Faz 29 düzeni): yönetici önce, ikisi de
- * damgalanır; damgasız kalanı gecelik süpürge tamamlar. `yonetici: false`
+ * damgalanır; damgasız kalanı gecelik süpürge tamamlar. Ödemesi beklenen havale
+ * siparişinde müşteriye onay yerine ödeme bilgileri gider. `yonetici: false`
  * havale onayında kullanılır — yönetici, sipariş oluşturulduğunda zaten
  * haberdar edildi.
  */
-export async function odemeBildirimleriniGonder(order: any, secenek: { yonetici: boolean }): Promise<void> {
+export async function odemeBildirimleriniGonder(order: SiparisSatiri, secenek: { yonetici: boolean }): Promise<void> {
   if (secenek.yonetici) {
     try {
-      const alici = await bildirimAdresi()
-      const bildirim = adminNewOrderEmail(order)
-      const sonuc = await sendMail({ to: alici, ...bildirim, label: 'Admin new order' })
-      if (!sonuc.error) await bildirimDamgala(order.id, 'yeni_siparis', sonuc.id)
-    } catch (e: any) {
-      console.error('[odeme-sonrasi] yönetici bildirimi gönderilemedi:', e?.message)
+      await yoneticiyeSiparisBildir(order)
+    } catch (e) {
+      console.error('[odeme-sonrasi] yönetici bildirimi gönderilemedi:', e instanceof Error ? e.message : e)
     }
   }
   try {
-    const { subject, html } = orderConfirmationEmail(order)
-    const onay = await musteriMailiGonder({
-      eposta: order.guest_email,
-      orderNumber: order.order_number,
-      subject,
-      html,
-      label: 'Order confirmation',
-    })
-    if (onay.gonderildi) await bildirimDamgala(order.id, 'onay', onay.id ?? null)
-  } catch (e: any) {
-    console.error('[odeme-sonrasi] sipariş onayı gönderilemedi:', e?.message)
+    await siparisPostasiGonder(order, order.status === 'pending' ? 'havale_talimati' : 'onay')
+  } catch (e) {
+    console.error('[odeme-sonrasi] müşteri postası gönderilemedi:', e instanceof Error ? e.message : e)
   }
 }

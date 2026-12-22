@@ -4,7 +4,7 @@ import Image from 'next/image'
 import { isRemoteMedia } from '@/lib/images'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ArrowLeft, Check, ExternalLink } from 'lucide-react'
 import { formatPrice } from '@/lib/utils'
 import { ORDER_STATUS, PBadge, PButton, PCard, PInput, PSelect } from '../../_components/ui'
@@ -27,6 +27,8 @@ type Kalem = {
   /** Trendyol barkodu ve model kodu — ürünü Trendyol'da bulmak için, yalnız panelde. */
   barkod?: string | null
   model?: string | null
+  /** Ölçü/harf (products.variant_label) — paketlenecek seçenek. */
+  secenek?: string | null
 }
 
 export type SiparisDetay = {
@@ -51,10 +53,20 @@ export type SiparisDetay = {
     zip_code?: string
   } | null
   hediyeNotu: string | null
+  /** Stoğu yetmeyen ürünler (lib/orders/stokEksigi); yoksa boş. */
+  stokEksikleri: { ad: string; eksik: number }[]
   /** Kalem iptali bu siparişte mümkün mü (ödeme aşamasında + kargo yok). */
   kalemIptalMumkun: boolean
   /** Daha önce iptal edilmiş kalemler — iz olarak gösterilir. */
-  iptalEdilenKalemler: { ad: string | null; adet: number; iadeTutari: number; zaman: string; sebep?: string | null }[]
+  iptalEdilenKalemler: {
+    ad: string | null
+    adet: number
+    iadeTutari: number
+    zaman: string
+    sebep?: string | null
+    saglayici?: string | null
+    gonderildi_at?: string | null
+  }[]
   /** Gönderilen müşteri maillerinin damgaları (tür → ISO zaman). */
   mailGecmisi: Record<string, string>
   icNotlar?: { t: string; m: string }[]
@@ -86,9 +98,9 @@ export type SiparisDetay = {
 
 /** Geri alınamaz geçişler — onay diyaloğu ister. */
 const GERI_ALINAMAZ: Record<string, string> = {
-  shipped: 'Kargoya verildi olarak işaretlenecek ve müşteriye kargo maili gidecek. Bu geçiş geri alınamaz (yalnız teslim edildi kalır).',
-  delivered: 'Teslim edildi olarak işaretlenecek ve müşteriye değerlendirme daveti gidecek (sipariş başına bir kez). Bu son adımdır.',
-  cancelled: 'Sipariş iptal edilecek: kartla ödendiyse para karta otomatik geri verilir ve stok geri yüklenir. Bu geçiş geri alınamaz.',
+  shipped: 'Kargoya verildi olarak işaretlenecek ve müşteriye kargo e-postası gidecek (sipariş başına bir kez). Gönderiyi bu sayfadan oluşturduysanız gerek yok: kargo hareket edince kendiliğinden olur.',
+  delivered: 'Teslim edildi olarak işaretlenecek ve müşteriye teslim e-postası gidecek (sipariş başına bir kez). Bu son adımdır.',
+  cancelled: 'Sipariş iptal edilecek: kartla ödendiyse para karta otomatik geri verilir, stok geri yüklenir ve müşteriye iptal e-postası gider. Bu geçiş geri alınamaz.',
 }
 
 const ts = (t: string | null) =>
@@ -107,6 +119,8 @@ export default function SiparisDetayClient({
   /** Faz 30: kalem iptali — tedarik edilemeyen ürünü çıkar, bedelini iade et. */
   const [iptalKalem, setIptalKalem] = useState<Kalem | null>(null)
   const [iptalSebep, setIptalSebep] = useState('')
+  /** Ön bilgilendirme formu: "tek taraflı iptal etmeyiz" — önce müşteriyle görüşülür. */
+  const [gorusuldu, setGorusuldu] = useState(false)
   const [kalemIsleniyor, setKalemIsleniyor] = useState(false)
 
   const kalemIptalEt = async () => {
@@ -116,12 +130,12 @@ export default function SiparisDetayClient({
       const res = await fetch(`/api/panel/orders/${siparis.id}/kalem-iptal`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ productId: iptalKalem.productId, sebep: iptalSebep.trim() || null }),
+        body: JSON.stringify({ productId: iptalKalem.productId, sebep: iptalSebep.trim() || null, gorusuldu }),
       })
       const d = await res.json()
       if (!res.ok) throw new Error(d?.error || 'İptal edilemedi')
       toast(
-        `${iptalKalem.ad} çıkarıldı · ${formatPrice(d.iadeEdilen)} iade edildi` +
+        `${iptalKalem.ad} çıkarıldı · ${formatPrice(d.iadeEdilen)} ${siparis.havale ? 'geri gönderilecek' : 'iade edildi'}` +
           (d.mailGonderildi ? ' · müşteriye bildirildi' : ' · MAİL GİTMEDİ'),
         'success'
       )
@@ -175,6 +189,12 @@ export default function SiparisDetayClient({
 
   const [hedefDurum, setHedefDurum] = useState(siparis.durum)
   const [takipNo, setTakipNo] = useState(siparis.takipNo ?? '')
+  // Gönderi açılınca sipariş kendiliğinden ilerler; kutu eski durumda kalıyor,
+  // kayıtlı takip kodu boş görünüyordu.
+  useEffect(() => {
+    setHedefDurum(siparis.durum)
+    setTakipNo(siparis.takipNo ?? '')
+  }, [siparis.durum, siparis.takipNo])
   const [onayAcik, setOnayAcik] = useState(false)
   const [isleniyor, setIsleniyor] = useState(false)
 
@@ -196,14 +216,7 @@ export default function SiparisDetayClient({
       })
       const data = await res.json()
       if (!res.ok || !data.success) throw new Error(data.error || 'Geçiş başarısız')
-      toast(
-        hedefDurum === 'shipped'
-          ? 'Kargoya verildi — müşteriye bildirim gönderildi'
-          : hedefDurum === 'delivered'
-            ? 'Teslim edildi — değerlendirme daveti tetiklendi'
-            : 'Durum güncellendi',
-        'success'
-      )
+      toast(`Durum güncellendi${data.mailler?.length ? ' · müşteriye e-posta gitti' : ''}`, 'success')
       setOnayAcik(false)
       router.refresh()
     } catch (e: any) {
@@ -263,6 +276,27 @@ export default function SiparisDetayClient({
         </div>
       )}
 
+      {/* 22 Ara 2026 · Son parça Trendyol'da satılmışken gelen sipariş. */}
+      {siparis.stokEksikleri.length > 0 && (
+        <div className="rounded-[6px] border border-[var(--p-danger)] bg-[#FDECEC] p-4">
+          <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--p-danger)]">
+            Stok yetmiyor
+          </p>
+          <ul className="text-[13px] leading-relaxed text-[var(--p-ink)]">
+            {siparis.stokEksikleri.map((k, i) => (
+              <li key={i}>
+                <strong>{k.ad}</strong>: {k.eksik} adet eksik
+              </li>
+            ))}
+          </ul>
+          <p className="mt-1 text-[13px] leading-relaxed text-[var(--p-ink)]">
+            {siparis.durum === 'pending'
+              ? 'Sipariş verildikten sonra satılmış görünüyor. Ödemeyi onaylamadan önce ürünün elinizde olduğuna bakın; yoksa siparişi iptal edip gelen parayı geri gönderin.'
+              : 'Satıldığı anda Trendyol\'da tükenmişti. Paketi hazırlamadan önce ürünün elinizde olduğuna bakın; yoksa ürünü siparişten çıkarın ya da siparişi iptal edin. Olmayan parça stoğa geri eklenmez.'}
+          </p>
+        </div>
+      )}
+
       {/* Faz 28 · Bs bildirimi eşiği.
           Nihai tüketiciye kesilen faturada kimlik numarası zorunlu DEĞİL; tek
           istisna aynı müşteriye aynı gün 5.000 TL (KDV hariç) üzeri satış.
@@ -291,8 +325,11 @@ export default function SiparisDetayClient({
                 <span className="text-[var(--p-ink)]">{k.ad ?? 'Ürün'}</span>
                 {k.adet > 1 && <span className="text-[var(--p-muted)]">×{k.adet}</span>}
                 {k.sebep && <span className="text-[11px] text-[var(--p-muted)]">· {k.sebep}</span>}
-                <span className="ml-auto tabular-nums text-[var(--p-success)]">
-                  {formatPrice(k.iadeTutari)} iade
+                <span
+                  className={`ml-auto tabular-nums ${k.saglayici === 'havale' && !k.gonderildi_at ? 'text-[var(--p-warning)]' : 'text-[var(--p-success)]'}`}
+                >
+                  {formatPrice(k.iadeTutari)}{' '}
+                  {k.saglayici !== 'havale' ? 'iade' : k.gonderildi_at ? 'geri gönderildi' : 'geri gönderilecek'}
                 </span>
                 <span className="text-[11px] tabular-nums text-[var(--p-muted)]">
                   {new Date(k.zaman).toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
@@ -312,17 +349,36 @@ export default function SiparisDetayClient({
             <PButton variant="ghost" onClick={() => setIptalKalem(null)} disabled={kalemIsleniyor}>
               Vazgeç
             </PButton>
-            <PButton variant="danger" onClick={kalemIptalEt} disabled={kalemIsleniyor}>
-              {kalemIsleniyor ? 'İşleniyor…' : 'Çıkar ve iade et'}
+            <PButton variant="danger" onClick={kalemIptalEt} disabled={kalemIsleniyor || !gorusuldu}>
+              {kalemIsleniyor ? 'İşleniyor…' : siparis.havale ? 'Siparişten çıkar' : 'Çıkar ve iade et'}
             </PButton>
           </>
         }
       >
         <p className="text-[13px] leading-relaxed">
-          Bu ürün siparişten çıkarılacak, <strong>bedeli karta iade edilecek</strong>, stok geri
-          eklenecek (bizde ve Trendyol&apos;da) ve müşteriye açıklayıcı bir e-posta gidecek.
-          Geri alınamaz.
+          {siparis.havale ? (
+            <>
+              Bu ürün siparişten çıkarılacak, stok geri eklenecek (bizde ve Trendyol&apos;da) ve müşteriye
+              açıklayıcı bir e-posta gidecek. Havaleyle ödendi: <strong>bedelini müşterinin hesabına bankadan
+              siz göndereceksiniz</strong>; tutar &quot;Havale / EFT&quot; kutusunda durur. Geri alınamaz.
+            </>
+          ) : (
+            <>
+              Bu ürün siparişten çıkarılacak, <strong>bedeli karta iade edilecek</strong>, stok geri
+              eklenecek (bizde ve Trendyol&apos;da) ve müşteriye açıklayıcı bir e-posta gidecek.
+              Geri alınamaz.
+            </>
+          )}
         </p>
+        <label className="mt-3 flex items-start gap-2 rounded-[4px] border border-[var(--p-line)] p-3 text-[13px]">
+          <input
+            type="checkbox"
+            className="mt-0.5"
+            checked={gorusuldu}
+            onChange={(e) => setGorusuldu(e.target.checked)}
+          />
+          <span>Müşteriyle görüştüm, bu ürünün çıkarılmasını kabul etti.</span>
+        </label>
         <label className="mt-3 block">
           <span className="mb-1 block text-[12px] text-[var(--p-muted)]">
             Müşteriye yazılacak açıklama (isteğe bağlı)
@@ -396,21 +452,6 @@ export default function SiparisDetayClient({
         </label>
       </PDialog>
 
-      {/* Faz 30 · müşteri mail geçmişi.
-          "Bildirimler çok çok önemli" — hangisinin gittiği görünmüyordu ve
-          ilk gerçek siparişte iki mailin gitmediği ancak sonradan anlaşıldı. */}
-      <MailGecmisi
-        siparisId={siparis.id}
-        gecmis={siparis.mailGecmisi}
-        durumlar={siparis.mailDurumlari ?? {}}
-        durumKisitli={Boolean(siparis.mailDurumuKisitli)}
-        baski={siparis.mailBaskisi ?? null}
-        eposta={siparis.email}
-        havale={Boolean(siparis.havale)}
-      />
-
-      <IcNotlar siparisId={siparis.id} notlar={siparis.icNotlar ?? []} />
-
       {/* Kurumsal fatura bilgisi — yalnız müşteri istediyse (Faz 28). */}
       {siparis.fatura && (
         <div className="rounded-[6px] border border-[var(--p-line)] bg-[var(--p-surface)] p-4">
@@ -457,15 +498,22 @@ export default function SiparisDetayClient({
                   </span>
                   <span className="min-w-0 flex-1">
                     {k.slug ? (
-                      <a href={`/urun/${k.slug}`} target="_blank" rel="noopener noreferrer" className="block truncate text-[13px] text-[var(--p-ink)] hover:text-[var(--p-accent-deep)]">
+                      <a href={`/urun/${k.slug}`} target="_blank" rel="noopener noreferrer" className="block text-[13px] text-[var(--p-ink)] hover:text-[var(--p-accent-deep)]">
                         {k.ad} <ExternalLink size={11} className="mb-0.5 inline" />
                       </a>
                     ) : (
                       <span className="block truncate text-[13px]">{k.ad}</span>
                     )}
-                    <span className="text-[12px] text-[var(--p-muted)]">{k.adet} × {formatPrice(k.birim)}</span>
+                    {k.secenek && !k.ad.endsWith(` ${k.secenek}`) && (
+                      <span className="mr-2 rounded-[3px] bg-[var(--p-ink)] px-1.5 py-0.5 text-[11px] font-medium text-white">
+                        Seçenek: {k.secenek}
+                      </span>
+                    )}
+                    <span className={k.adet > 1 ? 'text-[13px] font-semibold text-[var(--p-danger)]' : 'text-[12px] text-[var(--p-muted)]'}>
+                      {k.adet} adet × {formatPrice(k.birim)}
+                    </span>
                     {(k.barkod || k.model) && (
-                      <span className="block truncate text-[11px] tabular-nums text-[var(--p-ink-soft)]">
+                      <span className="block break-words text-[11px] tabular-nums text-[var(--p-ink-soft)]">
                         Barkod {k.barkod ?? '—'}
                         {k.model ? ` · Model ${k.model}` : ''}
                       </span>
@@ -475,7 +523,10 @@ export default function SiparisDetayClient({
                   {siparis.kalemIptalMumkun && (
                     <button
                       type="button"
-                      onClick={() => setIptalKalem(k)}
+                      onClick={() => {
+                        setGorusuldu(false)
+                        setIptalKalem(k)
+                      }}
                       className="shrink-0 text-[11px] text-[var(--p-muted)] underline underline-offset-2 hover:text-[var(--p-danger)]"
                     >
                       iptal
@@ -518,11 +569,19 @@ export default function SiparisDetayClient({
         </div>
 
         <div className="space-y-4">
-          {/* Kargo (Faz 10A) — sipariş durum akışının hemen üstünde, çünkü
-              gönderi oluşturulup takip kodu alındıktan sonra durum «Kargoya
-              verildi»ye çekiliyor. */}
-          {siparis.havale && <HavaleBlogu siparisId={siparis.id} siparisNo={siparis.no} h={siparis.havale} />}
-          {siparis.kart && <KartBlogu k={siparis.kart} />}
+          {/* Kargo (Faz 10A) — durum akışının hemen üstünde: gönderi buradan
+              oluşturulur, durumu ondan sonra kargo olayı ilerletir. */}
+          {siparis.havale && (
+            <HavaleBlogu
+              siparisId={siparis.id}
+              siparisNo={siparis.no}
+              h={siparis.havale}
+              stokEksik={siparis.stokEksikleri.map((k) => k.ad)}
+            />
+          )}
+          {siparis.kart && (
+            <KartBlogu k={siparis.kart} siparisId={siparis.id} odenmedi={siparis.durum === 'pending'} />
+          )}
 
           <KargoBlogu {...kargo} />
 
@@ -559,8 +618,8 @@ export default function SiparisDetayClient({
               </PButton>
 
               <p className="text-[11px] leading-relaxed text-[var(--p-muted)]">
-                Geçiş kuralları, iptalde kart iadesi + stok geri yükleme ve mail tetikleri
-                mevcut yönetim ucundan çalışır; panel yeni ödeme/mail mantığı içermez.
+                Kargo hareket edince durum ve müşteri e-postası kendiliğinden ilerler. Burayı yalnız
+                kendiliğinden ilerlemeyen siparişte ya da iptalde kullanın.
               </p>
             </div>
           </PCard>
@@ -595,6 +654,22 @@ export default function SiparisDetayClient({
         </div>
       </div>
 
+      {/* Telefonda önce ne paketlenecek ve nereye gidecek görünsün (22 Ara 2026). */}
+      {/* Faz 30 · müşteri mail geçmişi.
+          "Bildirimler çok çok önemli" — hangisinin gittiği görünmüyordu ve
+          ilk gerçek siparişte iki mailin gitmediği ancak sonradan anlaşıldı. */}
+      <MailGecmisi
+        siparisId={siparis.id}
+        gecmis={siparis.mailGecmisi}
+        durumlar={siparis.mailDurumlari ?? {}}
+        durumKisitli={Boolean(siparis.mailDurumuKisitli)}
+        baski={siparis.mailBaskisi ?? null}
+        eposta={siparis.email}
+        havale={Boolean(siparis.havale)}
+      />
+
+      <IcNotlar siparisId={siparis.id} notlar={siparis.icNotlar ?? []} />
+
       {/* Geri alınamaz geçiş onayı */}
       <PDialog
         open={onayAcik}
@@ -609,11 +684,22 @@ export default function SiparisDetayClient({
           </>
         }
       >
+        {hedefDurum === 'cancelled' && kargo.gonderi?.durum === 'kayip' && (
+          <p className="mb-3 text-[13px] font-medium text-[var(--p-ink)]">
+            Paket kayıp görünüyor: içindeki ürünler stoğa geri eklenmez.
+          </p>
+        )}
+        {hedefDurum === 'cancelled' && siparis.durum === 'shipped' && kargo.gonderi?.durum !== 'kayip' && (
+          <p className="mb-3 rounded-[4px] bg-[var(--p-danger-bg)] px-3 py-2 text-[var(--p-danger)]">
+            Sipariş &quot;Kargoda&quot; görünüyor. Paket gerçekten yola çıktıysa iptal etmeyin: para geri verilir,
+            ürün de müşteriye gider.
+          </p>
+        )}
         <p>
           {hedefDurum === 'cancelled' && siparis.havale
             ? siparis.havale.durum === 'pending'
               ? 'Ödemesi gelmemiş havale siparişi iptal edilecek; müşteriye iptal maili gider. Bu geçiş geri alınamaz.'
-              : 'Sipariş iptal edilecek ve stok geri yüklenecek. Havale ile ödendiği için para otomatik dönmez: tutarı müşterinin para gönderdiği hesaba bankadan geri gönderin. Bu geçiş geri alınamaz.'
+              : 'Sipariş iptal edilecek, stok geri yüklenecek ve müşteriye iptal maili gider. Havale ile ödendiği için para otomatik dönmez: tutarı müşterinin para gönderdiği hesaba bankadan gönderin, sonra "Havale / EFT" kutusundaki "Para geri gönderildi"ye basın. Bu geçiş geri alınamaz.'
             : hedefDurum === 'cancelled' && siparis.kart && siparis.kart.durum !== 'odendi'
               ? siparis.kart.durum === 'bekliyor'
                 ? 'Bu kart siparişinin sonucu henüz gelmedi; müşteri şu an ödeme sayfasında olabilir. İptal ederseniz ve ödeme yine de tamamlanırsa size uyarı gelir, tutarı Tosla İşim panelinden iade etmeniz gerekir. Bu geçiş geri alınamaz.'

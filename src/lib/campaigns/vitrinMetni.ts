@@ -1,4 +1,5 @@
-import type { HesapKampanyasi } from './hesap'
+import { tl } from '@/lib/metin/ekler'
+import { kimeOneki, type HesapKampanyasi } from './hesap'
 
 /**
  * Kategori slug'ını görünen başlığa çeviren çözücü.
@@ -24,9 +25,6 @@ export type KategoriCozucu = (slug: string) => string | undefined
  * Saf modül: panel formundaki canlı önizleme de bunu çağırır, böylece
  * "vitrinde şöyle görünecek" satırı gerçeğin ta kendisi olur.
  */
-
-const TL = (n: number) =>
-  `${new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(n)}₺`
 
 /**
  * Sayıya yönelme hâli eki: %25'E, %30'A, %20'YE…
@@ -66,7 +64,7 @@ function kapsamIfadesi(k: HesapKampanyasi, kategoriAdi?: KategoriCozucu): string
 
 /** "500₺ üzeri" gibi koşul öneki — koşulsuzsa boş. */
 function kosulOneki(k: HesapKampanyasi): string {
-  if (k.minSepet > 0) return `${TL(k.minSepet)} üzeri `
+  if (k.minSepet > 0) return `${tl(k.minSepet)} üzeri `
   if (k.minAdet > 1) return `${k.minAdet} ürün alana `
   return ''
 }
@@ -77,7 +75,8 @@ function kosulOneki(k: HesapKampanyasi): string {
  */
 export function vitrinMetniUret(k: HesapKampanyasi, kategoriAdi?: KategoriCozucu): string {
   const kapsam = kapsamIfadesi(k, kategoriAdi)
-  const kosul = kosulOneki(k)
+  const kime = kimeOneki(k)
+  const kosul = kime + kosulOneki(k)
 
   switch (k.tip) {
     case 'sepet_yuzde':
@@ -89,12 +88,12 @@ export function vitrinMetniUret(k: HesapKampanyasi, kategoriAdi?: KategoriCozucu
     case 'sepet_sabit':
     case 'kapsam_sabit': {
       if (!k.deger) return ''
-      return `${kosul}${kapsam.toLocaleLowerCase('tr-TR')} ${TL(k.deger)} indirim`
+      return `${kosul}${kapsam.toLocaleLowerCase('tr-TR')} ${tl(k.deger)} indirim`
         .replace(/^(.)/, (c) => c.toLocaleUpperCase('tr-TR'))
     }
     case 'x_al_y_ode': {
       if (!k.alAdet || !k.odeAdet) return ''
-      return `${kapsam} ${k.alAdet} al ${k.odeAdet} öde`
+      return `${kime}${kime ? kapsam.toLocaleLowerCase('tr-TR') : kapsam} ${k.alAdet} al ${k.odeAdet} öde`
     }
     case 'kademeli': {
       const enYuksek = (k.kademeler ?? []).reduce((m, t) => Math.max(m, t.oran || 0), 0)
@@ -105,7 +104,7 @@ export function vitrinMetniUret(k: HesapKampanyasi, kategoriAdi?: KategoriCozucu
         .sort((a, b) => a - b)[0]
       const ek = yonelmeEki(enYuksek)
       return enDusukEsik
-        ? `${TL(enDusukEsik)} üzeri %${enYuksek}${ek} varan indirim`
+        ? `${tl(enDusukEsik)} üzeri %${enYuksek}${ek} varan indirim`
         : `%${enYuksek}${ek} varan indirim`
     }
     case 'ucretsiz_kargo':

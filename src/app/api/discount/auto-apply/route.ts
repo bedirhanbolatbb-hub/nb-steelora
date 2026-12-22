@@ -41,6 +41,7 @@ export async function POST(request: Request) {
         toplam: 0,
       },
       kodHatasi: null,
+      uyeTeklifi: null,
       ilkSiparisMetni: (await ilkSiparisDuyurusu())?.sepet ?? null,
       kartAcik: kartOdemesiAcikMi(),
     })
@@ -56,7 +57,7 @@ export async function POST(request: Request) {
   const eposta = oturum.eposta ?? (typeof body?.eposta === 'string' ? body.eposta.trim() : null)
   const musteri = await musteriDurumu(supabase, { userId: oturum.userId, eposta })
 
-  const { ozet, kodHatasi, kuponDurumu, kalemler, gecersizler } = await sepetOzetiHesapla(supabase, {
+  const { ozet, kodHatasi, kuponDurumu, kalemler, gecersizler, uyeTeklifi } = await sepetOzetiHesapla(supabase, {
     items,
     kod,
     // Kişiye özel kuponun sahiplik kontrolü için: kupon yalnız kendi
@@ -96,10 +97,14 @@ export async function POST(request: Request) {
     // fiyatını ve satışta olmayanları buradan öğrenir (lib/campaigns/
     // sepetEsitleme). Eskiden eklendiği günün fiyatı sepette kalıyor, ödeme ucu
     // "fiyat değişti" deyip her denemeyi reddediyordu.
-    fiyatlar: ((kalemler ?? []) as { productId: string; fiyat: number }[]).map((k) => ({
+    // 22 Ara 2026: stok da gider; adet stoktan fazlaysa sepet kendini düzeltir.
+    fiyatlar: ((kalemler ?? []) as { productId: string; fiyat: number; stok?: number | null }[]).map((k) => ({
       productId: k.productId,
       fiyat: k.fiyat,
+      stok: k.stok ?? null,
     })),
     gecersizler,
+    // Misafirin üye olursa ödeyeceği tutar (22 Ara 2026) — yoksa null.
+    uyeTeklifi,
   })
 }

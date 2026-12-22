@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { createServiceClient } from '@/lib/supabase/service'
+import { okunmusOlmali } from '@/lib/panel/veri'
 import KoleksiyonlarClient, { type KoleksiyonVeri, type UyeVeri } from './KoleksiyonlarClient'
 
 export const metadata: Metadata = { title: 'Koleksiyonlar' }
@@ -8,10 +9,17 @@ export const dynamic = 'force-dynamic'
 export default async function PanelKoleksiyonlarPage() {
   const supabase = createServiceClient()
 
-  const { data: collections } = await supabase
-    .from('collections')
-    .select('id, name, slug, description, product_ids, is_active, sort_order')
-    .order('sort_order', { ascending: true })
+  // image_url seçilmediğinde kapak boş görünüyor, kaydedince de siliniyordu.
+  const [koleksiyonSonuc, metinSonuc] = await Promise.all([
+    supabase
+      .from('collections')
+      .select('id, name, slug, description, image_url, product_ids, is_active, sort_order')
+      .order('sort_order', { ascending: true }),
+    supabase.from('site_content').select('key, value').like('key', 'koleksiyon\\_%'),
+  ])
+  okunmusOlmali(koleksiyonSonuc, metinSonuc)
+  const collections = koleksiyonSonuc.data
+  const metin = Object.fromEntries((metinSonuc.data ?? []).map((m) => [m.key, m.value ?? '']))
 
   // Tüm üye ürünler tek sorguda çözülür (ad, görsel, aktiflik).
   const tumIdler = [...new Set((collections || []).flatMap((c: any) => c.product_ids || []))]
@@ -47,6 +55,10 @@ export default async function PanelKoleksiyonlarPage() {
     description: c.description ?? '',
     imageUrl: c.image_url ?? null,
     productIds: (c.product_ids || []) as string[],
+    sira: String(c.sort_order ?? 0),
+    googleBaslik: metin[`koleksiyon_baslik_${c.slug}`] ?? '',
+    googleAciklama: metin[`koleksiyon_aciklama_${c.slug}`] ?? '',
+    sorular: metin[`koleksiyon_sss_${c.slug}`] ?? '',
   }))
 
   return <KoleksiyonlarClient koleksiyonlar={veri} uyeler={uyeler} />

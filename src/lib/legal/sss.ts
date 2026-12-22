@@ -1,11 +1,14 @@
 import { CAYMA_SURESI_GUN, GERI_ODEME_GUN } from './sozlesme'
+import { saticiPuaniCumlesi, type SaticiPuani } from '@/lib/metin/saticiPuani'
 import { FREE_SHIPPING_LABEL, GONDERIM_BOLGESI, TESLIM_CUMLESI } from '@/lib/shipping'
+import { CELIK_KAPLAMA_METNI, CELIK_SU_METNI, materialNote } from '@/lib/catalog/material'
 
 /**
  * Sık sorulan sorular (Faz 11A).
  *
  * KURAL: cevaplar YALNIZ zaten yayında olan metinlerden türer —
- *  · bakım cümleleri  → lib/catalog/material.ts (materialCare)
+ *  · bakım cümleleri  → lib/catalog/material.ts (materialCare; çelik + su cevabı
+ *    CELIK_SU_METNI — 22 Ara 2026'dan beri sitede tek cevap budur)
  *  · iade süreleri    → lib/legal/sozlesme.ts (tek kaynak)
  *  · kargo ifadesi    → lib/shipping.ts
  * YENİ VAAT YAZILMAZ. Sitede karşılığı olmayan bir söz (garanti süresi,
@@ -26,22 +29,32 @@ import { FREE_SHIPPING_LABEL, GONDERIM_BOLGESI, TESLIM_CUMLESI } from '@/lib/shi
 
 export type SssSorusu = { soru: string; cevap: string }
 
+const SSS_PARFUM_SORUSU = 'Parfüm ve kozmetik ürünlerle birlikte kullanabilir miyim?'
+const SSS_SU_SORUSU = 'Duşta, denizde ya da havuzda takabilir miyim?'
+const SSS_NIKEL_SORUSU = 'Metale duyarlı ciltte takılır mı?'
+const CELIK_NIKEL_METNI = '316L çelik nikel içerir; nikel hassasiyetiniz varsa bunu göz önünde bulundurun.'
+const PARFUM_ORTAK =
+  'Parfümü ve kozmetiği takınızı takmadan önce uygulayın, kuruduktan sonra takınızı takın.'
+
 /** Ürün sayfası akordeonunda da gösterilecek kısa küme. */
 export const SSS_URUN: SssSorusu[] = [
   {
     soru: 'Çelik takı kararır mı?',
-    cevap:
-      '316L paslanmaz çelik ürünler suya, terlemeye ve parfüme dayanıklıdır; nemli bir bezle silerek temizleyebilirsiniz. Altın rengi ya da gümüş rengi kaplamalı ürünlerde kaplama yüzeyini korumak için parfüm, deniz ve havuz suyuyla temastan kaçının ve ürünü kuru bir bezle silin. Her ürünün malzemesi ve bakım bilgisi kendi sayfasında yazar.',
+    cevap: `316L paslanmaz çelik gövde gündelik su ve ter temasına dayanıklıdır. ${CELIK_KAPLAMA_METNI} Kaplama pirinç ürünlerde kaplama yüzeyini korumak için parfüm, deniz ve havuz suyuyla temastan kaçının ve ürünü kuru bir bezle silin. Her ürünün malzemesi ve bakım bilgisi kendi sayfasında yazar.`,
   },
   {
-    soru: 'Duşta, denizde ya da havuzda takabilir miyim?',
-    cevap:
-      '316L paslanmaz çelik ürünlerde su teması sorun çıkarmaz. Kaplamalı ürünlerde ve boncuk/doğal taş içeren parçalarda deniz ve havuz suyundan uzak tutmanızı öneriyoruz; boncuklu yüzeyler suyla uzun temasta matlaşabilir.',
+    soru: SSS_SU_SORUSU,
+    cevap: `${CELIK_SU_METNI} Kaplama pirinç ürünleri ve boncuk/doğal taş içeren parçaları deniz ve havuz suyundan uzak tutmanızı öneririz; boncuklu yüzeyler suyla uzun temasta matlaşabilir.`,
   },
   {
-    soru: 'Parfüm ve kozmetik ürünlerle birlikte kullanabilir miyim?',
-    cevap:
-      'Parfümü ve kozmetiği takınızı takmadan önce uygulayın, kuruduktan sonra takınızı takın. 316L çelik parfüme dayanıklıdır; kaplamalı ürünlerde doğrudan temastan kaçınmak kaplamanın ömrünü uzatır.',
+    soru: SSS_PARFUM_SORUSU,
+    cevap: `${PARFUM_ORTAK} Doğrudan temastan kaçınmak kaplamanın ömrünü uzatır.`,
+  },
+  // 22 Ara 2026: hassas ciltli müşterinin sorusu sitede yanıtsızdı. "Nikelsiz"
+  // ya da "alerji yapmaz" YAZILMAZ: 316L nikel içerir, elimizde test belgesi yok.
+  {
+    soru: SSS_NIKEL_SORUSU,
+    cevap: `${CELIK_NIKEL_METNI} Kaplama pirinç ürünlerde kaplama aşınınca alttaki metal tene değer; metal alerjiniz varsa kullanmadan önce dermatoloğunuza danışmanızı öneririz.`,
   },
   {
     soru: 'Hediye paketi var mı?',
@@ -51,16 +64,12 @@ export const SSS_URUN: SssSorusu[] = [
   {
     soru: 'İade ve değişim nasıl işliyor?',
     cevap:
-      `Teslim aldığınız günden itibaren ${CAYMA_SURESI_GUN} gün içinde hiçbir gerekçe göstermeden cayma hakkınızı kullanabilirsiniz. Talebinizi üye olmadan Kargo Takip sayfasından (sipariş numaranız ve e-posta adresinizle), üyeyseniz Hesabım → Siparişlerim ekranından oluşturursunuz; kullanacağınız kargo firmasını ve iade kodunu e-posta ile bildiririz. İade kargo ücreti bize aittir; hiçbir hâlde sizden talep etmeyiz. Ürünü iade kargosuna teslim ettiğiniz tarihten itibaren en geç ${GERI_ODEME_GUN} gün içinde ödemeniz iade edilir.`,
+      `Teslim aldığınız günden itibaren ${CAYMA_SURESI_GUN} gün içinde hiçbir gerekçe göstermeden cayma hakkınızı kullanabilirsiniz. Talebinizi üye olmadan Kargo Takip sayfasından (sipariş numaranız ve e-posta adresinizle), üyeyseniz Hesabım → Siparişlerim ekranından oluşturursunuz; kullanacağınız kargo firmasını ve iade kodunu e-posta ile bildiririz. İade kargo ücreti bize aittir; hiçbir hâlde sizden talep etmeyiz. Ürünü iade kargosuna teslim ettiğiniz tarihten itibaren en geç ${GERI_ODEME_GUN} gün içinde ödemeniz iade edilir. Kusurlu, hasarlı ya da yanlış ürün gelirse ücretsiz değiştiririz ya da bedelini iade ederiz; seçim sizindir.`,
   },
 ]
 
-const SSS_HEDIYE = SSS_URUN[3]
-const SSS_IADE = SSS_URUN[4]
-const SSS_PARFUM_SORUSU = 'Parfüm ve kozmetik ürünlerle birlikte kullanabilir miyim?'
-const SSS_SU_SORUSU = 'Duşta, denizde ya da havuzda takabilir miyim?'
-const PARFUM_ORTAK =
-  'Parfümü ve kozmetiği takınızı takmadan önce uygulayın, kuruduktan sonra takınızı takın.'
+const SSS_HEDIYE = SSS_URUN[4]
+const SSS_IADE = SSS_URUN[5]
 
 /**
  * Ürün sayfasının soruları — ÜRÜNÜN KENDİ MALZEMESİNE göre (24 Kas 2026
@@ -77,24 +86,37 @@ const PARFUM_ORTAK =
  *
  * Son soru ödeme: ürün sayfasında "nasıl ödeyeceğim?" yanıtsızdı.
  */
-export function sssUrun(malzeme: string | null | undefined, kartAcik: boolean): SssSorusu[] {
-  const odeme: SssSorusu = { soru: 'Nasıl ödeme yapabilirim?', cevap: odemeCevabi(kartAcik) }
+export function sssUrun(
+  malzeme: string | null | undefined,
+  kartAcik: boolean,
+  /** lib/catalog/urunBilgisi `urunKunyesi` — ürünün kendi metninden okunan iki bilgi. */
+  urun: { altinRengi?: boolean; gumusCivi?: boolean } = {},
+  puan: SaticiPuani | null = null
+): SssSorusu[] {
+  // Mağazaya dair iki soru, ürünün sorularından sonra.
+  const magaza: SssSorusu[] = [
+    { soru: 'Nasıl ödeme yapabilirim?', cevap: odemeCevabi(kartAcik) },
+    { soru: SSS_GUVEN_SORUSU, cevap: guvenCevabi(kartAcik, puan) },
+  ]
+  const civi = urun.gumusCivi ? ' Küpenin çivisi 925 ayar gümüştür.' : ''
 
   if (malzeme === 'stainless_steel') {
     return [
       {
         soru: 'Bu ürün kararır mı?',
-        cevap:
-          'Bu ürün 316L paslanmaz çeliktir; suya, terlemeye ve parfüme dayanıklıdır. Nemli bir bezle silerek temizleyebilirsiniz.',
+        cevap: urun.altinRengi
+          ? `Gövdesi 316L paslanmaz çeliktir; gündelik su ve ter temasına dayanıklıdır. ${CELIK_KAPLAMA_METNI}`
+          : 'Gövdesi 316L paslanmaz çeliktir; gündelik su ve ter temasına dayanıklıdır. Rengini korumak için parfüm, krem ve temizlik ürünleriyle temas ettirmeyin; kullandıktan sonra yumuşak, kuru bir bezle silin.',
       },
+      { soru: SSS_SU_SORUSU, cevap: CELIK_SU_METNI },
+      { soru: SSS_PARFUM_SORUSU, cevap: PARFUM_ORTAK },
       {
-        soru: SSS_SU_SORUSU,
-        cevap: 'Bu ürün 316L paslanmaz çeliktir; su teması sorun çıkarmaz.',
+        soru: SSS_NIKEL_SORUSU,
+        cevap: `${CELIK_NIKEL_METNI}${civi}`,
       },
-      { soru: SSS_PARFUM_SORUSU, cevap: `${PARFUM_ORTAK} 316L çelik parfüme dayanıklıdır.` },
       SSS_HEDIYE,
       SSS_IADE,
-      odeme,
+      ...magaza,
     ]
   }
 
@@ -102,8 +124,7 @@ export function sssUrun(malzeme: string | null | undefined, kartAcik: boolean): 
     return [
       {
         soru: 'Bu ürünün rengi zamanla değişir mi?',
-        cevap:
-          'Bu ürün kaplama pirinçtir; bijuteri üründür, altın ya da gümüş değildir. Kaplamalı takılarda renk; ter, su, parfüm ve kimyasallarla temas ettikçe zamanla değişebilir. Parfüm, deniz ve havuz suyundan uzak tutup kuru bir bezle sildiğinizde kaplama daha uzun korunur.',
+        cevap: `Bu ürün kaplama pirinçtir. ${materialNote(malzeme, urun.gumusCivi)} Kaplamalı takılarda renk; ter, su, parfüm ve kimyasallarla temas ettikçe zamanla değişebilir. Parfüm, deniz ve havuz suyundan uzak tutup kuru bir bezle sildiğinizde kaplama daha uzun korunur.`,
       },
       {
         soru: SSS_SU_SORUSU,
@@ -114,9 +135,13 @@ export function sssUrun(malzeme: string | null | undefined, kartAcik: boolean): 
         soru: SSS_PARFUM_SORUSU,
         cevap: `${PARFUM_ORTAK} Kaplamalı ürünlerde doğrudan temastan kaçınmak kaplamanın ömrünü uzatır.`,
       },
+      {
+        soru: SSS_NIKEL_SORUSU,
+        cevap: `Metale karşı hassasiyetiniz varsa kullanmadan önce bunu göz önünde bulundurun; bu ürünün gövdesi kaplama pirinçtir.${civi}`,
+      },
       SSS_HEDIYE,
       SSS_IADE,
-      odeme,
+      ...magaza,
     ]
   }
 
@@ -133,11 +158,29 @@ export function sssUrun(malzeme: string | null | undefined, kartAcik: boolean): 
       },
       SSS_HEDIYE,
       SSS_IADE,
-      odeme,
+      ...magaza,
     ]
   }
 
-  return [...SSS_URUN, odeme]
+  return [...SSS_URUN, ...magaza]
+}
+
+const SSS_GUVEN_SORUSU = 'Bu mağazaya nasıl güvenebilirim?'
+
+/**
+ * Tanınmayan mağazanın ilk sorusu (22 Ara 2026). Yeni iddia yok: hepsi sitede
+ * zaten yazan, müşterinin kendisinin doğrulayabileceği bilgiler. Puan panelden
+ * gelir (lib/metin/saticiPuani); boş, düşük ya da eskiyse cümle hiç yazılmaz.
+ */
+export function guvenCevabi(kartAcik: boolean, puan: SaticiPuani | null): string {
+  return [
+    'Satıcının unvanı, adresi, telefonu ve ETBİS kaydı her sayfanın altında yazar.',
+    puan && `NB STEELORA adıyla Trendyol'da da satış yapıyoruz. ${saticiPuaniCumlesi(puan)}`,
+    kartAcik && "Kart bilgilerinizi bu sitede değil, Tosla'nın ödeme sayfasında girer, ödemeyi 3D Secure ile onaylarsınız.",
+    `Ürünü teslim aldıktan sonra ${CAYMA_SURESI_GUN} gün içinde gerekçe göstermeden iade edebilirsiniz; iade kargo ücreti bize aittir.`,
+  ]
+    .filter(Boolean)
+    .join(' ')
 }
 
 /** Ödeme dışındaki sorular — ödeme cevabı aşağıdaki `sssTamami` ile eklenir. */
@@ -148,6 +191,14 @@ const SSS_TAMAMI_SABIT: SssSorusu[] = [
   {
     soru: 'Küpe ve piercing iade edilebilir mi?',
     cevap: `Evet. Küpe ve piercing dâhil tüm ürünlerde, teslim aldığınız günden itibaren ${CAYMA_SURESI_GUN} gün içinde cayma hakkınızı kullanabilirsiniz; ambalajı açmanız bu hakkı etkilemez. Cayma hakkı yalnızca kişiye özel hazırlanan ürünlerde kullanılamaz.`,
+  },
+  {
+    soru: 'Harfli takılar iade edilebilir mi?',
+    cevap: `Evet. Harfler siparişe göre hazırlanmaz, hazır seçeneklerdir; ürünü teslim aldığınız günden itibaren ${CAYMA_SURESI_GUN} gün içinde iade edebilirsiniz.`,
+  },
+  {
+    soru: 'Renk için garanti veriyor musunuz?',
+    cevap: `Hayır, renk için süre garantisi vermiyoruz. Altın renkli çelikte ve kaplama pirinçte renk kaplamadan gelir ve zamanla incelebilir. Ürünü teslim aldığınız günden itibaren ${CAYMA_SURESI_GUN} gün içinde iade edebilirsiniz; ayıplı ürüne ilişkin yasal haklarınız saklıdır.`,
   },
   {
     soru: 'Kargo ücreti var mı?',
@@ -185,7 +236,7 @@ export function odemeCevabi(kartAcik: boolean): string {
  * metinlerin kısa hâli: süre lib/shipping'den, üyesiz sipariş ve takip
  * kargo-ve-iade sayfasından, ödeme `odemeCevabi` ile aynı gerçeklerden.
  */
-export function sssTamami(kartAcik: boolean): SssSorusu[] {
+export function sssTamami(kartAcik: boolean, puan: SaticiPuani | null = null): SssSorusu[] {
   return [
     ...SSS_TAMAMI_SABIT,
     {
@@ -204,5 +255,6 @@ export function sssTamami(kartAcik: boolean): SssSorusu[] {
         ? 'Şu an yok. Kartla tek çekim ya da havale/EFT ile ödeyebilirsiniz.'
         : 'Şu an yok. Ödemeler havale/EFT ile alınıyor.',
     },
+    { soru: SSS_GUVEN_SORUSU, cevap: guvenCevabi(kartAcik, puan) },
   ]
 }

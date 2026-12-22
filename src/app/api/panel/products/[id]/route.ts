@@ -3,7 +3,12 @@ import { isAdminRequest } from '@/lib/admin/requireAdmin'
 import { createServiceClient } from '@/lib/supabase/service'
 import { adAnahtari } from '@/lib/catalog/adAnahtari'
 import { getGroupKey } from '@/lib/catalog/variants'
-import { vitriniYenile, urunSayfasiTazele } from '@/lib/cache/vitrin'
+import { kardesSluglar } from '@/lib/catalog/variantGroup'
+import { urunleriTazele, urunSayfasiTazele } from '@/lib/cache/vitrin'
+import { indexNowBildir } from '@/lib/indexnow'
+import { SITE_URL } from '@/lib/seo'
+import { panelSayisi } from '@/lib/panel/sayi'
+import { rozetAnahtari } from '@/lib/catalog/badge'
 
 /**
  * Panelden ürün düzenleme.
@@ -28,8 +33,10 @@ const WRITABLE = new Set([
 /**
  * Kartta ve liste sayfalarında görünmeyen alanlar (19 Ara 2026): yalnız bunlar
  * değiştiyse yalnız ürünün kendi sayfası tazelenir. Ad, fiyat, görsel, rozet,
- * malzeme gibi kartı etkileyen bir alan varsa bütün vitrin tazelenir — diğer
- * ürün sayfalarındaki benzer ürün kartları da eskimesin.
+ * malzeme gibi kartı etkileyen bir alan varsa ürün, aynı gruptaki seçenekleri
+ * ve ürün kartı basan listeler tazelenir. 22 Ara 2026'ya dek bütün site
+ * boşaltılıyordu: tek tek fiyat kayıtlarının olduğu bir gün sunucu süresinden
+ * ~20 dakika yedi (docs/vercel-ucretsiz-sinir.md).
  */
 const YALNIZ_URUN_SAYFASI = new Set(['override_description', 'note'])
 
@@ -76,12 +83,15 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     if (key === 'is_featured') value = Boolean(value)
     if (key === 'override_price') {
       if (value !== null) {
-        const n = Number(value)
-        if (!isFinite(n) || n <= 0) {
-          return NextResponse.json({ error: 'Geçersiz kampanya fiyatı' }, { status: 400 })
+        const n = panelSayisi(value)
+        if (n === null || !Number.isFinite(n) || n <= 0) {
+          return NextResponse.json({ error: 'Fiyat sayı olarak okunamadı. Örnek: 399,90' }, { status: 400 })
         }
         value = n
       }
+    }
+    if (key === 'badge' && value !== null && !rozetAnahtari(value)) {
+      return NextResponse.json({ error: 'Rozet listeden seçilmeli: Yeni, Çok Satan ya da İndirim' }, { status: 400 })
     }
     patch[key] = value
   }
@@ -137,6 +147,15 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       )
     }
   }
+  // Ad değişince ürün gruptan ayrılır: eski adaşlarının sayfalarındaki seçenek
+  // düğmeleri de tazelenir (yeni adaşlarınki kayıttan sonra okunur).
+  const yalnizSayfasi = keys.every((k) => YALNIZ_URUN_SAYFASI.has(k))
+  let eskiAdaslar: string[] = []
+  if ('override_title' in patch) {
+    const { data: once } = await supabase.from('products').select('slug').eq('id', id).maybeSingle()
+    if (once?.slug) eskiAdaslar = await kardesSluglar([once.slug])
+  }
+
   const { data, error } = await supabase
     .from('products')
     .update(patch)
@@ -148,7 +167,9 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   if (!data) return NextResponse.json({ error: 'Ürün bulunamadı' }, { status: 404 })
   // Önbellek yalnız başarılı kayıttan sonra tazelenir (lib/cache/vitrin).
   const slug = (data as { slug?: string | null }).slug
-  if (slug && keys.every((k) => YALNIZ_URUN_SAYFASI.has(k))) after(() => urunSayfasiTazele(slug))
-  else after(vitriniYenile)
+  if (slug && yalnizSayfasi) after(() => urunSayfasiTazele(slug))
+  else if (slug) after(async () => urunleriTazele([...new Set([slug, ...eskiAdaslar, ...(await kardesSluglar([slug]))])], [slug]))
+  // Müşterinin gördüğü bir şey değiştiyse arama motorlarına bildirilir (Bing, Yandex).
+  if (slug && keys.some((k) => k !== 'note')) after(() => indexNowBildir([`${SITE_URL}/urun/${slug}`]))
   return NextResponse.json({ ok: true })
 }

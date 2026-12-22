@@ -1,12 +1,43 @@
 'use client'
 
 import { useState } from 'react'
+import Link from 'next/link'
 import Input from '@/components/ui/Input'
 import { dugmeSinifi } from '@/components/ui/Button'
 
 interface ReviewFormProps {
   productId: string
-  onSuccess: () => void
+  /** Yorum kaydedildi; seçilen fotoğraf yüklenemediyse `true` gelir ve müşteriye söylenir. */
+  onSuccess: (fotografsiz: boolean) => void
+}
+
+/** Sunucu en çok 1200 px saklıyor (api/reviews/foto); 1600 px payı kaliteyi korur. */
+const EN_UZUN_KENAR = 1600
+
+/**
+ * Fotoğraf göndermeden önce tarayıcıda küçültülür (22 Ara 2026). Telefon
+ * fotoğrafı 4–12 MB; barındırıcı 4,5 MB'tan büyük isteği hiç kabul etmediği için
+ * bu fotoğraflar yoruma eklenemiyordu. 1600 px JPEG birkaç yüz KB eder. Tarayıcı
+ * dosyayı açamazsa özgün dosya olduğu gibi denenir.
+ */
+async function kucult(dosya: File): Promise<Blob> {
+  try {
+    const kare = await createImageBitmap(dosya, { imageOrientation: 'from-image' })
+    const oran = Math.min(1, EN_UZUN_KENAR / Math.max(kare.width, kare.height))
+    const tuval = document.createElement('canvas')
+    tuval.width = Math.round(kare.width * oran)
+    tuval.height = Math.round(kare.height * oran)
+    const cizim = tuval.getContext('2d')!
+    // Saydam PNG'nin zemini JPEG'de siyaha dönmesin.
+    cizim.fillStyle = '#fff'
+    cizim.fillRect(0, 0, tuval.width, tuval.height)
+    cizim.drawImage(kare, 0, 0, tuval.width, tuval.height)
+    kare.close()
+    const kucuk = await new Promise<Blob | null>((bitti) => tuval.toBlob(bitti, 'image/jpeg', 0.85))
+    return kucuk && kucuk.size < dosya.size ? kucuk : dosya
+  } catch {
+    return dosya
+  }
 }
 
 export default function ReviewForm({ productId, onSuccess }: ReviewFormProps) {
@@ -23,7 +54,6 @@ export default function ReviewForm({ productId, onSuccess }: ReviewFormProps) {
   // Faz 11D: isteğe bağlı müşteri fotoğrafı — sunucuda yeniden kodlanır,
   // onaylanana kadar hiçbir sayfada görünmez.
   const [foto, setFoto] = useState<File | null>(null)
-  const [fotoHata, setFotoHata] = useState('')
   const [error, setError] = useState('')
   // 8 Kas 2026: oturum kontrolü (auth.getUser) kaldırıldı — sonucu hiçbir
   // yerde kullanılmıyordu, ama form her açıldığında Supabase kütüphanesini
@@ -34,16 +64,16 @@ export default function ReviewForm({ productId, onSuccess }: ReviewFormProps) {
     setError('')
 
     if (rating === 0) {
-      setError('Lütfen bir puan seçin')
+      setError('Puanınızı seçin')
       return
     }
     if (form.body.trim().length < 10) {
-      setError('Yorumunuz en az 10 karakter olmalı')
+      setError('Değerlendirmeniz en az 10 karakter olmalı')
       return
     }
 
     if (!form.guest_name.trim() || !form.guest_email.trim()) {
-      setError('Lütfen adınızı ve e-postanızı girin')
+      setError('Adınızı ve e-posta adresinizi yazın')
       return
     }
 
@@ -56,13 +86,11 @@ export default function ReviewForm({ productId, onSuccess }: ReviewFormProps) {
     if (foto) {
       try {
         const fd = new FormData()
-        fd.append('foto', foto)
+        fd.append('foto', await kucult(foto), 'yorum.jpg')
         const fr = await fetch('/api/reviews/foto', { method: 'POST', body: fd })
-        const fj = await fr.json()
-        if (fr.ok && fj.url) photoUrl = fj.url
-        else setFotoHata(fj.error || 'Fotoğraf yüklenemedi — yorum fotoğrafsız gönderildi')
+        if (fr.ok) photoUrl = (await fr.json()).url ?? null
       } catch {
-        setFotoHata('Fotoğraf yüklenemedi — yorum fotoğrafsız gönderildi')
+        // photoUrl boş kalır; teşekkür satırı fotoğrafın yüklenemediğini söyler.
       }
     }
 
@@ -86,17 +114,17 @@ export default function ReviewForm({ productId, onSuccess }: ReviewFormProps) {
       const data = await res.json()
 
       if (!res.ok || !data.success) {
-        setError(data.error || 'Yorum gönderilirken hata oluştu')
+        setError(data.error || 'Değerlendirmeniz gönderilemedi. Birazdan yeniden deneyin.')
         setLoading(false)
         return
       }
     } catch {
-      setError('Bağlantı kurulamadı, lütfen tekrar deneyin')
+      setError('Bağlantı kurulamadı. İnternetinizi kontrol edip yeniden deneyin.')
       setLoading(false)
       return
     }
 
-    onSuccess()
+    onSuccess(foto !== null && photoUrl === null)
     setLoading(false)
   }
 
@@ -126,7 +154,7 @@ export default function ReviewForm({ productId, onSuccess }: ReviewFormProps) {
                 className={`w-8 h-8 transition-colors ${
                   star <= displayRating
                     ? 'fill-accent-line text-accent-line'
-                    : 'fill-none text-line'
+                    : 'fill-none text-line-strong'
                 }`}
                 viewBox="0 0 24 24"
                 stroke="currentColor"
@@ -155,7 +183,7 @@ export default function ReviewForm({ productId, onSuccess }: ReviewFormProps) {
           <Input
             type="text"
             etiket="Adınız"
-            ipucu="Yorumda adınız ve soyadınızın baş harfi görünür (ör. Ayşe K.)."
+            ipucu="Değerlendirmede adınız ve soyadınızın baş harfi görünür (ör. Ayşe K.)."
             autoComplete="name"
             required
             value={form.guest_name}
@@ -166,7 +194,7 @@ export default function ReviewForm({ productId, onSuccess }: ReviewFormProps) {
           <Input
             type="email"
             etiket="E-posta"
-            ipucu="Yayınlanmaz."
+            ipucu="Siparişte kullandığınız e-posta adresini yazın. Yayınlanmaz."
             inputMode="email"
             autoComplete="email"
             placeholder="ornek@eposta.com"
@@ -205,7 +233,7 @@ export default function ReviewForm({ productId, onSuccess }: ReviewFormProps) {
       {/* Body */}
       <div>
         <label htmlFor="yorum-metni" className="mb-1.5 block font-body text-[13px] text-ink-soft">
-          Yorumunuz <span aria-hidden className="text-accent-deep">*</span>
+          Değerlendirmeniz <span aria-hidden className="text-accent-deep">*</span>
         </label>
         <textarea
           id="yorum-metni"
@@ -224,7 +252,7 @@ export default function ReviewForm({ productId, onSuccess }: ReviewFormProps) {
 
       {error && <p role="alert" className="text-[13px] font-body text-red-700">{error}</p>}
 
-            {/* Fotoğraf (isteğe bağlı) — Faz 11D */}
+      {/* Fotoğraf (isteğe bağlı) — Faz 11D */}
       <div className="mb-4">
         <label htmlFor="yorum-foto" className="mb-1.5 block font-body text-[13px] text-ink-soft">
           Fotoğraf (isteğe bağlı)
@@ -233,26 +261,15 @@ export default function ReviewForm({ productId, onSuccess }: ReviewFormProps) {
           id="yorum-foto"
           type="file"
           accept="image/*"
-          onChange={(e) => {
-            const f = e.target.files?.[0] ?? null
-            setFotoHata('')
-            if (f && f.size > 6 * 1024 * 1024) {
-              setFotoHata('Fotoğraf en fazla 6 MB olabilir')
-              setFoto(null)
-              e.target.value = ''
-              return
-            }
-            setFoto(f)
-          }}
+          onChange={(e) => setFoto(e.target.files?.[0] ?? null)}
           className="block w-full text-[13px] font-body text-ink-soft file:mr-3 file:rounded-[4px] file:border file:border-line file:bg-bg file:px-4 file:py-2.5 file:font-body file:text-[13px] file:text-ink"
         />
         <p className="mt-1 text-[12px] font-body text-muted">
-          Ürünün sizdeki hâli — onaylandıktan sonra yorumunuzla birlikte görünür.
+          Ürünün sizdeki hâli. Değerlendirmenizle birlikte yayınlanır.
         </p>
-        {fotoHata && <p className="mt-1 text-[13px] font-body text-red-700">{fotoHata}</p>}
       </div>
 
-<button
+      <button
         type="submit"
         disabled={loading}
         className={dugmeSinifi('primary', 'md', 'w-full sm:w-auto')}
@@ -260,8 +277,11 @@ export default function ReviewForm({ productId, onSuccess }: ReviewFormProps) {
         {loading ? 'Gönderiliyor…' : 'Değerlendirmeyi gönder'}
       </button>
 
-      <p className="text-[12px] font-body text-muted">
-        Değerlendirmeler yayınlanmadan önce incelenir.
+      <p className="font-body text-[12px] leading-relaxed text-muted">
+        E-postanız alışverişinizi doğrulamak ve değerlendirmeniz yayınlanmazsa size haber vermek için kullanılır:{' '}
+        <Link prefetch={false} href="/kvkk" className="underline underline-offset-2 hover:text-ink">
+          KVKK Aydınlatma Metni
+        </Link>
       </p>
     </form>
   )

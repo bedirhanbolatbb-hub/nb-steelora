@@ -24,13 +24,13 @@ export default function GiftSplit({
   gorsel,
   baslik,
   metin,
-  hediyeKoleksiyonu = null,
+  hediyeKoleksiyonlari = [],
 }: {
   gorsel?: string | null
   baslik?: string | null
   metin?: string | null
-  /** Adında "hediye" geçen koleksiyon varsa ilk kısayol odur (ana sayfa verisinden). */
-  hediyeKoleksiyonu?: { slug: string; name: string } | null
+  /** Adında "hediye" geçen seçkiler: ilk kısayollar onlar, panelde açılan kendiliğinden gelir. */
+  hediyeKoleksiyonlari?: { slug: string; name: string }[]
 }) {
   const kaynak = (gorsel ?? '').trim() || '/hediye-paketi.jpg'
   const kBaslik = (baslik ?? '').trim() || HEDIYE_VARSAYILAN.baslik
@@ -38,20 +38,26 @@ export default function GiftSplit({
 
   // 24 Kas 2026 tasarım denetimi: bölümün tek düğmesi "Ürünleri keşfet" idi ve
   // kataloğun tamamına gidiyordu — hediye arayan müşteri için bir giriş yoktu
-  // (müşteri panelinde hediye alan iki kesimin de takıldığı yer). Dört kısayol:
+  // (müşteri panelinde hediye alan iki kesimin de takıldığı yer). Kısayollar:
   // hepsi var olan sayfalar ve süzgeçler, yeni iddia yok.
   const kisayollar = [
-    ...(hediyeKoleksiyonu
-      ? [{ href: `/koleksiyon/${hediyeKoleksiyonu.slug}`, ad: hediyeKoleksiyonu.name }]
-      : []),
+    // "Sevgiliye Hediye Takılar" düğmede "Sevgiliye" yazar; başlık zaten hediye diyor.
+    ...hediyeKoleksiyonlari.slice(0, 3).map((k) => ({
+      href: `/koleksiyon/${k.slug}`,
+      ad: k.name.replace(/\s+hediye(si)?\s+takı(lar|ları)?$/i, ''),
+    })),
     { href: '/kategori/setler', ad: 'Setler' },
-    { href: '/urunler?max_fiyat=350', ad: '350 ₺ altı' },
+    // 22 Ara 2026: ₺350 sınırı mağazanın asıl fiyatını (₺399,90) dışarıda bırakıyordu:
+    // 21 kart, yedisi erkek zinciri. ₺400 altında 145 kart var.
+    { href: '/urunler?max_fiyat=400', ad: '₺400 altı' },
     { href: '/kategori/erkek', ad: 'Erkek için' },
   ]
 
   return (
     <section className="mt-12 bg-surface-muted lg:mt-20">
-      <div className="mx-auto grid max-w-[1400px] grid-cols-1 lg:grid-cols-2">
+      {/* Fotoğraf geniş ekranda sol kenara dayanır: 1440 px'te 20, 1920'de 260 px
+          içeriden başlıyor, bölüm yarım yerleştirilmiş görünüyordu (22 Ara 2026). */}
+      <div className="grid grid-cols-1 lg:grid-cols-2">
         <div className="relative aspect-[16/10] lg:aspect-auto lg:min-h-[440px]">
           <Image
             src={kaynak}

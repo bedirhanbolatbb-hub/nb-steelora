@@ -13,5 +13,5 @@ const abone = () => () => {}
 
 export default function TahminiTeslim({ ilk }: { ilk: string }) {
   const etiket = useSyncExternalStore(abone, () => tahminiTeslimEtiketi(), () => ilk)
-  return <>{etiket}</>
+  return <span className="whitespace-nowrap">{etiket}</span>
 }

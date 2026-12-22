@@ -5,7 +5,10 @@ import { useState } from 'react'
 import { Mail, MapPin, Clock, Phone } from 'lucide-react'
 import Input from '@/components/ui/Input'
 import Button from '@/components/ui/Button'
-import { WHATSAPP_URL } from '@/lib/contact'
+import { WHATSAPP_URL, YANIT_SAATLERI } from '@/lib/contact'
+
+const GONDERILEMEDI =
+  'Mesaj gönderilemedi. Lütfen daha sonra tekrar deneyin veya doğrudan info@nbsteelora.com adresine yazın.'
 
 /**
  * Adres ve telefon satıcı künyesinden gelir (site_content veri_sorumlusu_*,
@@ -23,7 +26,8 @@ export default function IletisimClient({ adres, telefon }: { adres?: string; tel
     subject: '',
     message: '',
   })
-  const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle')
+  const [status, setStatus] = useState<'idle' | 'loading' | 'success'>('idle')
+  const [hata, setHata] = useState<string | null>(null)
 
   const updateField = (field: string, value: string) =>
     setForm((prev) => ({ ...prev, [field]: value }))
@@ -31,6 +35,7 @@ export default function IletisimClient({ adres, telefon }: { adres?: string; tel
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setStatus('loading')
+    setHata(null)
 
     try {
       const res = await fetch('/api/contact', {
@@ -42,12 +47,16 @@ export default function IletisimClient({ adres, telefon }: { adres?: string; tel
       if (res.ok) {
         setStatus('success')
         setForm({ name: '', email: '', subject: '', message: '' })
-      } else {
-        setStatus('error')
+        return
       }
+      // Nedenini sunucu söyler (yanlış yazılmış adres, çok sık deneme…);
+      // eskiden hepsine "daha sonra tekrar deneyin" yazılıyordu (22 Ara 2026).
+      const yanit = await res.json().catch(() => null)
+      setHata(typeof yanit?.error === 'string' ? yanit.error : GONDERILEMEDI)
     } catch {
-      setStatus('error')
+      setHata(GONDERILEMEDI)
     }
+    setStatus('idle')
   }
 
   return (
@@ -61,8 +70,8 @@ export default function IletisimClient({ adres, telefon }: { adres?: string; tel
         {/* Sol: Bilgiler */}
         <div>
           <p className="text-[15px] font-body text-ink-soft leading-relaxed mb-8">
-            Sorunuz ya da siparişinizle ilgili bir talebiniz varsa bize yazın. Mesajlara hafta
-            içi 09.00–18.00 arasında yanıt veriyoruz.
+            Sorunuz ya da siparişinizle ilgili bir talebiniz varsa bize yazın. Yanıt saatlerimiz:{' '}
+            {YANIT_SAATLERI}.
           </p>
 
           <div className="space-y-6">
@@ -144,7 +153,7 @@ export default function IletisimClient({ adres, telefon }: { adres?: string; tel
                   Çalışma Saatleri
                 </p>
                 <p className="text-[15px] font-body text-ink">
-                  Pazartesi–Cuma, 09.00–18.00
+                  {YANIT_SAATLERI}
                 </p>
               </div>
             </div>
@@ -204,13 +213,12 @@ export default function IletisimClient({ adres, telefon }: { adres?: string; tel
 
           {status === 'success' && (
             <p role="status" className="text-[14px] font-body text-ink text-center">
-              Mesajınız bize ulaştı. Hafta içi 09.00–18.00 arasında yanıt veriyoruz.
+              Mesajınız bize ulaştı. Yanıt saatlerimiz: {YANIT_SAATLERI}.
             </p>
           )}
-          {status === 'error' && (
+          {hata && (
             <p role="alert" className="text-[14px] font-body text-red-700 text-center">
-              Mesaj gönderilemedi. Lütfen daha sonra tekrar deneyin veya doğrudan
-              info@nbsteelora.com adresine yazın.
+              {hata}
             </p>
           )}
         </form>

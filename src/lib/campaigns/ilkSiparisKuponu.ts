@@ -1,3 +1,4 @@
+import { kuponKodu } from './kuponKodu'
 import { createServiceClient } from '@/lib/supabase/service'
 import { kampanyalariYukle } from './yukle'
 import { vitrinIndirimiGetir } from './vitrinIndirimi'
@@ -75,9 +76,7 @@ export async function ilkSiparisDuyurusu(
     }
 
     // Kod alanında yer tutucu yok; oran henüz bilinmiyor, 0 geçiliyor.
-    const kod = ilkSiparisMetni(ILK_SIPARIS_ANAHTARLARI.kod, metinler, '', 0)
-      .trim()
-      .toLocaleUpperCase('tr-TR')
+    const kod = kuponKodu(ilkSiparisMetni(ILK_SIPARIS_ANAHTARLARI.kod, metinler, '', 0))
     if (!kod) return null
 
     // 2) Kod gerçekten yürürlükte mi? Bitmiş ya da kapatılmış bir kampanyayı

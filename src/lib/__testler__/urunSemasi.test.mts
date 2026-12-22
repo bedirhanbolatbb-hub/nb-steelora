@@ -3,7 +3,7 @@ import { organizationJsonLd, productJsonLd, webPageJsonLd } from '../seo.ts'
 
 import { HAZIRLIK_IS_GUNU, HAZIRLIK_LABEL, TASIMA_IS_GUNU, TASIMA_LABEL, TESLIM_CUMLESI } from '../shipping.ts'
 
-import { BANKA_YANSIMA_IS_GUNU, BANKA_YANSIMA_LABEL, SOZLESME_SURUMU } from '../legal/sozlesme.ts'
+import { BANKA_YANSIMA_IS_GUNU, BANKA_YANSIMA_LABEL, CAYMA_SURESI_GUN, SOZLESME_SURUMU } from '../legal/sozlesme.ts'
 
 const taban = {
   slug: 'test-urun', title: 'Test Ürün', description: 'Açıklama', images: ['https://x/1.jpg'],
@@ -38,7 +38,7 @@ const kontrol = (ad: string, kosul: boolean, deger: unknown) => {
   }))
   kontrol('kampanyasız validFrom = son senkron', o.validFrom === '2026-08-27', o.validFrom)
   kontrol('kampanyasız priceValidUntil = 1 yıl', o.priceValidUntil === gun(birYil), o.priceValidUntil)
-  kontrol('indirim yokken ListPrice basılmaz', o.priceSpecification === undefined, o.priceSpecification)
+  kontrol('indirim yokken üstü çizili fiyat basılmaz', o.priceSpecification === undefined, o.priceSpecification)
 }
 
 // 3) STOK 0: OutOfStock
@@ -131,11 +131,11 @@ const kontrol = (ad: string, kosul: boolean, deger: unknown) => {
   const c = webPageJsonLd({ tip: 'ContactPage', ad: 'İletişim', path: '/iletisim',
     kunye: { unvan: 'Nalan Bolat — NB Steelora', telefon: '0505 198 46 46' } }) as any
   kontrol('ContactPage.mainEntity künyeden türer, @context tekrar etmez',
-    c.mainEntity?.['@type'] === 'Organization' && c.mainEntity.telephone === '+905051984646' &&
+    c.mainEntity?.['@type'] === 'OnlineStore' && c.mainEntity.telephone === '+905051984646' &&
     !('@context' in c.mainEntity), Object.keys(c.mainEntity ?? {}))
 }
 
-// 11) Kampanyasız ama liste fiyatı yüksekse ListPrice yine basılır
+// 11) Kampanyasız ama liste fiyatı yüksekse üstü çizili fiyat yine basılır
 //     (özel fiyatlı üründe sayfada üstü çizili fiyat görünüyor)
 {
   const o = offers(productJsonLd({
@@ -143,8 +143,8 @@ const kontrol = (ad: string, kosul: boolean, deger: unknown) => {
   }))
   const ps = o.priceSpecification as any
   kontrol(
-    'kampanyasız özel fiyatta ListPrice basılır',
-    ps?.priceType === 'https://schema.org/ListPrice' && ps?.price === '450.00',
+    'kampanyasız özel fiyatta üstü çizili fiyat basılır',
+    ps?.priceType === 'https://schema.org/StrikethroughPrice' && ps?.price === '450.00',
     ps
   )
 }
@@ -179,6 +179,30 @@ const kontrol = (ad: string, kosul: boolean, deger: unknown) => {
 {
   const o = organizationJsonLd([], { vergi: 'İstiklal V.D. 2391094302' }) as any
   kontrol('metin karışmış vergi alanı vatID olarak basılmaz', !('vatID' in o), o.vatID)
+}
+
+// ── 22 Ara 2026: renk, ölçü, renk ailesi, kesilmeyen açıklama, kurum koşulları ──
+{
+  const uzun = 'Kelebek figürlü bileklik. '.repeat(20).trim()
+  const d = productJsonLd({
+    ...taban, price: 100, description: uzun, color: 'Altın rengi', size: '45 cm', aile: { kimlik: 'A-NBB104', ad: 'Kelebek Charm Bileklik', degisen: ['color'] },
+  }) as any
+  kontrol('açıklama cümle ortasında kesilmez', d.description === uzun, d.description?.length)
+  kontrol('renk ve ölçü basılır', d.color === 'Altın rengi' && d.size === '45 cm', [d.color, d.size])
+  kontrol('renk eşi aile kimliğiyle bağlanır',
+    d.isVariantOf?.productGroupID === 'A-NBB104' && d.isVariantOf?.variesBy?.[0] === 'https://schema.org/color', d.isVariantOf)
+  const bos = productJsonLd({ ...taban, price: 100 }) as any
+  kontrol('veri yoksa renk, ölçü ve aile basılmaz', !('color' in bos) && !('size' in bos) && !('isVariantOf' in bos), Object.keys(bos))
+
+  const o = organizationJsonLd([], {}) as any
+  kontrol('kurumda iade süresi yasal metinle aynı',
+    o.hasMerchantReturnPolicy?.merchantReturnDays === CAYMA_SURESI_GUN && o.hasMerchantReturnPolicy.returnPolicyCountry === 'TR',
+    o.hasMerchantReturnPolicy)
+  const k = o.hasShippingService?.shippingConditions?.[0]
+  kontrol('kurumda kargo ücretsiz, süreler lib/shipping ile aynı',
+    k?.shippingRate?.value === 0 && k.transitTime?.duration?.maxValue === TASIMA_IS_GUNU.max &&
+      o.hasShippingService.handlingTime?.duration?.maxValue === HAZIRLIK_IS_GUNU.max &&
+      k.transitTime.businessDays?.length === 5, o.hasShippingService)
 }
 
 // ── Faz 11F son: banka yansıma süresi tek sabitte ──

@@ -20,9 +20,9 @@ export default function HeroCinema({
   /** Görselden üretilmiş gerçek blur (lib/blur); yoksa marka tonu sabiti. */
   blur?: string
 }) {
-  const baslik1 = c.hero_title_line1 || 'Her anın'
-  const baslik2 = c.hero_title_line2 || 'zarif'
-  const baslik3 = c.hero_title_line3 || 'tanığı'
+  const baslik1 = c.hero_title_line1 || 'Çelik'
+  const baslik2 = c.hero_title_line2 || 've kaplama'
+  const baslik3 = c.hero_title_line3 || 'takılar'
 
   const metinBlogu = (
     <div className="max-w-[1400px] mx-auto px-4 lg:px-8 w-full">
@@ -35,14 +35,14 @@ export default function HeroCinema({
               iki bilgi. Panelde hero_badge doluysa o basılır. */}
           {c.hero_badge || '316L Çelik · Tüm siparişlerde ücretsiz kargo'}
         </span>
-        <h1
+        <h2
           className={`font-heading text-[42px] sm:text-[56px] lg:text-[68px] font-medium leading-[1.05] mt-4 hero-line ${
             image ? 'text-white' : 'text-ink'
           }`}
           style={{ '--hero-delay': '70ms' } as React.CSSProperties}
         >
           {baslik1} <span className={`italic ${image ? 'text-[#E5C990]' : 'text-accent-deep'}`}>{baslik2}</span> {baslik3}
-        </h1>
+        </h2>
         <p
           className={`text-[15px] lg:text-[16px] font-body leading-relaxed mt-5 max-w-md hero-line ${
             image ? 'text-white/85' : 'text-ink-soft'

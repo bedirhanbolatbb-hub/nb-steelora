@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { createServiceClient } from '@/lib/supabase/service'
+import { okunmusOlmali } from '@/lib/panel/veri'
 import { getGroupKey } from '@/lib/catalog/variants'
 import SenkronClient, { type KosuSatiri } from './SenkronClient'
 
@@ -9,11 +10,13 @@ export const dynamic = 'force-dynamic'
 export default async function PanelSenkronPage() {
   const supabase = createServiceClient()
 
-  const { data } = await supabase
+  const kosuSonuc = await supabase
     .from('sync_log')
     .select('id, run_id, status, synced_at, finished_at, pages_done, products_added, products_updated, error_message')
     .order('synced_at', { ascending: false })
     .limit(30)
+  okunmusOlmali(kosuSonuc)
+  const { data } = kosuSonuc
 
   const kosular: KosuSatiri[] = (data || []).map((r: any) => ({
     id: r.id,

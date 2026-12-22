@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Ban, Copy, Mail, RotateCw, Ticket } from 'lucide-react'
 import { PBadge, PButton, PCard, PInput, PSayfaNotu, PSelect, PTextarea } from '../_components/ui'
-import { useToast } from '../_components/overlays'
+import { PDialog, useToast } from '../_components/overlays'
 import MetinOner from '../_components/MetinOner'
 import { kuponMetinleri, KUPON_VARSAYILAN } from '@/lib/metin/kuponMetni'
 
@@ -63,7 +63,9 @@ export default function KuponlarClient({
   const [epostalar, setEpostalar] = useState('')
   const [hak, setHak] = useState('1')
   const [gun, setGun] = useState('30')
-  const [mailAt, setMailAt] = useState(true)
+  // Posta kutusu işaretsiz gelir; gönderim ayrıca onay ister (22 Ara 2026).
+  const [mailAt, setMailAt] = useState(false)
+  const [onayBekleyen, setOnayBekleyen] = useState<{ tur: 'uret' } | { tur: 'tekrar'; kupon: KuponSatiri } | null>(null)
   const [baslik, setBaslik] = useState('')
   const [govde, setGovde] = useState('')
   const [uretiliyor, setUretiliyor] = useState(false)
@@ -182,8 +184,8 @@ export default function KuponlarClient({
       <PCard title="Kupon oluştur">
         {kampanyalar.length === 0 ? (
           <p className="rounded-[4px] border border-dashed border-[var(--p-line)] px-3 py-6 text-center text-[12px] text-[var(--p-muted)]">
-            Kod gerektiren kampanya yok. Önce Kampanyalar ekranından &quot;Kod gerektirir&quot;
-            seçili bir kampanya oluşturun — kişisel kodlar ona bağlanır.
+            Kod gerektiren kampanya yok. Önce Kampanyalar ekranında türü &quot;İndirim kodu&quot; olan
+            bir kampanya oluşturun; kişisel kodlar ona bağlanır.
           </p>
         ) : (
           <div className="space-y-3">
@@ -264,7 +266,10 @@ export default function KuponlarClient({
               </div>
             )}
 
-            <PButton onClick={uret} disabled={uretiliyor || !adresSayisi}>
+            <PButton
+              onClick={() => (mailAt ? setOnayBekleyen({ tur: 'uret' }) : uret())}
+              disabled={uretiliyor || !adresSayisi}
+            >
               <Ticket size={14} />
               {uretiliyor ? 'Üretiliyor…' : `Kupon üret${adresSayisi > 1 ? ` (${adresSayisi})` : ''}`}
             </PButton>
@@ -351,7 +356,7 @@ export default function KuponlarClient({
                 {durumRozeti(k)}
                 <span className="flex shrink-0 items-center gap-1">
                   <button
-                    onClick={() => tekrarMail(k)}
+                    onClick={() => setOnayBekleyen({ tur: 'tekrar', kupon: k })}
                     disabled={mesgul === k.id || !k.aktif || k.eposta === '—'}
                     aria-label="Kodu tekrar mail at"
                     title="Kodu tekrar mail at"
@@ -378,6 +383,34 @@ export default function KuponlarClient({
           </ul>
         )}
       </PCard>
+
+      <PDialog
+        open={onayBekleyen !== null}
+        onClose={() => setOnayBekleyen(null)}
+        title="Müşteriye e-posta gidecek"
+        footer={
+          <>
+            <PButton variant="ghost" onClick={() => setOnayBekleyen(null)}>Vazgeç</PButton>
+            <PButton
+              onClick={() => {
+                const is = onayBekleyen
+                setOnayBekleyen(null)
+                if (is?.tur === 'uret') void uret()
+                if (is?.tur === 'tekrar') void tekrarMail(is.kupon)
+              }}
+            >
+              {onayBekleyen?.tur === 'uret' ? 'Kodları üret ve gönder' : 'Kodu yeniden gönder'}
+            </PButton>
+          </>
+        }
+      >
+        <p>
+          {onayBekleyen?.tur === 'tekrar'
+            ? `${onayBekleyen.kupon.eposta} adresine ${onayBekleyen.kupon.kod} kodu yeniden gönderilecek.`
+            : `${adresSayisi} adrese kişisel indirim kodu gönderilecek.`}{' '}
+          Gönderilen posta geri alınamaz.
+        </p>
+      </PDialog>
     </div>
   )
 }

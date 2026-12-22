@@ -1,7 +1,7 @@
 import { NextResponse, after } from 'next/server'
 import { isAdminRequest } from '@/lib/admin/requireAdmin'
 import { createServiceClient } from '@/lib/supabase/service'
-import { odemeBildirimleriniGonder, odemeSonrasiIsle } from '@/lib/odeme/odemeSonrasi'
+import { odemeBildirimleriniGonder, odemeSonrasiIsle, stokKuyrugunuIsle } from '@/lib/odeme/odemeSonrasi'
 
 export const maxDuration = 60
 
@@ -28,7 +28,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
   }
   if (order.status !== 'pending') {
     return NextResponse.json(
-      { success: false, error: `Sipariş zaten "${order.status}" durumunda; ödeme onayı yalnız bekleyen siparişte yapılır.` },
+      { success: false, error: 'Bu siparişin ödemesi zaten onaylanmış ya da sipariş iptal edilmiş.' },
       { status: 409 }
     )
   }
@@ -56,6 +56,7 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
   await odemeSonrasiIsle(serviceClient, guncel, Number(guncel.total) || 0, '[havale-onay]')
   after(async () => {
     await odemeBildirimleriniGonder(guncel, { yonetici: false })
+    await stokKuyrugunuIsle('[havale-onay]')
   })
 
   return NextResponse.json({ success: true })

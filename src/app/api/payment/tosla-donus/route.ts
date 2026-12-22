@@ -1,6 +1,6 @@
 import { NextResponse, after } from 'next/server'
 import { createServiceClient } from '@/lib/supabase/service'
-import { odemeBildirimleriniGonder } from '@/lib/odeme/odemeSonrasi'
+import { odemeBildirimleriniGonder, stokKuyrugunuIsle } from '@/lib/odeme/odemeSonrasi'
 import { alan, donusImzasiDogru, toslaKimligi } from '@/lib/tosla/client'
 import { KART_SIPARIS_DESENI, kartOdemesiniTamamla } from '@/lib/tosla/kartOdemesi'
 
@@ -20,7 +20,7 @@ import { KART_SIPARIS_DESENI, kartOdemesiniTamamla } from '@/lib/tosla/kartOdeme
  * bile, müşterinin yarıda kalan ödemesi sonuçlanmalı.
  */
 export const dynamic = 'force-dynamic'
-// Zincir: Tosla sorgusu + stok + kupon + Trendyol kuyruğu (bildirimler yanıttan sonra).
+// Zincir: Tosla sorgusu + stok + kupon; bildirimler ve Trendyol'a stok yazımı yanıttan sonra.
 export const maxDuration = 60
 
 function yonlendir(yol: string): NextResponse {
@@ -73,27 +73,23 @@ async function isle(request: Request): Promise<NextResponse> {
   const tamam = `/siparis-tamamlandi?siparis=${encodeURIComponent(siparisNo)}&odeme=kart`
   switch (r.sonuc) {
     case 'odendi': {
-      // Bildirimler müşterinin "teşekkürler" sayfasını bekletmez (Faz 29 düzeni).
+      // Bildirimler (Faz 29) ve Trendyol'a stok yazımı müşterinin "teşekkürler"
+      // sayfasını bekletmez.
       const siparis = r.siparis
       after(async () => {
         await odemeBildirimleriniGonder(siparis, { yonetici: true })
+        await stokKuyrugunuIsle('[tosla-donus]')
       })
       return yonlendir(tamam)
     }
     case 'zaten':
       return yonlendir(tamam)
-    case 'basarisiz': {
-      // 21 Kas 2026: bankanın yanıt KODU da gider; sonuç sayfası müşteriye
-      // Türkçe ne yapacağını söyler (lib/tosla/bankaYaniti). Kod yalnız harf
-      // ve rakam, en çok 4 karakter.
-      const q = new URLSearchParams()
-      const neden = (r.neden ?? '').slice(0, 120)
-      const kod = (r.bankaKodu ?? '').replace(/[^0-9A-Za-z]/g, '').slice(0, 4)
-      if (neden) q.set('neden', neden)
-      if (kod) q.set('kod', kod)
-      const qs = q.toString()
-      return yonlendir(`/odeme/basarisiz${qs ? `?${qs}` : ''}`)
-    }
+    case 'basarisiz':
+      // 22 Ara 2026: bankanın yanıtı adresle DEĞİL sipariş numarasıyla taşınır;
+      // sayfa onu sipariş kaydından okur. Adresteki serbest metin sayfada aynen
+      // basılıyordu: herkes mağaza adına "hesabınız doğrulanmalı" yazan bir
+      // bağlantı üretebiliyordu.
+      return yonlendir(`/odeme/basarisiz?siparis=${encodeURIComponent(siparisNo)}`)
     case 'kapali':
     case 'bulunamadi':
       return yonlendir('/odeme/basarisiz')

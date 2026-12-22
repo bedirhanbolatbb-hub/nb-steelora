@@ -66,6 +66,8 @@ export interface TrendyolPaket {
   invoiceLink?: string | null
   invoiceAddress?: TrendyolAdres
   lines?: TrendyolSatir[]
+  /** Kendi sitemizin satışında faturanın notuna yazılan internet satışı bilgileri (siteSiparis). */
+  satisNotu?: string
 }
 
 export type FaturaTuru = 'normal' | 'kurumsal' | 'mikro'
@@ -251,7 +253,7 @@ export function taslakHazirla(p: TrendyolPaket, an: { tarih: string; saat: strin
         `Sipariş No: ${no}`,
         toplamTutarSatiri(toplam),
       ].join('\n')
-    : `${yalnizSatiri(toplam)}\nSİPARİŞ NO:${no}`
+    : [p.satisNotu, yalnizSatiri(toplam), `SİPARİŞ NO:${no}`].filter(Boolean).join('\n')
 
   const jp: Record<string, unknown> = {
     faturaUuid: '',

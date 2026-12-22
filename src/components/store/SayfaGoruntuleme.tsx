@@ -1,7 +1,8 @@
 'use client'
 
 import { useEffect, useRef } from 'react'
-import { usePathname } from 'next/navigation'
+import { useVitrinYolu } from '@/hooks/useVitrinYolu'
+import { izle } from '@/lib/analytics/izle'
 
 /**
  * Sayfa görüntüleme ölçümü — TARAYICIDAN (14 Kas 2026).
@@ -26,7 +27,7 @@ import { usePathname } from 'next/navigation'
  * eder; bu satırlar ondan meta.js taşımadıkları için ayrılır.
  */
 export default function SayfaGoruntuleme() {
-  const yol = usePathname()
+  const yol = useVitrinYolu()
   const onceki = useRef<string | null>(null)
 
   useEffect(() => {
@@ -41,21 +42,7 @@ export default function SayfaGoruntuleme() {
     const referrer = onceki.current ? window.location.origin + onceki.current : document.referrer || null
     onceki.current = yol
 
-    const govde = JSON.stringify({ event: 'page_view', path: isaret || yol, referrer, meta })
-    try {
-      if (navigator.sendBeacon) {
-        navigator.sendBeacon('/api/analytics/track', new Blob([govde], { type: 'application/json' }))
-        return
-      }
-      void fetch('/api/analytics/track', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: govde,
-        keepalive: true,
-      }).catch(() => {})
-    } catch {
-      // Ölçüm hiçbir koşulda kullanıcı akışını bozmaz.
-    }
+    izle('page_view', { path: isaret || yol, referrer, meta })
   }, [yol])
 
   return null

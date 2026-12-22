@@ -1,8 +1,8 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { dugmeSinifi } from '@/components/ui/Button'
-import { createClient } from '@/lib/supabase/server'
-import { LISTING_COLUMNS } from '@/lib/catalog/listing'
+import { createPublicClient } from '@/lib/supabase/public'
+import { LISTING_COLUMNS, kartAlanlari } from '@/lib/catalog/listing'
 import { yayindakiPaylasimlar } from '@/lib/instagram/paylasimlar'
 import ProductCardV2 from '@/components/store/ProductCardV2'
 
@@ -16,6 +16,10 @@ import ProductCardV2 from '@/components/store/ProductCardV2'
  *
  * Arama motoruna kapalı: içerik katalogun alt kümesi, ayrı sayfa değeri yok.
  */
+// Önbellekten verilir (22 Ara 2026; önce her istekte yeniden çiziliyordu). Yayın
+// saati gelen paylaşım en geç bir saat içinde görünür; ürün değişince senkron tazeler.
+export const revalidate = 3600
+
 export const metadata: Metadata = {
   title: "Instagram'da paylaştıklarımız",
   description: 'NB Steelora Instagram hesabında paylaşılan parçalar, paylaşım sırasıyla.',
@@ -31,7 +35,7 @@ const tarihBicimi = new Intl.DateTimeFormat('tr-TR', {
 
 export default async function InstagramSayfasi() {
   const paylasimlar = yayindakiPaylasimlar()
-  const supabase = await createClient()
+  const supabase = createPublicClient()
 
   const tumBarkodlar = [...new Set(paylasimlar.flatMap((p) => p.barkodlar))]
   let barkodla = new Map<string, any>()
@@ -40,7 +44,8 @@ export default async function InstagramSayfasi() {
       .from('products_display')
       .select(`${LISTING_COLUMNS}, trendyol_barcode`)
       .in('trendyol_barcode', tumBarkodlar)
-    barkodla = new Map((data || []).map((p: any) => [String(p.trendyol_barcode), p]))
+      .throwOnError()
+    barkodla = new Map((data || []).map((p: any) => [String(p.trendyol_barcode), kartAlanlari(p)]))
   }
 
   const gosterilen = new Set<string>()
@@ -65,7 +70,8 @@ export default async function InstagramSayfasi() {
       .select(LISTING_COLUMNS)
       .order('created_at', { ascending: false })
       .limit(8)
-    yeniler = data || []
+      .throwOnError()
+    yeniler = (data || []).map((p) => kartAlanlari({ ...p }))
   }
 
   let sira = 0

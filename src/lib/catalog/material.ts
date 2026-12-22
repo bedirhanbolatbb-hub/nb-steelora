@@ -132,10 +132,29 @@ export function materialLabel(materialType: string | null | undefined): string |
   return MATERIAL_LABELS[materialType] ?? null
 }
 
-/** Malzemeye göre bakım cümlesi; malzeme bilinmiyorsa genel ifade. */
-export function materialCare(materialType: string | null | undefined): string {
+/**
+ * ÇELİK VE SU — TEK CEVAP (22 Ara 2026).
+ *
+ * KUSUR: aynı ürün sayfası üç ayrı cevap veriyordu — açıklama "duş, deniz, havuz
+ * öncesinde çıkarın", bakım satırı "suya, terlemeye ve parfüme dayanıklıdır",
+ * soru-cevap "su teması sorun çıkarmaz" (254 sayfa). Kaynak gösterdiğimiz üretici
+ * belgesi de 316L'nin deniz suyuna dayanıklı SAYILMADIĞINI yazıyor. Cevap artık
+ * yalnız buradan gelir: bakım bölümü ve lib/legal/sss aynı cümleyi kullanır.
+ */
+export const CELIK_SU_METNI =
+  'Çelik gövde gündelik su temasına dayanıklıdır; el yıkarken çıkarmanız gerekmez. Duş, deniz ve havuzdan önce çıkarmanızı öneririz; temas ettiyse tatlı suyla durulayıp kurulayın.'
+
+/** Altın renkli çelikte renk kaplamadandır (141 ürün) — renk garantisi verilmez. */
+export const CELIK_KAPLAMA_METNI =
+  'Altın rengi, çeliğin üzerindeki kaplamadan gelir; parfüm, klorlu su ve sürtünme kaplamanın ömrünü kısaltır.'
+
+/**
+ * Malzemeye göre bakım cümlesi; malzeme bilinmiyorsa genel ifade.
+ * @param altinRengi ürünün rengi altın mı (lib/catalog/urunBilgisi) — yalnız çelikte kullanılır.
+ */
+export function materialCare(materialType: string | null | undefined, altinRengi = false): string {
   if (materialType === 'stainless_steel') {
-    return 'Suya, terlemeye ve parfüme dayanıklıdır. Nemli bir bezle silerek temizleyebilirsiniz.'
+    return altinRengi ? `${CELIK_SU_METNI} ${CELIK_KAPLAMA_METNI}` : CELIK_SU_METNI
   }
   if (materialType === 'plated_brass') {
     return 'Kaplama yüzeyini korumak için parfüm, deniz ve havuz suyuyla temastan kaçının; kuru bir bezle silin.'
@@ -149,13 +168,18 @@ export function materialCare(materialType: string | null | undefined): string {
 /**
  * Malzemenin NE OLMADIĞINI söyleyen tek cümle (24 Kas 2026 tasarım denetimi).
  * Kaplamalı üründe "altın mı?" sorusu müşteri panelinde tekrar tekrar çıktı;
- * yanıtı ürün sayfasında açıkça durur. Yalnız kesin bildiğimiz hâl için
- * yazılır — çelik ve boncukta ek beyan yok (uydurma olmasın).
+ * yanıtı ürün sayfasında açıkça durur. 22 Ara 2026: çelik cümlesi de buraya
+ * alındı — 259 ürünün açıklamasında zaten yayındaydı; bilinmeyen malzemede ve
+ * boncukta ek beyan yok (uydurma olmasın).
+ * @param gumusCivi küpenin çivisi 925 ayar gümüşse gövdeyle karıştırılmaz.
  */
-export function materialNote(materialType: string | null | undefined): string | null {
+export function materialNote(materialType: string | null | undefined, gumusCivi = false): string | null {
   if (materialType === 'plated_brass') {
-    return 'Bijuteri üründür; altın ya da gümüş değildir.'
+    return gumusCivi
+      ? 'Bijuteri üründür, gövdesi altın ya da gümüş değildir; yalnızca çivisi 925 ayar gümüştür.'
+      : 'Bijuteri üründür; altın ya da gümüş değildir.'
   }
+  if (materialType === 'stainless_steel') return 'Çelik takıdır; altın ya da gümüş değildir.'
   return null
 }
 
@@ -166,7 +190,27 @@ const MATERIAL_SHORT: Record<string, string> = {
   beaded: 'Boncuk ve doğal taş',
 }
 
-export function materialShort(materialType: string | null | undefined): string | null {
-  if (!materialType) return null
-  return MATERIAL_SHORT[materialType] ?? null
+/**
+ * Hediye seti çelik ve kaplama pirinç parçaları birlikte taşır; Trendyol'da tek
+ * malzeme alanı olduğu için tipi 'unknown' kalır (NBSET02–09, 22 Ara 2026).
+ * Küpe setleri kendi kategorisinde ve tipi bilinir; buraya girmez.
+ */
+export function karmaSetMi(materialType: string | null | undefined, kategori: string | null | undefined): boolean {
+  return !beyanEdilenMalzemeMi(materialType) && kategori === 'Bijuteri Set'
 }
+
+export function materialShort(materialType: string | null | undefined, kategori?: string | null): string | null {
+  if (karmaSetMi(materialType, kategori)) return 'Çelik ve kaplama pirinç'
+  return MATERIAL_SHORT[materialType ?? ''] ?? null
+}
+
+/**
+ * Malzeme süzgeci (24 Kas 2026) — adres parametresi ↔ material_type.
+ * Müşteri panelinde hassas ciltli ve "yalnız çelik" arayan kesim listeyi
+ * malzemeye göre daraltamıyordu; malzeme yalnız ürün sayfasında yazıyordu.
+ */
+export const MALZEME_SUZGECI: { value: string; tip: string; label: string }[] = [
+  { value: 'celik', tip: 'stainless_steel', label: '316L çelik' },
+  { value: 'kaplama', tip: 'plated_brass', label: 'Kaplama pirinç' },
+  { value: 'boncuk', tip: 'beaded', label: 'Boncuk ve doğal taş' },
+]

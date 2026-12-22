@@ -1,6 +1,8 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import Link from 'next/link'
+import { siparisIzleriniSil } from '@/lib/odeme/anahtarlar'
 import { createClient } from '@/lib/supabase/client'
 import Input from '@/components/ui/Input'
 import { dugmeSinifi } from '@/components/ui/Button'
@@ -18,6 +20,12 @@ export default function HesapSilme() {
   const [hata, setHata] = useState('')
   const [gonderiliyor, setGonderiliyor] = useState(false)
   const supabase = createClient()
+  const sonuc = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    if (adim !== 2) return
+    sonuc.current?.scrollIntoView({ block: 'center' })
+    sonuc.current?.focus({ preventScroll: true })
+  }, [adim])
 
   const onayGecerli = onay.trim().toLocaleUpperCase('tr-TR') === 'SİL'
 
@@ -37,6 +45,7 @@ export default function HesapSilme() {
         return
       }
       setAdim(2)
+      siparisIzleriniSil()
       // Oturum sunucuda kapatıldı. Burada YALNIZ istemci tarafındaki oturum
       // durumu temizlenir; router.refresh() çağrılmaz — sunucu bileşeni
       // tazelenince /hesabim oturumsuz kalıp /giris'e yönlendiriyor ve
@@ -51,7 +60,9 @@ export default function HesapSilme() {
   if (adim === 2) {
     return (
       <div className="border border-line bg-surface-muted p-6">
-        <h3 className="mb-3 font-heading text-[20px] font-light text-ink">Hesabınız silindi</h3>
+        <h3 ref={sonuc} tabIndex={-1} className="mb-3 font-heading text-[20px] font-light text-ink outline-none">
+          Hesabınız silindi
+        </h3>
         <p className="mb-2 font-body text-[15px] leading-relaxed text-ink-soft">
           Kişisel bilgileriniz sistemden kaldırıldı. Sipariş kayıtlarınız mali mevzuat gereği
           anonim biçimde saklanıyor — kimliğinizle bağlantısı kalmadı.
@@ -70,8 +81,12 @@ export default function HesapSilme() {
   }
 
   return (
-    <div className="border border-line p-6">
-      <h3 className="mb-2 font-heading text-[18px] font-light text-ink">Hesabımı sil</h3>
+    // Kapalı başlar: hesap ekranının ilk bakışta gösterdiği şey silme bölümü olmasın.
+    <details className="border border-line" open={adim > 0 || undefined}>
+      <summary className="flex min-h-[52px] cursor-pointer items-center px-6 font-body text-[14px] text-ink-soft hover:text-ink">
+        Hesabımı sil
+      </summary>
+      <div className="px-6 pb-6">
 
       {adim === 0 && (
         <>
@@ -90,8 +105,9 @@ export default function HesapSilme() {
                 <li>Kayıtlı adresler</li>
                 <li>Fatura bilgileri</li>
                 <li>Favoriler</li>
+                <li>E-bülten kaydı ve kişiye özel kuponlar</li>
                 <li>Çerez rızası kaydı</li>
-                <li>Yorumlardaki yazar bilgisi</li>
+                <li>Yorumlardaki yazar bilgisi ve fotoğraf</li>
               </ul>
             </div>
             <div className="border border-line p-4">
@@ -102,7 +118,8 @@ export default function HesapSilme() {
                 Sipariş kayıtları <strong className="text-ink">anonim biçimde</strong> saklanır:
                 sipariş numarası, ürünler, tutar ve tarih kalır; adınız, e-postanız, telefonunuz
                 ve adresiniz çıkarılır. Vergi Usul Kanunu ve TTK bu kayıtların 10 yıl saklanmasını
-                zorunlu kılıyor.
+                zorunlu kılıyor. Üye olmadan verdiğiniz siparişler hesabınıza bağlı değildir;
+                onlardaki bilgileriniz için info@nbsteelora.com adresine yazabilirsiniz.
               </p>
             </div>
           </div>
@@ -132,6 +149,13 @@ export default function HesapSilme() {
               autoComplete="current-password"
               onChange={(e) => setSifre(e.target.value)}
             />
+            <p className="font-body text-[13px] leading-relaxed text-muted">
+              Google ile giriş yapıyorsanız şifreniz olmayabilir. Önce{' '}
+              <Link prefetch={false} href="/sifremi-unuttum" className="text-ink underline underline-offset-4">
+                şifre belirleyin
+              </Link>
+              ; bağlantı e-postanıza gelir.
+            </p>
             <Input
               type="text"
               etiket="Onay için SİL yazın"
@@ -169,6 +193,7 @@ export default function HesapSilme() {
           </div>
         </>
       )}
-    </div>
+      </div>
+    </details>
   )
 }

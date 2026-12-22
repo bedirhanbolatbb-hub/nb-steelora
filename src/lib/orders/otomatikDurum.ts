@@ -1,36 +1,43 @@
 import { createServiceClient } from '@/lib/supabase/service'
 import { validateOrderStatusTransition } from '@/lib/orders/statusTransitions'
-import { reviewInviteEmail, shippingNotificationEmail } from '@/lib/emails/templates'
-import { musteriMailiGonder } from '@/lib/emails/musteriMaili'
-import { bildirimDamgala, bildirimDamgasi } from '@/lib/emails/bildirimSuprugu'
+import type { SiparisSatiri } from '@/lib/orders/siparisTipi'
+import { siparisPostasiGonder } from '@/lib/emails/siparisPostasi'
 import { ikinciSiparisKuponuVer } from '@/lib/kuponlar/ikinciSiparis'
 import type { KargoDurumu } from '@/lib/shipping/providers/types'
 
 /**
- * Sipariş durumunun kargodan OTOMATİK ilerlemesi (Faz 30).
+ * Sipariş durumunun OTOMATİK ilerlemesi (Faz 30).
  *
  * BB elle durum işaretlemek istemiyor. Kargo tarafındaki gerçek olay
  * (Kargonomi'den webhook ya da yoklama) siparişi kendiliğinden ilerletsin;
- * müşteri maili de aynı anda gitsin.
+ * müşteri postası da aynı anda gitsin.
  *
- * TEK KAYNAK: hem webhook hem yoklama hem panel yenileme buradan geçer.
- * Aynı işi üç yerde ayrı yazmak, üçünün zamanla ayrışması demekti — geçen
- * turda kargo alanlarının bir yerde okunup diğerinde okunmaması tam olarak
- * bu yüzden gözden kaçmıştı.
+ * TEK KAYNAK: webhook, yoklama, panel yenileme ve (22 Ara 2026'dan beri)
+ * panelde elle durum değişikliği buradan geçer. Aynı işi ayrı yerlerde yazmak,
+ * yerlerin zamanla ayrışması demekti: elle ilerletilen siparişte postalar
+ * damgasız gidiyor, ardından gelen kargo olayı aynılarını bir daha yolluyordu.
  *
  * Kargonomi durum değerleri dokümandan doğrulandı:
- *   webservice_order_created      → kargo siparişi oluşturuldu
+ *   webservice_order_created      → kargo siparişi oluşturuldu (etiket hazır)
  *   webservice_shipment_started   → kargo teslim sürecinde (taşımada)
  *   webservice_shipment_delivered → teslim edildi
  */
 
-/** Kargo durumunun karşılık geldiği sipariş durumu. Yoksa ilerletme yok. */
+/**
+ * Kargo durumunun karşılık geldiği sipariş durumu. Yoksa ilerletme yok.
+ *
+ * 22 Ara 2026: "kargoya_verildi" ARTIK İLERLETMEZ. O durum etiket basılınca
+ * oluşuyor, paket hâlâ mağazada: müşteriye "yolda" yazılıyor, sipariş iptal
+ * edilemez hâle geliyordu. Paketin ilk hareketi yolda ya da dağıtımdadır.
+ */
 export function siparisDurumuIcin(kargo: KargoDurumu): 'shipped' | 'delivered' | null {
-  // 'kargoya_verildi' de 'yolda' da müşteri için aynı şey: paket yola çıktı.
-  if (kargo === 'kargoya_verildi' || kargo === 'yolda') return 'shipped'
+  if (kargo === 'yolda' || kargo === 'dagitimda') return 'shipped'
   if (kargo === 'teslim_edildi') return 'delivered'
   return null
 }
+
+/** Ödenmiş siparişin yolu; ilerletme yalnız bu sırada ve yalnız ileri. */
+const SIRA = ['paid', 'preparing', 'shipped', 'delivered'] as const
 
 export type IlerletmeSonucu = {
   denendi: boolean
@@ -41,13 +48,6 @@ export type IlerletmeSonucu = {
   atlandi?: string
 }
 
-/**
- * Siparişi kargo durumuna göre ilerletir ve gereken müşteri maillerini yollar.
- *
- * SADECE İLERİ GİDER: geçiş matrisi (statusTransitions) neye izin veriyorsa o
- * yapılır. Geri dönüş, iptal edilmiş siparişi diriltme ya da atlama olmaz.
- * Mail gönderimleri damgalanır; damgalı olan tekrar gönderilmez.
- */
 export async function siparisiKargodanIlerlet(
   orderId: string,
   kargoDurumu: KargoDurumu,
@@ -55,51 +55,58 @@ export async function siparisiKargodanIlerlet(
 ): Promise<IlerletmeSonucu> {
   const hedef = siparisDurumuIcin(kargoDurumu)
   if (!hedef) return { denendi: false, durumDegisti: false, mailGonderildi: [] }
+  return siparisiIlerlet(orderId, hedef, takipKodu)
+}
 
+/**
+ * Siparişi hedefe kadar ilerletir ve gereken müşteri postalarını yollar.
+ *
+ * SADECE İLERİ GİDER: geri dönüş, iptal edilmiş ya da ödenmemiş siparişi
+ * ilerletme yoktur. Aradaki adımlar atlanmaz, birlikte geçilir: gönderi sipariş
+ * "Ödendi"deyken açılmışsa eskiden "paid → shipped" geçersiz sayılıyor, müşteri
+ * ne kargo ne teslim haberi alıyor, iade de açamıyordu.
+ */
+export async function siparisiIlerlet(
+  orderId: string,
+  hedef: 'shipped' | 'delivered',
+  takipKodu: string | null
+): Promise<IlerletmeSonucu> {
   const supabase = createServiceClient()
-  const { data: order } = await supabase
-    .from('orders')
-    .select('id, order_number, status, guest_email, user_id, total, items, tracking_number, review_invite_sent_at, metadata')
-    .eq('id', orderId)
-    .maybeSingle()
-
+  const { data } = await supabase.from('orders').select('*').eq('id', orderId).maybeSingle()
+  const order = data as (SiparisSatiri & { status: string }) | null
   if (!order) return { denendi: true, durumDegisti: false, mailGonderildi: [], atlandi: 'sipariş yok' }
 
   const sonuc: IlerletmeSonucu = {
     denendi: true,
-    siparisDurumu: order.status ?? undefined,
+    siparisDurumu: order.status,
     durumDegisti: false,
     mailGonderildi: [],
   }
 
-  // İptal/iade edilmiş siparişi kargo olayı diriltmesin.
-  if (['cancelled', 'refunded'].includes(String(order.status))) {
+  const simdiki = SIRA.indexOf(order.status as (typeof SIRA)[number])
+  if (simdiki < 0) {
+    // İptal edilmiş ya da ödemesi gelmemiş siparişi kargo olayı diriltmesin.
     sonuc.atlandi = `sipariş ${order.status}`
     return sonuc
   }
 
-  // ── Durum ilerlemesi ────────────────────────────────────────────────
-  if (order.status !== hedef) {
-    const hata = validateOrderStatusTransition(order.status, hedef)
-    if (hata) {
-      // 'preparing → delivered' gibi bir atlama gelirse önce ara adımı
-      // uygularız; kargo bazen "başladı" olayını hiç göndermeden "teslim"
-      // diyebiliyor.
-      if (hedef === 'delivered' && !validateOrderStatusTransition(order.status, 'shipped')) {
-        await supabase
-          .from('orders')
-          .update({ status: 'shipped', updated_at: new Date().toISOString() })
-          .eq('id', orderId)
-        order.status = 'shipped'
-      } else {
+  const hedefSira = SIRA.indexOf(hedef)
+  if (hedefSira > simdiki) {
+    for (let i = simdiki; i < hedefSira; i++) {
+      const hata = validateOrderStatusTransition(SIRA[i], SIRA[i + 1])
+      if (hata) {
         sonuc.atlandi = hata
+        return sonuc
       }
     }
-    if (!sonuc.atlandi && !validateOrderStatusTransition(order.status, hedef)) {
-      await supabase
-        .from('orders')
-        .update({ status: hedef, updated_at: new Date().toISOString() })
-        .eq('id', orderId)
+    // Koşullu yazım: aynı anda gelen iki olaydan yalnız biri geçirir.
+    const { data: yazilan } = await supabase
+      .from('orders')
+      .update({ status: hedef, updated_at: new Date().toISOString() })
+      .eq('id', orderId)
+      .eq('status', order.status)
+      .select('id')
+    if (yazilan?.length) {
       sonuc.yeniDurum = hedef
       sonuc.durumDegisti = true
       order.status = hedef
@@ -107,76 +114,33 @@ export async function siparisiKargodanIlerlet(
   }
 
   // ── Kargo bildirimi ─────────────────────────────────────────────────
-  const kod = takipKodu || order.tracking_number
-  if ((order.status === 'shipped' || order.status === 'delivered') && kod) {
-    if (!(await bildirimDamgasi(orderId, 'kargo'))) {
-      const { subject, html } = shippingNotificationEmail(order as any, String(kod))
-      const gonderim = await musteriMailiGonder({
-        eposta: order.guest_email,
-        orderNumber: order.order_number,
-        subject,
-        html,
-        label: 'Shipping notification',
-      })
-      if (gonderim.gonderildi) {
-        await bildirimDamgala(orderId, 'kargo', (gonderim as any).id ?? null)
-        sonuc.mailGonderildi.push('kargo')
-      }
-    }
+  if (takipKodu) order.tracking_number = takipKodu
+  // Teslim edilmiş siparişe "kargoda" yazılmaz: yoldaki olay kaçtıysa müşteri iki
+  // postayı aynı anda alıyordu (22 Ara 2026).
+  if (order.status === 'shipped' && order.tracking_number) {
+    const g = await siparisPostasiGonder(order, 'kargo')
+    if (g.gonderildi) sonuc.mailGonderildi.push('kargo')
   }
 
   // ── Teslimat zinciri ────────────────────────────────────────────────
   if (order.status === 'delivered') {
-    if (!(await bildirimDamgasi(orderId, 'teslimat'))) {
-      // Değerlendirme daveti teslimat bildirimini de üstleniyor: müşteriye
-      // "teslim edildi" demenin yanına doğal olarak yorum çağrısı geliyor.
-      const items = Array.isArray(order.items) ? (order.items as any[]) : []
-      const productIds = items.map((i) => i?.productId ?? i?.product_id).filter(Boolean)
-      let urunler: any[] = []
-      if (productIds.length > 0) {
-        const { data } = await supabase
-          .from('products_display')
-          .select('slug, display_title, display_images')
-          .in('id', productIds)
-        urunler = data || []
-      }
-      const { subject, html } = reviewInviteEmail(
-        order as any,
-        urunler.map((p) => ({
-          slug: p.slug,
-          display_title: p.display_title,
-          image: (p.display_images as string[] | null)?.[0] ?? null,
-        }))
-      )
-      const gonderim = await musteriMailiGonder({
-        eposta: order.guest_email,
-        orderNumber: order.order_number,
-        subject,
-        html,
-        label: 'Review invite',
-      })
-      if (gonderim.gonderildi) {
-        await bildirimDamgala(orderId, 'teslimat', (gonderim as any).id ?? null)
-        // Eski alan da korunuyor: panel ve cron onu okuyor.
-        await supabase
-          .from('orders')
-          .update({ review_invite_sent_at: new Date().toISOString() })
-          .eq('id', orderId)
-        sonuc.mailGonderildi.push('teslimat')
-      }
+    // Değerlendirme daveti teslimat bildirimini de üstleniyor: müşteriye
+    // "teslim edildi" demenin yanına doğal olarak yorum çağrısı geliyor.
+    const g = await siparisPostasiGonder(order, 'teslimat')
+    if (g.gonderildi) {
+      // Eski alan da korunuyor: panel onu okuyor.
+      await supabase
+        .from('orders')
+        .update({ review_invite_sent_at: new Date().toISOString() })
+        .eq('id', orderId)
+      sonuc.mailGonderildi.push('teslimat')
     }
 
     // İkinci sipariş kuponu — kendi içinde tekrarsız.
     try {
-      await ikinciSiparisKuponuVer(supabase, {
-        id: order.id,
-        order_number: order.order_number,
-        guest_email: order.guest_email,
-        user_id: (order as any).user_id ?? null,
-        total: (order as any).total ?? null,
-      })
-    } catch (e: any) {
-      console.error('[otomatikDurum] ikinci sipariş kuponu verilemedi:', e?.message)
+      await ikinciSiparisKuponuVer(supabase, order)
+    } catch (e) {
+      console.error('[otomatikDurum] ikinci sipariş kuponu verilemedi:', e instanceof Error ? e.message : e)
     }
   }
 

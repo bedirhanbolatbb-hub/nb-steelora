@@ -2,10 +2,12 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
+import HesapAcildi from '@/components/store/HesapAcildi'
 import { googleDonusunuOku } from '@/lib/auth/googleYonlendir'
 import { oturumuSabitle } from '@/lib/auth/oturumSabitle'
+import { yeniUyeyiIsaretle } from '@/lib/auth/yeniUye'
 import { izle } from '@/lib/analytics/izle'
-import { useUyelikTesviki } from '@/components/store/UyelikTesvikContext'
+import { favorileriHesabaTasi } from '@/hooks/useWishlist'
 
 type Durum = 'bekliyor' | 'yeni' | 'iptal' | 'hata'
 
@@ -21,7 +23,6 @@ type Durum = 'bekliyor' | 'yeni' | 'iptal' | 'hata'
  */
 export default function GoogleDonusPage() {
   const [durum, setDurum] = useState<Durum>('bekliyor')
-  const tesvik = useUyelikTesviki()
   const basladi = useRef(false)
 
   useEffect(() => {
@@ -37,8 +38,7 @@ export default function GoogleDonusPage() {
         setDurum(donus.hata === 'iptal' ? 'iptal' : 'hata')
         return
       }
-      const supabase = createClient()
-      const { data, error } = await supabase.auth.signInWithIdToken({
+      const { data, error } = await createClient().auth.signInWithIdToken({
         provider: 'google',
         token: donus.token,
         nonce: donus.nonce,
@@ -52,8 +52,10 @@ export default function GoogleDonusPage() {
       await Promise.all([
         oturumuSabitle(),
         fetch('/api/hesap/google-baglandi', { method: 'POST', credentials: 'same-origin' }).catch(() => null),
+        favorileriHesabaTasi(),
       ])
       if (donus.donus) {
+        if (yeniUye) yeniUyeyiIsaretle()
         // Ödemeden gelen müşteri: indirim sepette hemen görünsün diye tam yükleme.
         window.location.replace(donus.donus)
         return
@@ -76,37 +78,7 @@ export default function GoogleDonusPage() {
     )
   }
 
-  if (durum === 'yeni') {
-    return (
-      <div className="flex min-h-[60vh] items-center justify-center px-4 py-16">
-        <div className="w-full max-w-md text-center">
-          <h1 className="mb-4 font-heading text-[30px] font-medium text-ink">Hesabınız açıldı</h1>
-          {tesvik ? (
-            <p className="mb-8 font-body text-[14px] leading-relaxed text-ink-soft">
-              Hoş geldiniz kuponunuz hesabınızda. {tesvik.ilkSiparis ? 'İlk siparişinizde' : 'Siparişlerinizde'}{' '}
-              {tesvik.tip === 'fixed' ? `${tesvik.oran} ₺` : `%${tesvik.oran}`} indirim sepette kendiliğinden
-              uygulanır, kod girmeniz gerekmez{tesvik.tarih ? ` (${tesvik.tarih})` : ''}.
-            </p>
-          ) : (
-            <p className="mb-8 font-body text-[14px] leading-relaxed text-ink-soft">
-              Siparişlerinizi hesabınızdan izleyebilirsiniz.
-            </p>
-          )}
-          <a
-            href="/urunler"
-            className="basis inline-flex min-h-[52px] w-full items-center justify-center rounded-[4px] bg-ink px-8 font-body text-[13px] font-semibold uppercase tracking-[0.1em] text-white hover:bg-accent-deep"
-          >
-            Alışverişe başlayın
-          </a>
-          <p className="mt-6 font-body text-[13px]">
-            <a href="/hesabim" className="text-accent-deep transition-colors hover:text-ink">
-              Hesabıma git
-            </a>
-          </p>
-        </div>
-      </div>
-    )
-  }
+  if (durum === 'yeni') return <HesapAcildi />
 
   return (
     <div className="flex min-h-[60vh] items-center justify-center px-4 py-16">
@@ -125,7 +97,7 @@ export default function GoogleDonusPage() {
         </a>
         <p className="mt-6 font-body text-[13px]">
           <a href="/kayit" className="text-accent-deep transition-colors hover:text-ink">
-            Üye olun
+            Üye ol
           </a>
         </p>
       </div>

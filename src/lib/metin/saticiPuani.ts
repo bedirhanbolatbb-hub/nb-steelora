@@ -126,7 +126,7 @@ export function saticiPuaniOku(
   return saticiPuaniDurumu(c, simdi).veri
 }
 
-/** Ekran okuyucu ve paylaşım için tek cümle. */
+/** Tek cümle: ekran okuyucu metni ve soru-cevaplardaki güven yanıtı. */
 export function saticiPuaniCumlesi(v: SaticiPuani): string {
-  return `Trendyol satıcı puanımız 10 üzerinden ${v.puan}${v.takipci ? `, ${v.takipci} takipçi` : ''}; ${v.tarih} itibarıyla.`
+  return `Trendyol satıcı puanımız ${v.tarih} itibarıyla 10 üzerinden ${v.puan}${v.takipci ? `; mağazamızın ${v.takipci} takipçisi var` : ''}.`
 }

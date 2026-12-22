@@ -34,7 +34,12 @@ export default async function PanelAnalizPage({
   const olcumNotu = (notSatiri?.value ?? '').trim()
 
   // Ürün kimliklerini okunur ada çevir (rapor katmanı yalnız kimlikle çalışır).
-  const idler = [...new Set([...rapor.urunler, ...rapor.firsatlar, ...rapor.favoriler].map((u) => u.productId))]
+  const idler = [
+    ...new Set([
+      ...[...rapor.urunler, ...rapor.firsatlar, ...rapor.favoriler].map((u) => u.productId),
+      ...rapor.kisiHunisi.yarimSepetler.flatMap((s) => s.urunler.map((u) => u.id)),
+    ]),
+  ]
   let adlar: Record<string, { ad: string; slug: string; gorsel: string | null }> = {}
   if (idler.length > 0) {
     const supabase = createServiceClient()

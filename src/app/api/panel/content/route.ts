@@ -2,21 +2,51 @@ import { NextResponse, after } from 'next/server'
 import { isAdminRequest } from '@/lib/admin/requireAdmin'
 import { createServiceClient } from '@/lib/supabase/service'
 import { SATICI_PUANI_ANAHTARLARI, puanSayisi, puanTarihi } from '@/lib/metin/saticiPuani'
-import { vitriniYenile } from '@/lib/cache/vitrin'
+import { SITE_METNI_ANAHTARLARI } from '@/lib/panel/siteMetniAlanlari'
+import { gorselListesiHatasi, yzGorselleri } from '@/lib/besleme/gorselListeleri'
+import { beslemeTazele, kategoriTazele, vitriniYenile } from '@/lib/cache/vitrin'
+import { setListesiHatasi } from '@/lib/catalog/setler'
+import { indexNowBildir } from '@/lib/indexnow'
+import { SITE_URL } from '@/lib/seo'
+
+const GORSEL_LISTELERI = ['yz_gorselleri', 'besleme_gorselleri']
 
 /**
- * Panelde alanı olup tabloda satırı henüz bulunmayan anahtarlar. Yalnız bunlar
- * ilk kayıtta oluşturulur; geri kalan her anahtar için kural aynı: anahtar
- * mevcutsa yazar, yeni anahtar üretmez (yazım hatası tabloyu kirletmesin).
+ * Kayıttan sonra yalnız metnin göründüğü sayfalar tazelenir (22 Ara 2026).
+ * Eskiden her kayıt bütün vitrinin önbelleğini boşaltıyordu; ~600 sayfanın
+ * yeniden üretilmesi ücretsiz plandaki sunucu süresinden gidiyor. Nerede
+ * göründüğü bilinmeyen anahtarda bütün vitrin tazelenir.
  */
-const ILK_KAYITTA_OLUSUR = new Set<string>(['tiktok_url', 'pinterest_url', 'pinterest_dogrulama', ...Object.values(SATICI_PUANI_ANAHTARLARI)])
+async function kayittanSonra(key: string, eski: string, yeni: string) {
+  const kategori = key.match(/^kategori_(tanitim|gorsel)_(.+)$/)
+  if (kategori) {
+    kategoriTazele(kategori[2])
+    if (kategori[1] === 'tanitim' && kategori[2] !== 'tum-urunler') {
+      await indexNowBildir([`${SITE_URL}/kategori/${kategori[2]}`])
+    }
+    return
+  }
+  if (key === 'besleme_gorselleri') return beslemeTazele()
+  if (key === 'yz_gorselleri') {
+    const onceki = yzGorselleri(eski)
+    const sonraki = yzGorselleri(yeni)
+    if (onceki.size === sonraki.size && [...onceki].every((g) => sonraki.has(g))) return
+    // Liste kabukta her sayfaya yazılır: yalnız ürünün sayfası tazelenirse kartta
+    // ve karttan açılan sayfada yasal not çıkmıyordu.
+    beslemeTazele()
+  }
+  vitriniYenile()
+}
 
-/** Site metni güncelleme — anahtar mevcutsa yazar, yeni anahtar üretmez. */
+/**
+ * Site metni güncelleme. Yalnız Site Metinleri ekranında alanı olan anahtar ilk
+ * kayıtta oluşturulur; geri kalanı ancak tabloda varsa yazılır (yazım hatası
+ * tabloyu kirletmesin).
+ */
 export async function PATCH(request: Request) {
   if (!(await isAdminRequest())) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
-  after(vitriniYenile) // yalnız yetkili istekte: vitrin önbelleğini yanıt sonrası tazeler (lib/cache/vitrin)
 
   const body = await request.json().catch(() => null)
   const key = typeof body?.key === 'string' ? body.key.trim() : ''
@@ -43,21 +73,31 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: 'Tarihi gün-ay-yıl seçicisinden seçin' }, { status: 400 })
   }
 
-  const supabase = createServiceClient()
-  const { data, error } = await supabase
-    .from('site_content')
-    .update({ value })
-    .eq('key', key)
-    .select('key')
-    .maybeSingle()
+  // Bozuk satır sessizce atlanırsa etiketsiz ya da yanlış fotoğraf yayına çıkar,
+  // set satırı da sayfadan sessizce kalkar.
+  const listeHatasi = GORSEL_LISTELERI.includes(key)
+    ? gorselListesiHatasi(key, value)
+    : key === 'set_parcalari'
+      ? setListesiHatasi(value)
+      : null
+  if (listeHatasi) return NextResponse.json({ error: listeHatasi }, { status: 400 })
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
-  if (!data) {
-    if (!ILK_KAYITTA_OLUSUR.has(key)) {
-      return NextResponse.json({ error: 'Anahtar bulunamadı' }, { status: 404 })
-    }
-    const { error: ekleHata } = await supabase.from('site_content').insert({ key, value })
-    if (ekleHata) return NextResponse.json({ error: ekleHata.message }, { status: 500 })
+  const supabase = createServiceClient()
+  const { data: onceki, error: okumaHatasi } = await supabase
+    .from('site_content')
+    .select('value')
+    .eq('key', key)
+    .maybeSingle()
+  if (okumaHatasi) return NextResponse.json({ error: okumaHatasi.message }, { status: 500 })
+  if (!onceki && !SITE_METNI_ANAHTARLARI.has(key)) {
+    return NextResponse.json({ error: 'Anahtar bulunamadı' }, { status: 404 })
   }
+
+  const { error } = onceki
+    ? await supabase.from('site_content').update({ value }).eq('key', key)
+    : await supabase.from('site_content').insert({ key, value })
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+
+  after(() => kayittanSonra(key, onceki?.value ?? '', value))
   return NextResponse.json({ ok: true })
 }

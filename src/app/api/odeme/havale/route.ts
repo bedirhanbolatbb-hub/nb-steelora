@@ -1,6 +1,6 @@
 import { NextResponse, after } from 'next/server'
-import { metinAlani } from '@/lib/guvenlik/girdi'
-import { createClient as createServerClient } from '@/lib/supabase/server'
+import { denemeIsareti } from '@/lib/analytics/kendiTrafik'
+import { oturumKimligi } from '@/lib/auth/oturumKimligi'
 import { cokFazlaIstek, hizSiniri, istekKimligi } from '@/lib/guvenlik/hizSiniri'
 import { createServiceClient } from '@/lib/supabase/service'
 import { sozlesmeOnayiDamgasi } from '@/lib/legal/sozlesme'
@@ -10,13 +10,12 @@ import { sepetiDogrula } from '@/lib/campaigns/sepetDogrula'
 import { shippingCostFor } from '@/lib/shipping'
 import { havaleAyariOku } from '@/lib/odeme/havaleAyari'
 import { havaleHazirMi, havaleIndirimiHesapla, ibanBicimle } from '@/lib/odeme/havale'
-import { bildirimAdresi } from '@/lib/emails/bildirim'
-import { sendMail } from '@/lib/emails/send'
-import { musteriMailiGonder } from '@/lib/emails/musteriMaili'
-import { bildirimDamgala } from '@/lib/emails/bildirimSuprugu'
-import { adminHavaleSiparisiEmail, havaleTalimatiEmail } from '@/lib/emails/templates'
+import { sepetReddi, siparisGirdisi, siparisReddet, tutarReddi } from '@/lib/odeme/siparisGirdisi'
+import { odemeBildirimleriniGonder } from '@/lib/odeme/odemeSonrasi'
 
 export const maxDuration = 30
+
+const UC = '/api/odeme/havale'
 
 const kurus = (n: number) => Math.round(n * 100) / 100
 
@@ -54,76 +53,49 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json().catch(() => null)
+    // Kimlik SUNUCUDAN (Faz 27), sepet özetiyle aynı yol.
+    const oturum = await oturumKimligi()
+    const okunan = siparisGirdisi(body, oturum.eposta)
+    if ('hata' in okunan) return NextResponse.json({ error: okunan.hata }, { status: 400 })
+    const { girdi } = okunan
     const items = Array.isArray(body?.items) ? body.items : []
-    const { buyer, shippingAddress, discountCode, giftNote, sozlesmeOnay } = body ?? {}
-
-    if (sozlesmeOnay !== true) {
-      return NextResponse.json(
-        { error: 'Ön bilgilendirme formunu ve mesafeli satış sözleşmesini onaylamanız gerekiyor.' },
-        { status: 400 }
-      )
-    }
-
-    const f = body?.fatura
-    const firma = metinAlani(f?.firma, 150)
-    const vergiDairesi = metinAlani(f?.vergiDairesi, 80)
-    const vergiNo = metinAlani(f?.vergiNo, 11).replace(/\D/g, '')
-    const kurumsalFatura = firma && vergiDairesi && vergiNo ? { firma, vergiDairesi, vergiNo } : null
-
-    // Kimlik SUNUCUDAN (Faz 27). Havalede e-posta zorunlu: ödeme bilgileri
-    // ve onay ancak oraya gider.
-    const { data: oturum } = await (await createServerClient()).auth.getUser()
-    const gercekUserId = oturum?.user?.id ?? null
-    const gercekEposta = (
-      oturum?.user?.email ?? (typeof buyer?.email === 'string' ? buyer.email : '')
-    ).trim()
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(gercekEposta)) {
-      return NextResponse.json({ error: 'Geçerli bir e-posta adresi yazın.' }, { status: 400 })
-    }
-
-    const adSoyad = metinAlani([buyer?.firstName, buyer?.lastName].filter(Boolean).join(' '), 100)
-    const telefon = metinAlani(String(buyer?.phone ?? '').replace(/\s/g, ''), 20)
-    const il = metinAlani(shippingAddress?.city, 50)
-    const ilce = metinAlani(shippingAddress?.district, 50)
-    const adres = metinAlani(shippingAddress?.address, 500)
-    if (!adSoyad || !telefon || !il || !ilce || !adres) {
-      return NextResponse.json({ error: 'Teslimat bilgilerinde eksik alan var.' }, { status: 400 })
-    }
+    const discountCode = body?.discountCode
 
     const serviceClient = createServiceClient()
-    const dogrulanmis = await sepetiDogrula(serviceClient, items)
-    if (dogrulanmis.kalemler.length === 0) {
-      return NextResponse.json({ error: 'Sepetinizdeki ürünler bulunamadı' }, { status: 400 })
-    }
-    if (dogrulanmis.gecersizler.length > 0) {
-      return NextResponse.json(
-        {
-          error:
-            'Sepetinizdeki bir ürün artık satışta değil; sepetinizden çıkarıldı. Güncel tutarı kontrol edip yeniden onaylayın.',
-          code: 'URUN_YOK',
-        },
-        { status: 400 }
-      )
-    }
-    if (dogrulanmis.fiyatFarklari.length > 0) {
-      return NextResponse.json(
-        {
-          error: 'Sepetinizdeki bir ürünün fiyatı güncellendi. Güncel tutarı kontrol edip yeniden onaylayın.',
-          code: 'FIYAT_DEGISTI',
-        },
-        { status: 409 }
-      )
+
+    // Aynı istek ikinci kez geldiyse (yanıt yolda kaybolmuş, müşteri yeniden
+    // basmış) ikinci sipariş açılmaz, ilkinin numarası döner (22 Ara 2026).
+    // İptal edilmiş ya da bir günden eski sipariş yerine yenisi açılır.
+    const ayniIstek = () =>
+      serviceClient
+        .from('orders')
+        .select('id, order_number')
+        .eq('metadata->>istek_no', girdi.istekNo)
+        .neq('status', 'cancelled')
+        .gte('created_at', new Date(Date.now() - 24 * 3_600_000).toISOString())
+        .order('created_at')
+        .order('order_number')
+        .limit(1)
+        .maybeSingle()
+    if (girdi.istekNo) {
+      const { data: onceki } = await ayniIstek()
+      if (onceki) return NextResponse.json({ success: true, orderNumber: onceki.order_number })
     }
 
+    const dogrulanmis = await sepetiDogrula(serviceClient, items)
+    const sepetKarari = sepetReddi(dogrulanmis)
+    if (sepetKarari) return siparisReddet(request, UC, sepetKarari)
+
     const subtotal = dogrulanmis.araToplam
-    const musteri = await musteriDurumu(serviceClient, { userId: gercekUserId, eposta: gercekEposta })
+    const musteri = await musteriDurumu(serviceClient, { userId: oturum.userId, eposta: girdi.eposta })
     const { ozet, kodHatasi, kisiselKuponId } = await sepetOzetiHesapla(serviceClient, {
       items,
       kod: discountCode ? String(discountCode) : null,
-      musteriEpostasi: gercekEposta,
+      musteriEpostasi: girdi.eposta,
       musteri,
     })
-    if (discountCode && kodHatasi) {
+    // Kod çalışmadıysa bu tek başına ret sebebi değildir (bkz. kart ucu).
+    if (discountCode && kodHatasi && girdi.beklenenToplam === null) {
       return NextResponse.json({ error: `İndirim kodu uygulanamadı: ${kodHatasi}` }, { status: 400 })
     }
 
@@ -140,19 +112,8 @@ export async function POST(request: Request) {
     const shippingCost = shippingCostFor(indirimliAraToplam)
     const total = kurus(indirimliAraToplam + shippingCost)
 
-    // Ekranda gösterilen tutar ile siparişe yazılan tutar ayrışamaz: müşteri
-    // sayfayı açıkken indirim dönemi başlamış/bitmiş olabilir.
-    const beklenen = Number(body?.beklenenToplam)
-    if (Number.isFinite(beklenen) && Math.abs(beklenen - total) > 0.009) {
-      return NextResponse.json(
-        {
-          error: `Sepet tutarı güncellendi (${total.toLocaleString('tr-TR', { minimumFractionDigits: 2 })} TL). Lütfen kontrol edip tekrar onaylayın.`,
-          code: 'TUTAR_DEGISTI',
-          toplam: total,
-        },
-        { status: 409 }
-      )
-    }
+    const tutarKarari = tutarReddi(girdi.beklenenToplam, total)
+    if (tutarKarari) return siparisReddet(request, UC, tutarKarari)
 
     const orderNumber = `NBS-${Date.now()}`
     const simdi = new Date()
@@ -161,17 +122,9 @@ export async function POST(request: Request) {
       .insert({
         order_number: orderNumber,
         status: 'pending',
-        user_id: gercekUserId,
-        guest_email: gercekEposta,
-        shipping_address: {
-          full_name: adSoyad,
-          phone: telefon,
-          city: il,
-          district: ilce,
-          neighborhood: metinAlani(shippingAddress?.neighborhood, 80),
-          address: adres,
-          zip_code: metinAlani(shippingAddress?.zipCode, 10),
-        },
+        user_id: oturum.userId,
+        guest_email: girdi.eposta,
+        shipping_address: girdi.adres,
         items: dogrulanmis.kalemler.map((k) => ({
           productId: k.productId,
           name: k.ad ?? 'Ürün',
@@ -183,11 +136,13 @@ export async function POST(request: Request) {
         shipping_cost: shippingCost,
         discount_amount: indirimToplami,
         applied_campaign_id: uygulananKampanyaId,
-        gift_note: metinAlani(giftNote, 300) || null,
+        gift_note: girdi.hediyeNotu,
         metadata: {
+          ...(await denemeIsareti(request.headers.get('cookie'))),
           ...(kisiselKuponId ? { kisisel_kupon_id: kisiselKuponId } : {}),
           sozlesme_onayi: sozlesmeOnayiDamgasi(),
-          ...(kurumsalFatura ? { fatura: kurumsalFatura } : {}),
+          ...(girdi.fatura ? { fatura: girdi.fatura } : {}),
+          ...(girdi.istekNo ? { istek_no: girdi.istekNo } : {}),
           odeme_yontemi: 'havale',
           havale: {
             banka: ayar.banka,
@@ -210,29 +165,18 @@ export async function POST(request: Request) {
       throw new Error(`HAVALE ORDER FAILED: ${insertError?.message ?? 'satır yok'}`)
     }
 
+    // İki istek aynı anda işlendiyse baştaki kontrol birbirini göremez: ilk açılan
+    // sipariş kalır, öteki e-posta gitmeden silinir.
+    if (girdi.istekNo) {
+      const { data: ilk } = await ayniIstek()
+      if (ilk && ilk.id !== siparis.id) {
+        await serviceClient.from('orders').delete().eq('id', siparis.id).eq('status', 'pending')
+        return NextResponse.json({ success: true, orderNumber: ilk.order_number })
+      }
+    }
+
     // Bildirimler yanıtı bekletmez. Yönetici önce: parayı o kontrol edecek.
-    after(async () => {
-      try {
-        const alici = await bildirimAdresi()
-        const sonuc = await sendMail({ to: alici, ...adminHavaleSiparisiEmail(siparis), label: 'Admin havale order' })
-        if (!sonuc.error) await bildirimDamgala(siparis.id, 'yeni_siparis', sonuc.id)
-      } catch (e: any) {
-        console.error('[havale] yönetici bildirimi gönderilemedi:', e?.message)
-      }
-      try {
-        const { subject, html } = havaleTalimatiEmail(siparis)
-        const gonderim = await musteriMailiGonder({
-          eposta: siparis.guest_email,
-          orderNumber: siparis.order_number,
-          subject,
-          html,
-          label: 'Havale talimatı',
-        })
-        if (gonderim.gonderildi) await bildirimDamgala(siparis.id, 'havale_talimati', gonderim.id ?? null)
-      } catch (e: any) {
-        console.error('[havale] ödeme bilgisi maili gönderilemedi:', e?.message)
-      }
-    })
+    after(() => odemeBildirimleriniGonder(siparis, { yonetici: true }))
 
     return NextResponse.json({ success: true, orderNumber })
   } catch (error: any) {
@@ -241,7 +185,7 @@ export async function POST(request: Request) {
       tip: 'odeme_baslatma',
       baslik: 'Havale siparişi oluşturulamıyor',
       mesaj: error?.message ?? 'bilinmeyen hata',
-      detay: { uc: '/api/odeme/havale' },
+      detay: { uc: UC },
     })
     return NextResponse.json(
       { error: 'Sipariş oluşturulamadı. Lütfen birkaç dakika sonra tekrar deneyin.' },

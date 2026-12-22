@@ -1,5 +1,12 @@
 import crypto from 'crypto'
 
+/**
+ * iyzico 7 Kas 2026'da kapandı; yeni ödeme alınmaz. Yalnız o güne kadarki kart
+ * siparişlerinin İADESİ için duruyor (lib/odeme/kartIadesi, lib/orders/kismiIptal).
+ * Ödeme dönüşü ve 3DS ara sayfası uçları 22 Ara 2026'da silindi: dışarıya açık
+ * kalan iki uç, artık kullanılmayan bir hesaba istek gönderiyordu.
+ */
+
 const BASE_URL = process.env.IYZICO_BASE_URL || 'https://api.iyzipay.com'
 const API_KEY = process.env.IYZICO_API_KEY || ''
 const SECRET_KEY = process.env.IYZICO_SECRET_KEY || ''
@@ -60,14 +67,6 @@ export async function iyzicoRequest(path: string, body: object): Promise<any> {
 
 export function generateConversationId(): string {
   return `nbs-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`
-}
-
-export function initializeThreeDS(payload: object): Promise<any> {
-  return iyzicoRequest('/payment/3dsecure/initialize', payload)
-}
-
-export function completeThreeDS(payload: object): Promise<any> {
-  return iyzicoRequest('/payment/3dsecure/auth', payload)
 }
 
 export function retrievePaymentDetail(paymentId: string): Promise<any> {

@@ -4,12 +4,12 @@ import KirintiYolu from '@/components/seo/KirintiYolu'
 import { webPageJsonLd, sayfaUstVerisi } from '@/lib/seo'
 import Image from 'next/image'
 import { FREE_SHIPPING_LABEL, HAZIRLIK_LABEL, TASIMA_LABEL } from '@/lib/shipping'
+import { CAYMA_SURESI_GUN } from '@/lib/legal/sozlesme'
 import { getSiteContent } from '@/lib/supabase/content'
 import { isRemoteMedia, IMAGE_QUALITY } from '@/lib/images'
 
 /** Sayfa açıklaması tek yerde: meta description ile şema aynı cümleyi taşır. */
-const HAKKIMIZDA_ACIKLAMA =
-  "NB Steelora'nın hikâyesi: 316L paslanmaz çelik takıları neden seçtiğimiz, nasıl hazırlayıp gönderdiğimiz ve markanın arkasındaki atölye."
+const HAKKIMIZDA_ACIKLAMA = `NB Steelora, Mersin'den satış yapan tescilli takı markasıdır. 316L paslanmaz çelik ve kaplama takılar, hediye kutusunda gönderim, ${CAYMA_SURESI_GUN} gün iade.`
 
 export const metadata: Metadata = sayfaUstVerisi({
   baslik: 'Hakkımızda',
@@ -60,14 +60,15 @@ export default async function HakkimizdaPage() {
         </h1>
       </header>
 
-      <p className="font-heading text-[22px] lg:text-[26px] text-ink italic leading-relaxed mb-10 max-w-[68ch]">
-        &ldquo;Her parça bir hikaye anlatır. NB Steelora®, bu hikayeleri zarafetle hayata
-        geçirir.&rdquo;
+      {/* 22 Ara 2026: burada "her parça bir hikâye anlatır…" diyen kalıp söz vardı.
+          Tanınmayan mağazada güveni taşıyan sayfa bu; ne yaptığımız yazıyor. */}
+      <p className="font-heading text-[22px] lg:text-[26px] text-ink leading-relaxed mb-10 max-w-[68ch]">
+        Seçiyor, tek tek kontrol ediyor, hediye kutusunda gönderiyoruz.
       </p>
 
       {/* ── Marka + atölye görseli ── */}
       <section className={atolyeGorseli ? 'grid gap-8 lg:grid-cols-[1.1fr_1fr] lg:gap-14' : ''}>
-        <div className="max-w-[68ch] space-y-6 text-[13px] lg:text-[14px] font-body text-ink-soft leading-relaxed">
+        <div className="max-w-[68ch] space-y-6 text-[15px] font-body text-ink-soft leading-relaxed">
           <p>
             NB Steelora®, Mersin&apos;den tüm Türkiye&apos;ye satış yapan tescilli bir takı markasıdır
             (TÜRKPATENT tescil no 2025 163503). 316L paslanmaz çelik ve kaplama takıları kendi
@@ -76,13 +77,11 @@ export default async function HakkimizdaPage() {
             sorumluluğun tamamı bize aittir.
           </p>
           <h2 className="font-heading text-[22px] lg:text-[26px] font-medium text-ink pt-2">
-            Felsefemiz
+            Nasıl çalışıyoruz
           </h2>
           <p>
-            Herkesin ulaşabileceği zarif takılar sunmak en temel hedefimizdir. Her ürünün
-            malzemesi kendi sayfasında açıkça yazar — 316L paslanmaz çelik ve kaplama
-            pirinç ayrı ayrı belirtilir. Gelen her parçayı titizlikle kontrol eder, kusurlu
-            olanı göndermeyiz.
+            Her ürünün malzemesi kendi sayfasında yazar: 316L paslanmaz çelik, kaplama pirinç
+            ya da boncuk. Gelen her parçayı kontrol eder, kusurlu olanı göndermeyiz.
           </p>
         </div>
 
@@ -91,7 +90,7 @@ export default async function HakkimizdaPage() {
             <Image
               src={atolyeGorseli}
               unoptimized={isRemoteMedia(atolyeGorseli)}
-              alt="NB Steelora atölyesinden bir kare"
+              alt="NB Steelora takıları"
               fill
               className="object-cover"
               sizes="(max-width: 1024px) 100vw, 45vw"
@@ -113,30 +112,30 @@ export default async function HakkimizdaPage() {
             ürünler" denmiyor çünkü katalogda kaplama ve boncuk parçalar da
             var — malzeme her ürünün kendi sayfasında yazılı. */}
         <div className="bg-surface-muted/30 p-6">
-          <p className="text-[14px] font-heading text-ink mb-2">316L Paslanmaz Çelik</p>
-          <p className="text-[12px] text-muted">
+          <p className="text-[16px] font-heading text-ink mb-2">316L Paslanmaz Çelik</p>
+          <p className="text-[14px] text-ink-soft">
             Çelik koleksiyonumuz 316L paslanmaz çeliktir; her ürünün malzemesi kendi
             sayfasında yazar.
           </p>
         </div>
         <div className="bg-surface-muted/30 p-6">
-          <p className="text-[14px] font-heading text-ink mb-2">Satıcı Bilgileri Açık</p>
-          <p className="text-[12px] text-muted">
+          <p className="text-[16px] font-heading text-ink mb-2">Satıcı Bilgileri Açık</p>
+          <p className="text-[14px] text-ink-soft">
             Unvanımız, adresimiz ve ETBİS kaydımız İletişim sayfasında ve her sayfanın altında
             yazar. Ödemeler yalnızca bu unvan adına alınır.
           </p>
         </div>
         <div className="bg-surface-muted/30 p-6">
-          <p className="text-[14px] font-heading text-ink mb-2">Ücretsiz Kargo</p>
-          <p className="text-[12px] text-muted">
+          <p className="text-[16px] font-heading text-ink mb-2">Ücretsiz Kargo</p>
+          <p className="text-[14px] text-ink-soft">
             {FREE_SHIPPING_LABEL}. Siparişiniz {HAZIRLIK_LABEL} içinde kargoya verilir; kargo{' '}
             {TASIMA_LABEL} içinde teslim eder.
           </p>
         </div>
         <div className="bg-surface-muted/30 p-6">
-          <p className="text-[14px] font-heading text-ink mb-2">14 Gün İade</p>
-          <p className="text-[12px] text-muted">
-            Teslimden sonraki 14 gün içinde, sebep göstermeden iade edebilirsiniz. İade kargo
+          <p className="text-[16px] font-heading text-ink mb-2">{CAYMA_SURESI_GUN} Gün İade</p>
+          <p className="text-[14px] text-ink-soft">
+            Teslimden sonraki {CAYMA_SURESI_GUN} gün içinde, sebep göstermeden iade edebilirsiniz. İade kargo
             ücreti bize aittir.
           </p>
         </div>
@@ -165,7 +164,7 @@ export default async function HakkimizdaPage() {
           <h2 className="font-heading text-[22px] lg:text-[26px] font-medium text-ink">
             Kutusundan çıktığı an
           </h2>
-          <p className="mt-4 text-[13px] lg:text-[14px] font-body text-ink-soft leading-relaxed">
+          <p className="mt-4 text-[15px] font-body text-ink-soft leading-relaxed">
             Her sipariş ücretsiz hediye kutusunda özenle paketlenir; ayrıca ücret ya da seçim
             gerekmez. Ödeme adımında bırakacağınız not paketin içine konur.
           </p>
@@ -173,13 +172,13 @@ export default async function HakkimizdaPage() {
       </section>
 
       {/* ── İletişim ── */}
-      <div className="max-w-[68ch] text-[13px] lg:text-[14px] font-body text-ink-soft leading-relaxed">
+      <div className="max-w-[68ch] text-[15px] font-body text-ink-soft leading-relaxed">
         <h2 className="font-heading text-[22px] lg:text-[26px] font-medium text-ink mt-14 mb-4 pt-8 border-t border-line">
           İletişim
         </h2>
         <p>
           Sorularınız ve önerileriniz için bize{' '}
-          <a href="mailto:info@nbsteelora.com" className="text-accent-deep hover:text-ink transition-colors">
+          <a href="mailto:info@nbsteelora.com" className="text-accent-deep underline underline-offset-4 hover:text-ink transition-colors">
             info@nbsteelora.com
           </a>{' '}
           adresinden ulaşabilirsiniz.

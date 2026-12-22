@@ -6,7 +6,8 @@
 //   pending + kart.bekliyor ──(sorgu: ödendi, tutar BİREBİR)──▶ paid
 //      │                     ──(sorgu: reddedildi/iptal)───────▶ pending + kart.basarisiz
 //      │                     ──(tutar uyuşmuyor, beklenmeyen)──▶ pending + kart.inceleme (BB'ye mail)
-//      └── 24 saat Tosla tanımıyor / hâlâ bekliyor ──(süpürge)──▶ pending + kart.basarisiz
+//      ├── 24 saat Tosla tanımıyor / hâlâ bekliyor ──(süpürge)──▶ pending + kart.basarisiz
+//      └── kart.basarisiz ──(süpürge, bir kez daha sorar)──▶ ödendiyse paid
 //
 // "pending + kart.basarisiz" panelde "yarım kalan" ödemedir — eski iyzico
 // akışında da başarısız kart denemesi siparişi pending bırakıyordu.
@@ -24,7 +25,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { sendMail } from '@/lib/emails/send'
 import { bildirimAdresi } from '@/lib/emails/bildirim'
 import { kritikUyariEmail } from '@/lib/emails/templates'
-import { odemeBildirimleriniGonder, odemeSonrasiIsle } from '@/lib/odeme/odemeSonrasi'
+import { odemeBildirimleriniGonder, odemeSonrasiIsle, stokKuyrugunuIsle } from '@/lib/odeme/odemeSonrasi'
 import {
   type ToslaKimlik, type ToslaOrtam, type ToslaSorgu, type ToslaIadeSonucu,
   ToslaHatasi, TOSLA_TL, TOSLA_ODEME_ONEKI,
@@ -53,6 +54,8 @@ export interface KartIzi {
   odendi_at?:    string | null
   sonuc_at?:     string | null
   neden?:        string | null
+  /** Başarısız sayılan denemenin Tosla'ya ikinci kez sorulduğu an. */
+  tekrar_soruldu_at?: string | null
 }
 
 function kisalt(x: unknown, n = 300): string {
@@ -251,15 +254,41 @@ export interface SupurmeOzeti { bakilan: number; odendi: number; basarisiz: numb
 /** Dönüşü hiç gelmeyen deneme bu kadar saat sonra "tamamlanmadı" kapanır. */
 export const TERK_SAATI = 24
 
+/** Başarısız deneme bu kadar saat içinde bir kez daha sorulur… */
+const TEKRAR_SORMA_SAATI = 48
+/** …ama sonucundan bu kadar dakika sonra: müşteri aynı banka sayfasında hâlâ deniyor olabilir. */
+const TEKRAR_SORMA_BEKLEME_DK = 60
+
+/**
+ * Başarısız sayılan deneme yeniden sorulmalı mı? (22 Ara 2026)
+ *
+ * Müşteri kartı reddedildikten sonra AYNI banka sayfasında ikinci bir kartla
+ * ödeyip sekmeyi kapatırsa sipariş "yarım kalan"da duruyor, parası alınmış
+ * müşterinin siparişi hiç açılmıyordu: süpürge yalnız "bekliyor" olanları soruyordu.
+ */
+export function yenidenSorulmali(
+  kart: Partial<KartIzi> | null | undefined,
+  olusturuldu: string,
+  simdi: Date,
+): boolean {
+  if (kart?.durum !== 'basarisiz' || kart.tekrar_soruldu_at) return false
+  if (simdi.getTime() - Date.parse(olusturuldu) > TEKRAR_SORMA_SAATI * 3_600_000) return false
+  return !kart.sonuc_at || simdi.getTime() - Date.parse(kart.sonuc_at) >= TEKRAR_SORMA_BEKLEME_DK * 60_000
+}
+
 /**
  * Müşteri ödedikten sonra sekmeyi kapattıysa dönüş hiç gelmez; parası
- * alınmış sipariş "pending" kalmasın. Gecelik koşuda bekleyen kart
- * siparişleri yeniden sorulur.
+ * alınmış sipariş "pending" kalmasın. Bekleyen kart siparişleri ve bir kez de
+ * son iki günün başarısızları yeniden sorulur.
+ *
+ * `azamiMs`: Tosla yavaşsa çağıran işin geri kalanına (rapor, senkron) süre
+ * kalsın diye bu süre dolunca yeni sipariş sorulmaz; kalanlar bir sonraki koşuda.
  */
 export async function bekleyenKartOdemeleriniSupur(
   db: SupabaseClient,
-  a: { kimlik: ToslaKimlik; fetchImpl?: FetchImpl; simdi?: Date; limit?: number },
+  a: { kimlik: ToslaKimlik; fetchImpl?: FetchImpl; simdi?: Date; limit?: number; azamiMs?: number },
 ): Promise<SupurmeOzeti> {
+  const basla = Date.now()
   const simdi = a.simdi ?? new Date()
   const ozet: SupurmeOzeti = { bakilan: 0, odendi: 0, basarisiz: 0, inceleme: 0, kapanan: 0, hata: 0 }
   const enYeni = new Date(simdi.getTime() - 10 * 60_000).toISOString()       // müşteri hâlâ ödüyor olabilir
@@ -269,7 +298,8 @@ export async function bekleyenKartOdemeleriniSupur(
     .select('order_number, created_at, metadata')
     .eq('status', 'pending')
     .eq('metadata->>odeme_yontemi', 'kart')
-    .eq('metadata->kart->>durum', 'bekliyor')
+    .in('metadata->kart->>durum', ['bekliyor', 'basarisiz'])
+    .is('metadata->kart->>tekrar_soruldu_at', null)
     .lt('created_at', enYeni)
     .gt('created_at', enEski)
     .order('created_at', { ascending: true })
@@ -280,13 +310,18 @@ export async function bekleyenKartOdemeleriniSupur(
     return ozet
   }
   for (const s of data ?? []) {
+    const ikinciSoru = (s.metadata as { kart?: KartIzi } | null)?.kart?.durum === 'basarisiz'
+    if (ikinciSoru && !yenidenSorulmali((s.metadata as { kart?: KartIzi }).kart, s.created_at, simdi)) continue
+    if (Date.now() - basla > (a.azamiMs ?? 20_000)) break
     ozet.bakilan++
     const r = await kartOdemesiniTamamla(db, s.order_number, { kimlik: a.kimlik, fetchImpl: a.fetchImpl, etiket: '[kart-supurge]' })
     if (r.sonuc === 'odendi') {
       ozet.odendi++
-      try { await odemeBildirimleriniGonder(r.siparis, { yonetici: true }) } catch (e) {
-        console.error('[kart-supurge] bildirim gönderilemedi:', kisalt(e))
-      }
+      await odemeBildirimleriniGonder(r.siparis, { yonetici: true })
+    } else if (ikinciSoru && (r.sonuc === 'basarisiz' || r.sonuc === 'bekliyor')) {
+      // Sonuç değişmedi: damgalanır, bir daha sorulmaz.
+      const { data: tam } = await db.from('orders').select('*').eq('order_number', s.order_number).maybeSingle()
+      if (tam) await izGuncelle(db, tam, { tekrar_soruldu_at: simdi.toISOString() })
     } else if (r.sonuc === 'basarisiz') ozet.basarisiz++
     else if (r.sonuc === 'inceleme') ozet.inceleme++
     else if (r.sonuc === 'bekliyor' || (r.sonuc === 'hata' && !r.gecici)) {
@@ -299,6 +334,7 @@ export async function bekleyenKartOdemeleriniSupur(
       } else if (r.sonuc === 'hata') ozet.hata++
     } else if (r.sonuc === 'hata') ozet.hata++
   }
+  if (ozet.odendi > 0) await stokKuyrugunuIsle('[kart-supurge]')
   return ozet
 }
 

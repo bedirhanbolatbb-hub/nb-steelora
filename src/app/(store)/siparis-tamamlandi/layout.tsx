@@ -15,7 +15,8 @@ export const dynamic = 'force-dynamic'
  * follow açık kalır — sayfadaki bağlantılar izlenmeye devam eder.
  */
 export const metadata: Metadata = {
-  title: 'Siparişiniz Alındı',
+  // Sayfa iptal edilmiş ya da bulunamayan siparişte de açılıyor; "alındı" demesin.
+  title: 'Siparişiniz',
   robots: { index: false, follow: true },
 }
 

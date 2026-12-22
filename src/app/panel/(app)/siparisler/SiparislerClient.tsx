@@ -48,6 +48,8 @@ export type TalepSatiri = {
   kodGonderimi: string | null
   iz: IadeIzi
   paraIadeEdildi: boolean
+  /** Havaleyle ödenmiş: para kendiliğinden dönmez, bankadan gönderilip işaretlenir. */
+  havale: boolean
 }
 
 const TALEP_TIP: Record<string, string> = { cancel: 'İptal talebi', return: 'İade talebi' }
@@ -95,7 +97,7 @@ export default function SiparislerClient({
   const [iadeKodu, setIadeKodu] = useState(iadeVarsayilanlari.kod)
   /** Kart iadesi düşerse satırın altında kırmızı kalır (Faz 20). */
   const [iadeHatalari, setIadeHatalari] = useState<Record<string, string>>({})
-  /** Elle iadede iade gelen ürünler stoka geri eklensin mi (varsayılan hayır). */
+  /** İade gelen ürünler stoka geri eklensin mi: iade akışında evet; kart parası başka yerden döndüyse hayır başlar. */
   const [stokIade, setStokIade] = useState(false)
 
   const talepAc = (talep: TalepSatiri, action: TalepEylemi) => {
@@ -103,7 +105,7 @@ export default function SiparislerClient({
     // varsayılan > boş. Gidiş gönderisi yoksa alan boş gelir, BB elle seçer.
     setKargoFirmasi(talep.kargoFirmasi || talep.gidisFirmasi || iadeVarsayilanlari.firma)
     setIadeKodu(talep.iadeKodu || iadeVarsayilanlari.kod)
-    setStokIade(false)
+    setStokIade(action === 'refund' || (action === 'refund_manual' && talep.havale))
     setTalepIslem({ talep, action })
   }
 
@@ -118,7 +120,7 @@ export default function SiparislerClient({
         body: JSON.stringify(
           action === 'approve' && talep.tip === 'return'
             ? { action, kargoFirmasi, iadeKodu }
-            : action === 'refund_manual'
+            : action === 'refund_manual' || action === 'refund'
               ? { action, stokIade }
               : { action }
         ),
@@ -139,9 +141,9 @@ export default function SiparislerClient({
           : action === 'received'
             ? 'Ürün teslim alındı olarak işaretlendi'
             : action === 'refund'
-              ? 'Para iadesi yapıldı'
+              ? `Para iadesi yapıldı; ${data.iade?.stok}`
               : action === 'refund_manual'
-                ? 'Talep kapatıldı — elle yapılan iade kaydedildi'
+                ? `Talep kapatıldı; ${talep.havale ? 'müşteriye paranın gönderildiği bildirildi' : 'elle yapılan iade kaydedildi'}; ${data.iade?.stok}`
                 : 'Talep reddedildi',
         'success'
       )
@@ -176,7 +178,7 @@ export default function SiparislerClient({
       <PTabs
         tabs={[
           { id: 'siparisler', label: `Siparişler (${satirlar.length})` },
-          { id: 'talepler', label: `Müşteri talepleri (${talepler.length})` },
+          { id: 'talepler', label: `Müşteri talepleri (${talepler.filter((t) => ['pending', 'cargo_sent', 'inspecting'].includes(t.durum)).length} açık)` },
           { id: 'yarim', label: `Yarım kalan ödemeler (${yarimKalan.length})` },
         ]}
         value={tab}
@@ -187,7 +189,7 @@ export default function SiparislerClient({
         <>
           <div className="flex flex-wrap items-center gap-2">
             <PInput
-              placeholder="Ara: sipariş no ya da e-posta…"
+              placeholder="Ara: sipariş no, ad, telefon, e-posta…"
               value={arama}
               onChange={(e) => {
                 setArama(e.target.value)
@@ -204,7 +206,8 @@ export default function SiparislerClient({
               aria-label="Durum filtresi"
             >
               <option value="">Durum: tümü</option>
-              {Object.entries(ORDER_STATUS).map(([key, s]) => (
+              {/* 'refunded' diye bir sipariş durumu yok; iade edilenler 'Müşteri talepleri'nde. */}
+              {Object.entries(ORDER_STATUS).filter(([key]) => key !== 'refunded').map(([key, s]) => (
                 <option key={key} value={key}>{s.label}</option>
               ))}
             </PSelect>
@@ -299,7 +302,11 @@ export default function SiparislerClient({
             </p>
           )}
           {talepler.map((t) => {
-            const d = TALEP_DURUM[t.durum] ?? { label: t.durum, tone: 'neutral' as const }
+            // İptal talebinin onayı parayı değil siparişi anlatır: ödenmemişse iade de yoktur.
+            const d =
+              t.tip === 'cancel' && t.durum === 'approved'
+                ? { label: 'Onaylandı, sipariş iptal edildi', tone: 'success' as const }
+                : (TALEP_DURUM[t.durum] ?? { label: t.durum, tone: 'neutral' as const })
             return (
               <div key={t.id} className="rounded-[6px] border border-[var(--p-line)] bg-[var(--p-surface)] p-3">
                 <div className="flex flex-wrap items-center gap-2">
@@ -378,16 +385,27 @@ export default function SiparislerClient({
                       Ürün teslim alındı
                     </PButton>
                   )}
-                  {t.durum === 'inspecting' && (
-                    <>
-                      <PButton variant="primary" disabled={isleniyor} onClick={() => talepAc(t, 'refund')}>
-                        Parayı iade et
-                      </PButton>
-                      <PButton variant="ghost" disabled={isleniyor} onClick={() => talepAc(t, 'refund_manual')}>
-                        Para elle iade edildi
-                      </PButton>
-                    </>
-                  )}
+                  {t.durum === 'inspecting' &&
+                    (t.havale ? (
+                      <>
+                        <p className="w-full text-[12px] leading-relaxed text-[var(--p-warning)]">
+                          Havaleyle ödendi: {formatPrice(t.tutar)} tutarını müşterinin para gönderdiği hesaba
+                          bankadan gönderin, sonra işaretleyin.
+                        </p>
+                        <PButton variant="primary" disabled={isleniyor} onClick={() => talepAc(t, 'refund_manual')}>
+                          Para elle iade edildi
+                        </PButton>
+                      </>
+                    ) : (
+                      <>
+                        <PButton variant="primary" disabled={isleniyor} onClick={() => talepAc(t, 'refund')}>
+                          Parayı iade et
+                        </PButton>
+                        <PButton variant="ghost" disabled={isleniyor} onClick={() => talepAc(t, 'refund_manual')}>
+                          Para elle iade edildi
+                        </PButton>
+                      </>
+                    ))}
                 </div>
               </div>
             )
@@ -428,19 +446,25 @@ export default function SiparislerClient({
         <p>
           {talepIslem?.talep.siparisNo} — {TALEP_TIP[talepIslem?.talep.tip ?? ''] ?? talepIslem?.talep.tip}.{' '}
           {talepIslem?.action === 'approve' && talepIslem?.talep.tip === 'cancel'
-            ? 'Onay siparişi iptal eder ve stoku geri yükler. Kartla ödendiyse para karta otomatik geri verilir; havale/EFT ile ödendiyse tutarı müşterinin hesabına bankadan sizin göndermeniz gerekir.'
+            ? `Onay siparişi iptal eder, stoku geri yükler; müşteriye iptal e-postası gider. ${
+                talepIslem.talep.havale
+                  ? 'Havaleyle ödendiği için para otomatik dönmez: tutarı müşterinin hesabına bankadan gönderin, sonra siparişin içinde "Para geri gönderildi"ye basın.'
+                  : 'Kartla ödendiyse para karta otomatik geri verilir.'
+              }`
             : talepIslem?.action === 'approve'
               ? 'Müşteriye iade kodu ve kargo talimatı e-postayla gönderilir. PARA ŞİMDİ İADE EDİLMEZ — ürün elimize ulaşınca ayrıca iade edeceksiniz.'
               : talepIslem?.action === 'received'
                 ? 'Ürünün elinize ulaştığını onaylıyorsunuz. Bu işaret konmadan para iadesi yapılamaz.'
                 : talepIslem?.action === 'refund'
-                  ? 'Kartla ödendiyse tutar ödeme kuruluşu üzerinden karta tam iade edilir, stok geri yüklenir ve müşteriye "iadeniz tamamlandı" e-postası gider. Parayı zaten elle iade ettiyseniz bunu değil "Para elle iade edildi"yi kullanın.'
+                  ? 'Kartla ödendiyse tutar ödeme kuruluşu üzerinden karta tam iade edilir ve müşteriye "iadeniz tamamlandı" e-postası gider. Parayı zaten elle iade ettiyseniz bunu değil "Para elle iade edildi"yi kullanın.'
                   : talepIslem?.action === 'refund_manual'
-                    ? 'Parayı ödeme kuruluşunun panelinden ya da bankadan zaten iade ettiyseniz kullanın. Karta yeni iade isteği gitmez, müşteriye e-posta gitmez; talep "Para iade edildi" olarak kapanır.'
-                    : 'Müşteri talebi reddedilmiş olarak işaretlenir.'}
+                    ? talepIslem.talep.havale
+                      ? `${formatPrice(talepIslem.talep.tutar)} tutarını müşterinin para gönderdiği hesaba bankadan gönderdiğinizi onaylıyorsunuz. Müşteriye "İadeniz gönderildi" e-postası gider ve talep kapanır.`
+                      : 'Parayı ödeme kuruluşunun panelinden zaten iade ettiyseniz kullanın. Karta yeni iade isteği gitmez, müşteriye e-posta gitmez; talep "Para iade edildi" olarak kapanır.'
+                    : 'Talep reddedilmiş olarak işaretlenir. Müşteriye kendiliğinden e-posta GİTMEZ: sebebini kendisine yazın ya da arayın.'}
         </p>
 
-        {talepIslem?.action === 'refund_manual' && (
+        {(talepIslem?.action === 'refund' || talepIslem?.action === 'refund_manual') && (
           <label className="mt-4 flex items-start gap-1.5 rounded-[4px] border border-[var(--p-line)] p-3 text-[12px]">
             <input
               type="checkbox"
@@ -451,8 +475,9 @@ export default function SiparislerClient({
             <span>
               İade gelen ürünleri stoka geri ekle
               <span className="block text-[11px] text-[var(--p-muted)]">
-                Ürünler satılabilir durumdaysa ve stoka elle eklemediyseniz işaretleyin. İşaretlemezseniz stok
-                değişmez.
+                Ürünler satılabilir durumdaysa ve stoka elle eklemediyseniz{' '}
+                {talepIslem.action === 'refund_manual' && !talepIslem.talep.havale ? 'işaretleyin' : 'işaretli kalsın'}.
+                Küpe ve piercing hiçbir zaman eklenmez: takılmış olabileceği için yeniden satılmaz.
               </span>
             </span>
           </label>
@@ -509,13 +534,14 @@ export default function SiparislerClient({
             </p>
           )}
           {yarimKalan.map((s) => (
-            <div key={s.id} className={cn('flex flex-wrap items-center gap-2 rounded-[6px] border border-[var(--p-line)] bg-[var(--p-surface)] p-3')}>
+            <Link prefetch={false} href={`/panel/siparisler/${s.id}`} key={s.id} className={cn('flex flex-wrap items-center gap-2 rounded-[6px] border border-[var(--p-line)] bg-[var(--p-surface)] p-3 hover:border-[var(--p-ink)]')}>
               <span className="text-[13px] font-medium">{s.no}</span>
+              <span className="text-[12px] text-[var(--p-ink-soft)]">{s.musteri}</span>
               <span className="text-[12px] text-[var(--p-ink-soft)]">{s.email ?? '—'}</span>
               <span className="tabular-nums text-[13px]">{formatPrice(s.tutar)}</span>
               <PBadge tone="warning">ödeme tamamlanmadı</PBadge>
               <span className="ml-auto text-[12px] text-[var(--p-muted)]">{tarihStr(s.tarih)}</span>
-            </div>
+            </Link>
           ))}
         </div>
       )}

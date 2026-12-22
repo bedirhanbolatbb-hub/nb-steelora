@@ -1,8 +1,10 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { sepetiDogrula } from './sepetDogrula'
+import { sepetiDogrula, type DogrulanmisSepet } from './sepetDogrula'
+import { kuponKodu } from './kuponKodu'
 import { kampanyalariYukle } from './yukle'
-import { sepetHesabi, kampanyaUygunMu, type HesapKampanyasi as HesapKampanyasiTipi, type HesapSonucu, type MusteriDurumu } from './hesap'
+import { sepetHesabi, kampanyaUygunMu, kurus, type HesapKampanyasi as HesapKampanyasiTipi, type HesapSonucu, type MusteriDurumu } from './hesap'
 import { kuponMesaji, type KuponDurumu } from './kuponMesaji'
+import { epostaDuzelt } from '@/lib/orders/siparisArama'
 
 /**
  * Sepet özetinin TEK kaynağı (Faz 17).
@@ -28,6 +30,13 @@ export async function sepetOzetiHesapla(
   kalemler: ReturnType<typeof sepetiDogrula> extends Promise<infer T> ? T extends { kalemler: infer K } ? K : never : never
   /** Bulunamayan / satışta olmayan ürünler (21 Kas 2026 · sepet eşitlemesi). */
   gecersizler: string[]
+  /** İstenen adedi stokta olmayan kalemler (22 Ara 2026). */
+  stokYetersiz: DogrulanmisSepet['stokYetersiz']
+  /**
+   * Misafir üye olursa bu sepette ne öder (22 Ara 2026) — yalnız üyelere özel,
+   * kodsuz bir kampanya bugünkü toplamı düşürüyorsa dolu. Ekran hesap yapmaz.
+   */
+  uyeTeklifi: { indirim: number; toplam: number } | null
   kodHatasi: string | null
   /** Kupon kutusunun durumu — ekranlar mesajı buradan basar (Faz 25). */
   kuponDurumu: KuponDurumu | null
@@ -42,7 +51,7 @@ export async function sepetOzetiHesapla(
   let kodHatasi: string | null = null
   const adaylar = [...otomatikler]
 
-  const temizKod = (params.kod ?? '').trim().toLocaleUpperCase('tr-TR')
+  const temizKod = kuponKodu(params.kod)
   let kisiselKuponId: string | null = null
   let kisiselKuponKampanyaId: string | null = null
 
@@ -59,7 +68,7 @@ export async function sepetOzetiHesapla(
       .select('id, code, is_active, starts_at, ends_at')
       // Faz 27: `ilike` joker kabul eder — `NB%` gibi bir önekle kod uzayı
       // daraltılarak yayınlanmamış kodlar keşfedilebiliyordu. Kod zaten
-      // toLocaleUpperCase ile normalize ediliyor, tam eşleşme yeterli.
+      // tek yazım kuralından (kuponKodu) geçiyor, tam eşleşme yeterli.
       .eq('code', temizKod)
       .maybeSingle()
 
@@ -79,6 +88,9 @@ export async function sepetOzetiHesapla(
       const kisisel = await kisiselKuponBul(supabase, temizKod, params.musteriEpostasi ?? null)
       if (kisisel.hata) {
         kodHatasi = kisisel.hata
+        // Süresi dolmuş ya da kullanılmış kupon: kutu kendini boşaltır.
+        if (kisisel.bitti) kuponDurumu = { tip: 'suresi_dolmus' }
+        else if (kisisel.epostaBekleniyor) kuponDurumu = { tip: 'eposta_bekleniyor' }
       } else if (kisisel.kampanya) {
         eslesen = kisisel.kampanya
         kisiselKuponId = kisisel.kuponId
@@ -113,6 +125,22 @@ export async function sepetOzetiHesapla(
     kargoTutari: params.kargoTutari ?? 0,
   })
 
+  // Üyelik teklifi (22 Ara 2026): aynı kalemler, aynı kampanyalar, yalnız
+  // müşteri "üye + ilk alışveriş" sayılarak bir kez daha hesaplanır — ek sorgu
+  // yok. Sepet çekmecesi ve ödeme adımı farkı TL olarak buradan basar; oranı
+  // ekranda çarpmak iki yerde iki hesap demek olurdu.
+  let uyeTeklifi: { indirim: number; toplam: number } | null = null
+  if (!params.musteri?.uyeMi && otomatikler.some((k) => k.sadeceUyelere)) {
+    const uyeOzeti = sepetHesabi({
+      kalemler: dogrulanmis.kalemler,
+      kampanyalar: adaylar,
+      musteri: { uyeMi: true, oncekiTeslimatVar: false },
+      kargoTutari: params.kargoTutari ?? 0,
+    })
+    const fark = kurus(ozet.toplam - uyeOzeti.toplam)
+    if (fark > 0) uyeTeklifi = { indirim: fark, toplam: uyeOzeti.toplam }
+  }
+
   // Kod bir kampanyaya bağlandıysa: kazandı mı, koşula mı takıldı, yoksa
   // daha avantajlı bir kampanya mı öne geçti? (Faz 25)
   if (eslesenKampanya) {
@@ -146,6 +174,8 @@ export async function sepetOzetiHesapla(
     ozet,
     kalemler: dogrulanmis.kalemler as any,
     gecersizler: dogrulanmis.gecersizler,
+    stokYetersiz: dogrulanmis.stokYetersiz,
+    uyeTeklifi,
     kodHatasi,
     kuponDurumu,
     kullanilanKampanyaId: ozet.uygulananlar[0]?.kampanyaId ?? null,
@@ -163,21 +193,30 @@ async function kisiselKuponBul(
   supabase: SupabaseClient,
   kod: string,
   eposta: string | null
-): Promise<{ kampanya: HesapKampanyasiTipi | null; kuponId: string | null; hata: string | null }> {
+): Promise<{
+  kampanya: HesapKampanyasiTipi | null
+  kuponId: string | null
+  hata: string | null
+  bitti?: boolean
+  epostaBekleniyor?: boolean
+}> {
   const { data, error } = await supabase
     .from('campaign_coupons')
-    .select('id, campaign_id, email, user_id, max_uses, used_count, expires_at, is_active')
+    .select('id, campaign_id, email, user_id, max_uses, used_count, starts_at, expires_at, is_active')
     // Faz 27: joker karakterle kupon kodu keşfini engellemek için tam eşleşme.
     .eq('code', kod)
     .maybeSingle()
 
   if (error || !data) return { kampanya: null, kuponId: null, hata: null }
-  if (!data.is_active) return { kampanya: null, kuponId: null, hata: 'Bu kupon artık geçerli değil' }
+  if (!data.is_active) return { kampanya: null, kuponId: null, hata: 'Bu kupon artık geçerli değil', bitti: true }
+  if (data.starts_at && new Date(data.starts_at) > new Date()) {
+    return { kampanya: null, kuponId: null, hata: 'Bu kod henüz kullanıma açılmadı.' }
+  }
   if (data.expires_at && new Date(data.expires_at) < new Date()) {
-    return { kampanya: null, kuponId: null, hata: 'Kuponun süresi dolmuş' }
+    return { kampanya: null, kuponId: null, hata: 'Kuponun süresi dolmuş', bitti: true }
   }
   if ((data.used_count ?? 0) >= (data.max_uses ?? 1)) {
-    return { kampanya: null, kuponId: null, hata: 'Bu kupon daha önce kullanılmış' }
+    return { kampanya: null, kuponId: null, hata: 'Bu kupon daha önce kullanılmış', bitti: true }
   }
   // Sahiplik: kupon kişiye özel; hangi adrese ait olduğu SÖYLENMEZ.
   //
@@ -186,10 +225,17 @@ async function kisiselKuponBul(
   // tanımlanmışsa) hiçbir kontrol çalışmıyor ve kişiye özel kupon HERKESE
   // açılıyordu. Artık kapalı başarısız: campaign_coupons tablosundaki bir
   // kupon kişiseldir, sahibi doğrulanmadan kullanılamaz.
-  const sahip = (data.email ?? '').trim().toLocaleLowerCase('tr-TR')
-  const veren = (eposta ?? '').trim().toLocaleLowerCase('tr-TR')
+  // 22 Ara 2026: tr-TR küçültme "I"yı "ı" yapıyor, "Irem@…" ile "irem@…" ayrı
+  // adres sayılıp müşteriye kendi kuponu kullandırılmıyordu.
+  const sahip = epostaDuzelt(data.email)
+  const veren = epostaDuzelt(eposta)
   if (!veren) {
-    return { kampanya: null, kuponId: null, hata: 'Kuponu kullanmak için e-posta adresinizi girin' }
+    return {
+      kampanya: null,
+      kuponId: null,
+      hata: kuponMesaji({ tip: 'eposta_bekleniyor' }),
+      epostaBekleniyor: true,
+    }
   }
   if (!sahip || sahip !== veren) {
     return { kampanya: null, kuponId: null, hata: 'Bu kupon başka bir hesaba tanımlı' }
@@ -233,6 +279,7 @@ export async function musteriDurumu(
 ): Promise<MusteriDurumu> {
   const uyeMi = Boolean(params.userId)
   let oncekiTeslimatVar = false
+  const kampanyaKullanimi: Record<string, number> = {}
 
   try {
     // "İlk alışveriş" ölçütü (6 Ara 2026'da sıkılaştırıldı): ödemesi alınmış
@@ -249,19 +296,24 @@ export async function musteriDurumu(
     const sipariste = () =>
       supabase
         .from('orders')
-        .select('id')
+        .select('id, applied_campaign_id')
         .not('status', 'in', '(pending,cancelled,refunded,failed)')
-        .limit(1)
+        .limit(200)
     const eposta = (params.eposta ?? '').trim()
     const epostaDeseni = eposta && !eposta.includes('*') ? eposta.replace(/[\\%_]/g, '\\$&') : null
     const sonuclar = await Promise.all([
       params.userId ? sipariste().eq('user_id', params.userId) : null,
       epostaDeseni ? sipariste().ilike('guest_email', epostaDeseni) : null,
     ])
-    oncekiTeslimatVar = sonuclar.some((r) => Boolean(r?.data?.length))
+    // Aynı sipariş iki sorguda da çıkabilir; kampanya sayılırken bir kez sayılır.
+    const siparisler = new Map(sonuclar.flatMap((r) => (r?.data ?? []).map((s) => [s.id, s.applied_campaign_id as string | null])))
+    oncekiTeslimatVar = siparisler.size > 0
+    for (const kampanya of siparisler.values()) {
+      if (kampanya) kampanyaKullanimi[kampanya] = (kampanyaKullanimi[kampanya] ?? 0) + 1
+    }
   } catch {
     // Sorgu başarısızsa müşteri lehine davran: ilk alışveriş sayılır.
   }
 
-  return { uyeMi, oncekiTeslimatVar }
+  return { uyeMi, oncekiTeslimatVar, kampanyaKullanimi }
 }

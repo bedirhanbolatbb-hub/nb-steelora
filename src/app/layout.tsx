@@ -1,9 +1,14 @@
 import type { Metadata } from 'next'
 import { Playfair_Display, Inter } from 'next/font/google'
 import './globals.css'
+// Yazı tiplerinden sonra gelmeli (dosyanın başındaki açıklama).
+import '@/fonts/turkce-harfler.css'
+import { ACILIS_BEKCISI } from '@/lib/izleme/acilisBekcisi'
+import { ERKEN_DOKUNUS } from '@/lib/ui/erkenDokunus'
 import { ANA_SAYFA_ACIKLAMASI, ANA_SAYFA_BASLIGI } from '@/lib/seo'
 
-// latin-ext olmadan ğ/ş/ı/İ gibi karakterler fallback fonta düşer.
+// latin-ext olmadan Türkçe dışı harfler (č, ő…) yedek yazı tipine düşer;
+// ğ ş İ ₺ 22 Ara 2026'dan beri küçük Türkçe dosyadan gelir (src/fonts).
 const display = Playfair_Display({
   subsets: ['latin', 'latin-ext'],
   weight: ['600', '700'],
@@ -37,10 +42,16 @@ export const metadata: Metadata = {
     template: '%s | NB Steelora',
   },
   description: ANA_SAYFA_ACIKLAMASI,
-  keywords: ['takı', 'kolye', 'küpe', 'yüzük', 'bileklik', 'premium takı', 'NB Steelora'],
   authors: [{ name: 'NB Steelora' }],
   creator: 'NB Steelora',
   metadataBase: new URL('https://www.nbsteelora.com'),
+  // apple-touch-icon sabit adreste durur: iOS ve bağlantı önizlemeleri onu
+  // etikete bakmadan da ister. `icons` yazılınca Next icon.tsx'i kendisi
+  // eklemez, bu yüzden o da burada; favicon.ico her durumda eklenir.
+  icons: {
+    icon: { url: '/icon', type: 'image/png', sizes: '96x96' },
+    apple: '/apple-touch-icon.png',
+  },
   openGraph: {
     type: 'website',
     locale: 'tr_TR',
@@ -57,7 +68,16 @@ export const metadata: Metadata = {
   robots: {
     index: true,
     follow: true,
+    // Google Görseller ve Keşfet'te küçük kare yerine büyük fotoğraf (22 Ara 2026).
+    'max-image-preview': 'large',
   },
+  /**
+   * iPhone metindeki telefon, tarih ve adresi kendiliğinden bağlantıya
+   * çeviriyor; React sayfayı devralmadan önce olursa sunucudan gelen gövde
+   * atılıp baştan kuruluyor (#418). `tel:` bağlantıları bundan etkilenmez
+   * (22 Ara 2026).
+   */
+  formatDetection: { telephone: false, date: false, address: false, email: false },
   /**
    * Search Console doğrulaması (15 Eyl 2026).
    *
@@ -81,6 +101,10 @@ export default function RootLayout({
 }) {
   return (
     <html lang="tr" className={`h-full antialiased ${display.variable} ${sans.variable}`}>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: ACILIS_BEKCISI }} />
+        <script dangerouslySetInnerHTML={{ __html: ERKEN_DOKUNUS }} />
+      </head>
       <body className="min-h-full flex flex-col">{children}</body>
     </html>
   )

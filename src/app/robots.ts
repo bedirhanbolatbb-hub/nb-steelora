@@ -19,6 +19,15 @@ const DUSUK_DEGERLI = [
   'SeekportBot',
 ]
 
+/**
+ * Süzgeç ve sıralama adresleri (22 Ara 2026): aynı ürünlerin başka sırası ya da
+ * kesiti; her biri istek başına sunucuda üretiliyor. Sayfalama (?sayfa=) ve
+ * takı biçimi (?tip=) taranmaya devam eder; ürünlerin hepsine kategori
+ * sayfalarından ulaşılıyor. `donus`: her ürün sayfası /kayit?donus=… bağlantısı
+ * basıyor; dizin dışı ve önbelleksiz ~400 adres. /kayit'in kendisi açık.
+ */
+const SUZGECLER = ['siralama', 'min_fiyat', 'max_fiyat', 'renk', 'malzeme', 'donus'].map((p) => `/*?*${p}=`)
+
 export default function robots(): MetadataRoute.Robots {
   return {
     rules: [
@@ -26,7 +35,8 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: '*',
         allow: '/',
-        disallow: ['/admin/', '/panel/', '/api/'],
+        // /onbellek/: süzgeçsiz listenin iç adresi (next.config.ts rewrites).
+        disallow: ['/admin/', '/panel/', '/api/', '/onbellek/', ...SUZGECLER],
       },
     ],
     sitemap: 'https://www.nbsteelora.com/sitemap.xml',

@@ -2,11 +2,15 @@ import Link from 'next/link'
 import Image from 'next/image'
 import { isRemoteMedia } from '@/lib/images'
 import { createServiceClient } from '@/lib/supabase/service'
+import { okunmusOlmali } from '@/lib/panel/veri'
 import { formatPrice } from '@/lib/utils'
 import { ORDER_STATUS, PBadge, PCard, type BadgeTone, PSayfaNotu } from './_components/ui'
 import DataTable from './_components/DataTable'
 import Sparkline from './_components/Sparkline'
 import { basarisizSayisi } from '@/lib/trendyol/stokKuyrugu'
+import { satisMi } from '@/lib/analytics/kampanyaRaporu'
+import { bekleyenIsler } from '@/lib/orders/bekleyenIsler'
+import { havaleMi, type SiparisMetadata } from '@/lib/orders/siparisTipi'
 
 // Gösterge paneli her ziyarette taze veri okur.
 export const dynamic = 'force-dynamic'
@@ -23,6 +27,8 @@ type OrderRow = {
   created_at: string
   guest_email: string | null
   shipping_address: { full_name?: string } | null
+  payment_refunded_at?: string | null
+  metadata?: SiparisMetadata | null
 }
 
 function istanbulDayStart(now: Date): number {
@@ -32,10 +38,8 @@ function istanbulDayStart(now: Date): number {
 }
 
 function metricsFor(orders: OrderRow[], fromMs: number) {
-  // Ciro ve adet iptaller hariç hesaplanır.
-  const kesit = orders.filter(
-    (o) => o.status !== 'cancelled' && new Date(o.created_at).getTime() >= fromMs
-  )
+  // Ciro ve adet yalnız ödemesi alınmış, iade edilmemiş siparişler (satisMi).
+  const kesit = orders.filter((o) => satisMi(o) && new Date(o.created_at).getTime() >= fromMs)
   const ciro = kesit.reduce((sum, o) => sum + Number(o.total || 0), 0)
   return { ciro, adet: kesit.length, ortalama: kesit.length ? ciro / kesit.length : 0 }
 }
@@ -56,10 +60,11 @@ export default async function PanelDashboard() {
     hazirlanacakRes,
     kargoyaRes,
     talepRes,
+    isler,
   ] = await Promise.all([
     supabase
       .from('orders')
-      .select('id, order_number, total, status, created_at, guest_email, shipping_address')
+      .select('id, order_number, total, status, created_at, guest_email, shipping_address, payment_refunded_at, metadata')
       .gte('created_at', new Date(otuzGunOnce).toISOString()),
     supabase
       .from('orders')
@@ -87,8 +92,16 @@ export default async function PanelDashboard() {
     // Yapılacaklar bloğu (Faz 15): ödemesi alınmış / kargo bekleyen / açık talep
     supabase.from('orders').select('id', { count: 'exact', head: true }).eq('status', 'paid'),
     supabase.from('orders').select('id', { count: 'exact', head: true }).eq('status', 'preparing'),
-    supabase.from('order_requests').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
+    // Karar bekleyen talepler + ürünü teslim alınmış, parası gönderilmemiş iadeler.
+    supabase
+      .from('order_requests')
+      .select('id', { count: 'exact', head: true })
+      .in('status', ['pending', 'inspecting']),
+    // Kendiliğinden ilerlemeyen işler (22 Ara 2026) — sabah raporuyla aynı liste.
+    bekleyenIsler(supabase, now).catch(() => null),
   ])
+
+  okunmusOlmali(ordersRes, sonBesRes, yorumRes, stokRes, stokListRes, syncRes, hazirlanacakRes, kargoyaRes, talepRes)
 
   const hazirlanacak = hazirlanacakRes.count ?? 0
   // Trendyol'a yazılamayan stok kalemleri (Faz 16B).
@@ -98,7 +111,7 @@ export default async function PanelDashboard() {
 
   const orders = (ordersRes.data || []) as OrderRow[]
   const sonBes = (sonBesRes.data || []) as OrderRow[]
-  const bekleyenSiparis = orders.filter((o) => o.status === 'pending').length
+  const bekleyenHavale = orders.filter((o) => o.status === 'pending' && havaleMi(o)).length
   const onayBekleyenYorum = yorumRes.count ?? 0
   const sonAdet = stokRes.count ?? 0
 
@@ -106,12 +119,12 @@ export default async function PanelDashboard() {
   const yediGun = metricsFor(orders, bugunBasi - 6 * GUN_MS)
   const otuzGun = metricsFor(orders, otuzGunOnce)
 
-  // 30 günlük günlük ciro serisi (iptaller hariç), eski→yeni.
+  // 30 günlük günlük ciro serisi (yalnız satışlar), eski→yeni.
   const seri = Array.from({ length: 30 }, (_, i) => {
     const gunBasi = otuzGunOnce + i * GUN_MS
     return orders
       .filter((o) => {
-        if (o.status === 'cancelled') return false
+        if (!satisMi(o)) return false
         const t = new Date(o.created_at).getTime()
         return t >= gunBasi && t < gunBasi + GUN_MS
       })
@@ -127,14 +140,17 @@ export default async function PanelDashboard() {
     syncYasDk == null ? '' : syncYasDk < 60 ? `${syncYasDk} dk önce` : syncYasDk < 2880 ? `${Math.round(syncYasDk / 60)} sa önce` : `${Math.round(syncYasDk / 1440)} gün önce`
 
   // Bugünün ziyaret ölçümü (Faz 12) — Analiz modülüyle aynı anonim katmandan.
-  const bugunBas = new Date()
-  bugunBas.setHours(0, 0, 0, 0)
+  // Gün İstanbul'a göre başlar (22 Ara 2026): setHours sunucunun UTC gününü
+  // alıyor, gece yarısından sonra dünün son üç saati "bugün" sayılıyordu.
   const { data: bugunOlaylar } = await supabase
     .from('analytics_events')
     .select('event, session_id')
-    .gte('occurred_at', bugunBas.toISOString())
+    .gte('occurred_at', new Date(bugunBasi).toISOString())
     .limit(20000)
-  const bugunOturum = new Set((bugunOlaylar || []).map((o: any) => o.session_id)).size
+  // Satın alma satırının oturumu 'order:…' — bir ziyaretçi değildir.
+  const bugunOturum = new Set(
+    (bugunOlaylar || []).map((o: any) => String(o.session_id)).filter((s: string) => !s.startsWith('order:'))
+  ).size
   const bugunSiparis = (bugunOlaylar || []).filter((o: any) => o.event === 'purchase').length
   const bugunDonusum = bugunOturum ? Math.round((bugunSiparis / bugunOturum) * 1000) / 10 : 0
 
@@ -148,10 +164,27 @@ export default async function PanelDashboard() {
    * Yapılacaklar: rakam 0 ise satır sakin (yeşil) görünür, 0'dan büyükse
    * dikkat çeker. Her satır ilgili filtrelenmiş listeye gider.
    */
-  const yapilacaklar = [
+  /** Elle yapılacak iş: satır ilk siparişe götürür; o bitince sıradaki gelir. */
+  const isSatiri = (etiket: string, liste: { id: string }[] | undefined, yedek: string) => ({
+    href: liste?.length ? `/panel/siparisler/${liste[0].id}` : yedek,
+    etiket,
+    // Liste okunamadıysa "0" yazmak iş yok demek olurdu.
+    deger: liste ? liste.length : '?',
+  })
+  const geriGidecek = (isler?.geriGonderilecek ?? []).reduce((t, i) => t + i.tutar, 0)
+  const yapilacaklar: { href: string; etiket: string; deger: number | string }[] = [
     { href: '/panel/siparisler?durum=paid', etiket: 'Ödemesi alınmış — hazırlanacak', deger: hazirlanacak },
     { href: '/panel/siparisler?durum=preparing', etiket: 'Kargoya verilecek sipariş', deger: kargoyaVerilecek },
-    { href: '/panel/siparisler#talepler', etiket: 'Bekleyen iptal/iade talebi', deger: acikTalep },
+    { href: '/panel/siparisler?tab=talepler', etiket: 'Bekleyen iptal/iade talebi', deger: acikTalep },
+    isSatiri(
+      `Geri gönderilecek havale${geriGidecek > 0 ? ` · ${formatPrice(geriGidecek)}` : ''}`,
+      isler?.geriGonderilecek,
+      '/panel/siparisler?tab=talepler'
+    ),
+    isSatiri('Süresi geçen havale', isler?.gecikenHavale, '/panel/siparisler?durum=pending'),
+    isSatiri('Ödendi, süresinde kargolanmadı', isler?.kargolanmayan, '/panel/siparisler?durum=preparing'),
+    isSatiri('Kargo sorunu olan paket', isler?.sorunluGonderi, '/panel/siparisler?durum=shipped'),
+    isSatiri('Bir haftadan uzun yolda', isler?.uzunYolda, '/panel/siparisler?durum=shipped'),
     { href: '/panel/yorumlar', etiket: 'Onay bekleyen yorum', deger: onayBekleyenYorum },
     { href: '/panel/stok-senkron', etiket: "Trendyol'a yazılamayan stok", deger: stokYazilamayan },
   ]
@@ -159,8 +192,8 @@ export default async function PanelDashboard() {
   const dikkat = [
     { href: '/panel/analiz', etiket: 'Bugün ziyaretçi', deger: bugunOturum, ek: `dönüşüm %${bugunDonusum}` },
     { href: '/panel/yorumlar', etiket: 'Onay bekleyen yorum', deger: onayBekleyenYorum },
-    { href: '/panel/siparisler', etiket: 'Bekleyen sipariş', deger: bekleyenSiparis },
-    { href: '/panel/urunler', etiket: 'Son 1 adet ürün', deger: sonAdet },
+    { href: '/panel/siparisler?durum=pending', etiket: 'Havale bekleyen sipariş', deger: bekleyenHavale },
+    { href: '/panel/urunler?stok=1', etiket: 'Son 1 adet ürün', deger: sonAdet },
   ]
 
   return (
@@ -255,7 +288,7 @@ export default async function PanelDashboard() {
         <PCard
           title="Stok riski — son 1 adet"
           action={
-            <Link prefetch={false} href="/panel/urunler" className="text-[12px] text-[var(--p-accent-deep)] hover:underline">
+            <Link prefetch={false} href="/panel/urunler?stok=1" className="text-[12px] text-[var(--p-accent-deep)] hover:underline">
               Tümü ({sonAdet})
             </Link>
           }
@@ -353,7 +386,11 @@ export default async function PanelDashboard() {
               id: o.id,
               sort: { tutar: Number(o.total || 0), tarih: o.created_at },
               cells: {
-                no: <span className="font-medium">{o.order_number ?? '—'}</span>,
+                no: (
+                  <Link prefetch={false} href={`/panel/siparisler/${o.id}`} className="font-medium underline underline-offset-2">
+                    {o.order_number ?? '—'}
+                  </Link>
+                ),
                 musteri: (
                   <span className="text-[var(--p-ink-soft)]">
                     {o.shipping_address?.full_name || o.guest_email || '—'}

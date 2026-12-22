@@ -22,6 +22,7 @@
  */
 import { createServiceClient } from '@/lib/supabase/service'
 import { testSiparisNumarasi } from '@/lib/emails/musteriMaili'
+import { havaleMi, odemeZamani, type SiparisSatiri } from '@/lib/orders/siparisTipi'
 import type { TrendyolPaket, TrendyolSatir } from './taslak'
 
 export const SITE_FATURA_BASLANGIC = Date.parse('2026-12-01T00:00:00+03:00')
@@ -60,6 +61,26 @@ export function siteKesilebilir(o: Pick<SiteSiparisi, 'status' | 'payment_refund
 export function eArsivKaydi(o: Pick<SiteSiparisi, 'metadata'>): { durum?: string; belge?: string } | null {
   const k = (o.metadata as Record<string, unknown> | null)?.e_arsiv
   return k && typeof k === 'object' ? (k as { durum?: string; belge?: string }) : null
+}
+
+const GUN = new Intl.DateTimeFormat('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Istanbul' })
+
+/**
+ * İnternetten yapılan satışın faturasında istenen bilgiler (22 Ara 2026): satışın
+ * internetten yapıldığı, web adresi, ödemenin şekli ve tarihi. Ödeme tarihi
+ * kayıtta yoksa yazılmaz.
+ */
+export function satisNotu(o: Pick<SiteSiparisi, 'status' | 'created_at' | 'metadata'>): string {
+  const siparis = o as Pick<SiparisSatiri, 'status' | 'created_at' | 'metadata'>
+  const odeme = odemeZamani(siparis)
+  return [
+    'Bu satış internet üzerinden yapılmıştır.',
+    'Web adresi: www.nbsteelora.com.',
+    `Ödeme şekli: ${havaleMi(siparis) ? 'havale/EFT' : 'kredi/banka kartı (Tosla)'}.`,
+    odeme && `Ödeme tarihi: ${GUN.format(odeme)}.`,
+  ]
+    .filter(Boolean)
+    .join(' ')
 }
 
 export function sitePaketi(o: SiteSiparisi): { tamam: true; paket: TrendyolPaket } | { tamam: false; neden: string } {
@@ -126,6 +147,7 @@ export function sitePaketi(o: SiteSiparisi): { tamam: true; paket: TrendyolPaket
         taxOffice: kurumsal ? metin(f!.vergiDairesi) : undefined,
       },
       lines,
+      satisNotu: satisNotu(o),
     },
   }
 }

@@ -1,11 +1,14 @@
 'use client'
 
-import { useRouter, usePathname, useSearchParams } from 'next/navigation'
+import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import type { FiyatKovasi } from '@/lib/catalog/fiyatKovalari'
-import { useCallback, useEffect, useState, Suspense } from 'react'
+import { useCallback, useEffect, useId, useOptimistic, useRef, useState, useTransition } from 'react'
 import { Check, ChevronLeft, ChevronRight, SlidersHorizontal, X } from 'lucide-react'
 import ProductCardV2 from './ProductCardV2'
+import { useKatmanKlavyesi } from '@/hooks/useKatmanKlavyesi'
+import { MALZEME_SUZGECI } from '@/lib/catalog/material'
+import { RENK_SUZGECI } from '@/lib/catalog/renk'
+import type { ListeParametreleri, SuzgecSecenegi, listeKur } from '@/lib/catalog/listing'
 import { kaydirmaKilidi } from '@/lib/ui/kaydirmaKilidi'
 import type { Product } from '@/types'
 
@@ -16,28 +19,27 @@ const SIRALAMA_SECENEKLERI = [
   { value: 'fiyat-azalan', label: 'Fiyat: yüksekten düşüğe' },
 ]
 
-// Faz 11A: sabit kovalar KALDIRILDI — dördün üçü hiç sonuç vermiyordu.
-// Aralıklar artık listedeki gerçek fiyatlardan sunucuda türetilip geliyor.
+/** Hepsini kaldıran seçim; sıralama müşterinin kalır. */
+const TEMIZ: ListeParametreleri = { kategori: '', tip: '', malzeme: '', renk: '', min_fiyat: '', max_fiyat: '' }
+
+/**
+ * Süzgeçsiz sayfa önbellekten, süzgeçli sayfa istek anında gelir (next.config.ts):
+ * iki ayrı sayfa dosyası olduğu için ilk seçimde bu bileşen yeniden kurulur.
+ * Seçim sırasında açık pencere ve basılan seçenek yeni kuruluma buradan geçer,
+ * okununca silinir (geri tuşuyla dönülen sayfada pencere açılmasın).
+ */
+let aktarilan: { pencere: boolean; secenek: string | null } | null = null
 
 interface ProductsClientProps {
-  /** Gruplanmış kartlar: kapak ürünü + gruptaki diğer üye sayısı */
-  cards: { product: Product; optionCount: number }[]
-  total: number
-  categories: string[]
-  /** Sunucuda gerçek fiyatlardan türetilmiş aralıklar (Faz 11A). */
-  fiyatAraliklari: FiyatKovasi[]
-  /** Listede gerçekten bulunan malzemeler (24 Kas 2026); boşsa süzgeç basılmaz. */
-  malzemeler?: { value: string; label: string }[]
-  /** Listede gerçekten bulunan renk grupları (24 Kas 2026); boşsa süzgeç basılmaz. */
-  renkler?: { value: string; label: string }[]
-  currentPage: number
-  perPage: number
-  currentParams: Record<string, string>
+  /** Sayfanın sorgusuz adresi. Tarayıcıdan okunmaz: sunucuda çevrilmiş adres (/onbellek/…) görünürdü. */
+  yol: string
+  /** Kartlar, süzgeç seçenekleri ve sayılar (lib/catalog/listing). */
+  liste: ReturnType<typeof listeKur>
+  /** Adresteki süzgeçler; kategori sayfasında kategori yolun parçasıdır, burada yoktur. */
+  parametreler: ListeParametreleri
   title?: string
   /** Kategori tanıtım cümlesi (site_content'ten; boşsa basılmaz) */
   tanitim?: string
-  /** Liste üstünde gösterilen daraltma çipleri (ör. Bileklik sayfasında Halhal) */
-  chips?: { value: string; label: string }[]
   /**
    * Başlık altındaki kısa site içi bağlantılar (21 Ara 2026): üst kategoriden
    * malzeme sayfasına, malzeme sayfasından üst kategoriye ve rehbere.
@@ -73,235 +75,212 @@ function sayfaListesi(toplam: number, su: number): (number | 'bosluk')[] {
 
 /** Süzgeç satırı — seçili hâl sitenin her yerinde aynı: mürekkep + onay imi. */
 function Secenek({
+  kimlik,
   secili,
   onClick,
+  adet,
   children,
 }: {
+  kimlik: string
   secili: boolean
   onClick: () => void
+  adet?: number
   children: React.ReactNode
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
+      data-secenek={kimlik}
       aria-pressed={secili}
       className={`flex min-h-[44px] w-full items-center justify-between gap-3 text-left font-body text-[15px] transition-colors lg:min-h-[36px] lg:text-[14px] ${
         secili ? 'font-medium text-ink' : 'text-ink-soft hover:text-ink'
       }`}
     >
-      <span>{children}</span>
+      <span>
+        {children}
+        {adet !== undefined && <span className="text-[13px] font-normal text-muted"> ({adet})</span>}
+      </span>
       {secili && <Check size={16} strokeWidth={1.75} className="shrink-0 text-ink" aria-hidden />}
     </button>
   )
 }
 
-const SUZGEC_BASLIGI = 'mb-1 font-body text-[12px] font-semibold uppercase tracking-[0.1em] text-ink'
+/** Süzgecin bir bölümü: "Tümü" + seçenekler, yanında kalan kart sayısı. */
+function Bolum<S extends SuzgecSecenegi>({
+  baslik,
+  secenekler,
+  secili,
+  sec,
+}: {
+  baslik: string
+  secenekler: S[]
+  secili: string
+  sec: (secenek: S | null) => void
+}) {
+  const baslikId = useId()
+  if (secenekler.length === 0) return null
+  return (
+    <div role="group" aria-labelledby={baslikId}>
+      <p id={baslikId} className="mb-1 font-body text-[12px] font-semibold uppercase tracking-[0.1em] text-ink">
+        {baslik}
+      </p>
+      <Secenek kimlik={`${baslik}:`} secili={!secili} onClick={() => sec(null)}>
+        Tümü
+      </Secenek>
+      {secenekler.map((s) => (
+        <Secenek
+          key={s.value}
+          kimlik={`${baslik}:${s.value}`}
+          secili={secili === s.value}
+          adet={s.adet}
+          onClick={() => sec(s)}
+        >
+          {s.label}
+        </Secenek>
+      ))}
+    </div>
+  )
+}
 
-function ProductsInner({
-  cards,
-  total,
-  categories,
-  fiyatAraliklari,
-  malzemeler = [],
-  renkler = [],
-  currentPage,
-  perPage,
-  currentParams,
+export default function ProductsClient({
+  yol,
+  liste,
+  parametreler,
   title = 'Tüm Ürünler',
   tanitim,
-  chips,
   baglantilar,
   ustSerit,
 }: ProductsClientProps) {
   const router = useRouter()
-  const pathname = usePathname()
-  const sp = useSearchParams()
-  const [filtersOpen, setFiltersOpen] = useState(false)
-  // Süzgeç sayfası açıkken arkadaki liste kaymaz (ortak yardımcı).
+  const { total, totalPages, sayfa: currentPage } = liste
+  const cards = liste.cards as unknown as { product: Product; optionCount: number }[]
+
+  const [filtersOpen, setFiltersOpen] = useState(() => aktarilan?.pencere ?? false)
+  const [acikGeldi, setAcikGeldi] = useState(filtersOpen)
+  const suzgecRef = useRef<HTMLDivElement>(null)
+  const kokRef = useRef<HTMLDivElement>(null)
+  // Basılan seçenek odaktan okunmaz: Safari dokunulan düğmeye odak vermez.
+  const basilan = useRef<string | null>(null)
+  const suzgeciKapat = useCallback(() => {
+    // Yanıt gelmeden kapatıldıysa pencere yeni kurulumda yeniden açılmasın.
+    if (aktarilan) aktarilan.pencere = false
+    setFiltersOpen(false)
+    setAcikGeldi(false)
+  }, [])
+  // Süzgeç sayfası açıkken arkadaki liste kaymaz; Escape ve geri tuşu kapatır,
+  // odak pencerede kalır (menü, arama ve sepetle aynı kanca).
   useEffect(() => kaydirmaKilidi(filtersOpen), [filtersOpen])
+  useKatmanKlavyesi(filtersOpen, suzgeciKapat, suzgecRef, { ilkOdak: !acikGeldi, gecmis: !acikGeldi })
+  useEffect(() => {
+    const secenek = aktarilan?.secenek
+    aktarilan = null
+    if (!secenek || document.activeElement !== document.body) return
+    const kap = suzgecRef.current ?? kokRef.current
+    const el = [...(kap?.querySelectorAll<HTMLElement>('[data-secenek]') ?? [])].find(
+      (oge) => oge.dataset.secenek === secenek && oge.offsetParent !== null
+    )
+    el?.focus({ preventScroll: true })
+    // Yeni kurulan pencere ve çip sırası baştan başlar; seçim görünür yere gelir.
+    // Masaüstü sütunu sayfayla birlikte kaydığı için orada sayfa yerinde bırakılır.
+    if (el && !el.closest('aside')) el.scrollIntoView({ block: 'nearest', inline: 'center' })
+  }, [parametreler])
 
-  const updateParams = useCallback(
-    (updates: Record<string, string>) => {
-      const params = new URLSearchParams(sp.toString())
-      Object.entries(updates).forEach(([key, value]) => {
-        if (value) {
-          params.set(key, value)
-        } else {
-          params.delete(key)
-        }
-      })
-      params.delete('sayfa')
-      const sorgu = params.toString()
-      router.push(sorgu ? `${pathname}?${sorgu}` : pathname)
-    },
-    [sp, pathname, router]
-  )
+  // 22 Ara 2026: seçim yanıt gelene kadar (yavaş ağda 1–2 sn) işaretlenmiyor,
+  // müşteri bastığını anlamıyordu. Artık hemen işaretlenir, liste soluklaşır;
+  // ard arda yapılan seçimler de birbirini ezmez.
+  const [secili, seciliYap] = useOptimistic(parametreler)
+  const [bekliyor, gecis] = useTransition()
 
-  const totalPages = Math.ceil(total / perPage)
+  /** Seçimlerin adresi; boş değer yazılmaz. */
+  const adres = (p: ListeParametreleri) => {
+    const sorgu = new URLSearchParams(Object.entries(p).filter(([, deger]) => deger)).toString()
+    return sorgu ? `${yol}?${sorgu}` : yol
+  }
 
-  // Listenin üstündeki aktif filtre çipleri. Yeni filtre eklemez; yalnız
-  // hâlihazırda uygulanmış olanları görünür ve tek tek kaldırılabilir yapar.
-  //
-  // Kaynak ADRES ÇUBUĞUDUR (currentParams değil): kategori sayfasında kategori
-  // yolun parçasıdır, sorgu parametresi değildir — orada kaldırılabilir bir çip
-  // olarak göstermek işlemeyen bir düğme demek olurdu.
-  const qsKategori = sp.get('kategori') || ''
-  const qsTip = sp.get('tip') || ''
-  const qsMin = sp.get('min_fiyat') || ''
-  const qsMax = sp.get('max_fiyat') || ''
-  const qsMalzeme = sp.get('malzeme') || ''
-  const qsRenk = sp.get('renk') || ''
+  const updateParams = (degisen: ListeParametreleri) => {
+    const yeni = { ...secili, ...degisen, sayfa: '' }
+    aktarilan = { pencere: filtersOpen, secenek: basilan.current }
+    // Pencerenin geçmiş kaydı artık seçimin kaydıdır: işareti kalırsa yanıt
+    // gelmeden kapatılan pencere geri gidip seçimi iptal ediyordu (22 Ara 2026).
+    if (filtersOpen) window.history.replaceState({ ...window.history.state, nbKatman: null }, '')
+    gecis(() => {
+      seciliYap(yeni)
+      // Süzgeç sayfası açılırken geçmişe bir kayıt eklenir; içindeki seçimler
+      // onun yerine geçer. Geri tuşu bütün seçimi tek adımda geri alır.
+      if (filtersOpen) router.replace(adres(yeni))
+      else router.push(adres(yeni))
+    })
+  }
 
-  const priceLabel = (() => {
-    if (qsMin && qsMax) return `${qsMin}–${qsMax} ₺`
-    if (qsMin) return `${qsMin} ₺ üzeri`
-    if (qsMax) return `${qsMax} ₺ altı`
-    return ''
-  })()
+  const fiyatSecimi = secili.min_fiyat || secili.max_fiyat ? `${secili.min_fiyat ?? ''}-${secili.max_fiyat ?? ''}` : ''
+  const fiyatEtiketi =
+    secili.min_fiyat && secili.max_fiyat
+      ? `₺${secili.min_fiyat}–${secili.max_fiyat}`
+      : secili.min_fiyat
+      ? `₺${secili.min_fiyat} ve üzeri`
+      : `₺${secili.max_fiyat} altı`
 
-  const activeChips: { key: string; label: string; clear: Record<string, string> }[] = [
-    ...(qsKategori ? [{ key: 'kategori', label: qsKategori, clear: { kategori: '' } }] : []),
-    ...(qsTip
-      ? [
-          {
-            key: 'tip',
-            label: chips?.find((c) => c.value === qsTip)?.label ?? qsTip,
-            clear: { tip: '' },
-          },
-        ]
-      : []),
-    ...(qsMalzeme
-      ? [
-          {
-            key: 'malzeme',
-            label: malzemeler.find((m) => m.value === qsMalzeme)?.label ?? qsMalzeme,
-            clear: { malzeme: '' },
-          },
-        ]
-      : []),
-    // Renk çipi yalnız seçenek gerçekten varsa basılır: renk verisi yokken
-    // adreste kalan eski bir parametre listeyi süzmez, çipi de olmamalı.
-    ...(qsRenk && renkler.some((r) => r.value === qsRenk)
-      ? [
-          {
-            key: 'renk',
-            label: renkler.find((r) => r.value === qsRenk)?.label ?? qsRenk,
-            clear: { renk: '' },
-          },
-        ]
-      : []),
-    ...(priceLabel
-      ? [{ key: 'fiyat', label: priceLabel, clear: { min_fiyat: '', max_fiyat: '' } }]
-      : []),
+  // Listenin üstündeki aktif süzgeçler; her biri tek tek kaldırılabilir. Adres
+  // elle yazılıp bilinmeyen bir değer verdiyse liste süzülmez, çipi de olmaz.
+  const adaylar: { label?: string; kaldir: ListeParametreleri }[] = [
+    { label: secili.kategori, kaldir: { kategori: '' } },
+    { label: liste.cipler.find((c) => c.value === secili.tip)?.label, kaldir: { tip: '' } },
+    { label: MALZEME_SUZGECI.find((m) => m.value === secili.malzeme)?.label, kaldir: { malzeme: '' } },
+    { label: RENK_SUZGECI.find((r) => r.value === secili.renk)?.label, kaldir: { renk: '' } },
+    { label: fiyatSecimi && fiyatEtiketi, kaldir: { min_fiyat: '', max_fiyat: '' } },
   ]
+  const activeChips = adaylar.filter((c) => c.label)
+  // Ayırt edici seçeneği olmayan listede (halhal, göbek piercing) süzgeç boş açılıyordu.
+  const suzgecVar = [liste.kategoriler, liste.malzemeler, liste.renkler, liste.fiyatlar].some((l) => l.length > 0)
 
   // Aynı filtre bloğu hem masaüstü kenar çubuğunda hem mobil sayfada kullanılır.
-  // Kategori sayfasında tek kategori gelir: seçilecek bir şey olmadığı için
-  // o bölüm basılmaz (eskiden hiçbir şey yapmayan "Tümü" satırı duruyordu).
   const filterPanel = (
     <div className="space-y-6">
-      {categories.length > 1 && (
-        <div>
-          <h3 className={SUZGEC_BASLIGI}>Kategori</h3>
-          <Secenek secili={!currentParams.kategori} onClick={() => updateParams({ kategori: '' })}>
-            Tümü
-          </Secenek>
-          {categories.map((cat) => (
-            <Secenek
-              key={cat}
-              secili={currentParams.kategori === cat}
-              onClick={() => updateParams({ kategori: cat })}
-            >
-              {cat}
-            </Secenek>
-          ))}
-        </div>
-      )}
-
-      {/* Malzeme (24 Kas 2026): yalnız listede gerçekten bulunanlar. */}
-      {malzemeler.length > 0 && (
-        <div>
-          <h3 className={SUZGEC_BASLIGI}>Malzeme</h3>
-          <Secenek secili={!currentParams.malzeme} onClick={() => updateParams({ malzeme: '' })}>
-            Tümü
-          </Secenek>
-          {malzemeler.map((m) => (
-            <Secenek
-              key={m.value}
-              secili={currentParams.malzeme === m.value}
-              onClick={() => updateParams({ malzeme: m.value })}
-            >
-              {m.label}
-            </Secenek>
-          ))}
-        </div>
-      )}
-
-      {/* Renk (24 Kas 2026): Trendyol'un renk bilgisinden; yalnız listede
-          gerçekten bulunan gruplar. "Altın rengi" malzeme değil renktir. */}
-      {renkler.length > 0 && (
-        <div>
-          <h3 className={SUZGEC_BASLIGI}>Renk</h3>
-          <Secenek secili={!currentParams.renk} onClick={() => updateParams({ renk: '' })}>
-            Tümü
-          </Secenek>
-          {renkler.map((r) => (
-            <Secenek
-              key={r.value}
-              secili={currentParams.renk === r.value}
-              onClick={() => updateParams({ renk: r.value })}
-            >
-              {r.label}
-            </Secenek>
-          ))}
-        </div>
-      )}
-
-      {/* Fiyat aralığı — kovalar GÖSTERİLEN fiyattan türer (Faz 11A-FIX · F5).
-          Kampanya varken liste fiyatından türeyen kovalar kartta yazan rakamla
-          uyuşmuyordu; sınırlar sunucuda liste fiyatına geri çevriliyor. */}
-      {fiyatAraliklari.length > 1 && (
-        <div>
-          <h3 className={SUZGEC_BASLIGI}>Fiyat</h3>
-          {fiyatAraliklari.map((range) => (
-            <Secenek
-              key={range.label}
-              secili={
-                (currentParams.min_fiyat || '') === range.min &&
-                (currentParams.max_fiyat || '') === range.max
-              }
-              onClick={() => updateParams({ min_fiyat: range.min, max_fiyat: range.max })}
-            >
-              {range.label}
-            </Secenek>
-          ))}
-        </div>
-      )}
-
-      {/* Faz 11A-FIX (F5): "Sadece stokta olanlar" kutusu KALDIRILDI.
-          Stok sıfıra düşen ürünü senkron zaten pasife çekiyor; kutu her zaman
-          aynı listeyi veriyordu — müşteriye iş çıkarıp hiçbir şey değiştirmeyen
-          bir filtreydi. */}
+      <Bolum
+        baslik="Kategori"
+        secenekler={liste.kategoriler}
+        secili={secili.kategori ?? ''}
+        sec={(s) => updateParams({ kategori: s?.value ?? '' })}
+      />
+      <Bolum
+        baslik="Malzeme"
+        secenekler={liste.malzemeler}
+        secili={secili.malzeme ?? ''}
+        sec={(s) => updateParams({ malzeme: s?.value ?? '' })}
+      />
+      {/* Trendyol'un renk bilgisinden; "Altın rengi" malzeme değil renktir. */}
+      <Bolum
+        baslik="Renk"
+        secenekler={liste.renkler}
+        secili={secili.renk ?? ''}
+        sec={(s) => updateParams({ renk: s?.value ?? '' })}
+      />
+      <Bolum
+        baslik="Fiyat"
+        secenekler={liste.fiyatlar}
+        secili={fiyatSecimi}
+        sec={(s) => updateParams({ min_fiyat: s?.min ?? '', max_fiyat: s?.max ?? '' })}
+      />
     </div>
   )
 
-  const sayfaAdresi = (n: number) => {
-    const params = new URLSearchParams(sp.toString())
-    if (n <= 1) params.delete('sayfa')
-    else params.set('sayfa', String(n))
-    const sorgu = params.toString()
-    return sorgu ? `${pathname}?${sorgu}` : pathname
-  }
+  const sayfaAdresi = (n: number) => adres({ ...parametreler, sayfa: n > 1 ? String(n) : '' })
   const SAYFA_KUTUSU =
-    'flex h-11 min-w-[44px] items-center justify-center rounded-[4px] px-2 font-body text-[14px] transition-colors'
+    'flex h-11 min-w-10 items-center justify-center rounded-[4px] px-2 font-body text-[14px] transition-colors sm:min-w-[44px]'
 
   return (
     // Faz 36: mobilde ilk ürün satırı ekranın %40'ından sonra başlıyordu
     // (375×812: 48px üst boşluk + 38px başlık + tanıtım + kontroller). Liste
     // sayfasının işi ürün göstermek — mobil başlık sıkılaştırıldı, masaüstü
     // aynı kaldı.
-    <div className="max-w-[1400px] mx-auto px-4 lg:px-8 pt-4 pb-12 sm:pt-10 lg:py-14">
+    <div
+      ref={kokRef}
+      onClickCapture={(e) => {
+        basilan.current = (e.target as Element).closest<HTMLElement>('[data-secenek]')?.dataset.secenek ?? null
+      }}
+      className="max-w-[1400px] mx-auto px-4 lg:px-8 pt-4 pb-12 sm:pt-10 lg:py-14"
+    >
       {/* Kırıntı yolu sunucuda üretilip buraya geçirilir: JsonLd bir SUNUCU
           bileşeni (headers() ile nonce okuyor), istemci bileşeninin içinde
           çağrılamaz — ama prop olarak taşınabilir (Faz 11F son). */}
@@ -337,24 +316,30 @@ function ProductsInner({
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 border-y border-line py-2.5 sm:mb-6">
         <p className="order-3 w-full font-body text-[13px] text-muted sm:order-1 sm:w-auto" aria-live="polite">
-          {total} ürün
+          {bekliyor ? 'Güncelleniyor' : `${total} ürün`}
         </p>
 
         {/* Mobilde Filtrele ve Sıralama yan yana eşit iki düğme (44px). */}
-        <div className="order-1 grid w-full grid-cols-2 gap-2 sm:order-2 sm:flex sm:w-auto sm:items-center sm:gap-3">
+        <div
+          className={`order-1 grid w-full gap-2 sm:order-2 sm:flex sm:w-auto sm:items-center sm:gap-3 ${
+            suzgecVar ? 'grid-cols-2' : 'grid-cols-1'
+          }`}
+        >
           {/* Mobil filtre girişi — masaüstünde kenar çubuğu zaten görünür */}
-          <button
-            onClick={() => setFiltersOpen(true)}
-            className="lg:hidden flex h-11 items-center justify-center gap-2 rounded-[4px] border border-line-strong bg-white px-4 font-body text-[14px] font-medium text-ink transition-colors hover:border-ink"
-          >
-            <SlidersHorizontal size={16} strokeWidth={1.6} aria-hidden />
-            Filtrele{activeChips.length > 0 ? ` (${activeChips.length})` : ''}
-          </button>
+          {suzgecVar && (
+            <button
+              onClick={() => setFiltersOpen(true)}
+              className="lg:hidden flex h-11 items-center justify-center gap-2 rounded-[4px] border border-line-strong bg-white px-4 font-body text-[14px] font-medium text-ink transition-colors hover:border-ink"
+            >
+              <SlidersHorizontal size={16} strokeWidth={1.6} aria-hidden />
+              Filtrele{activeChips.length > 0 ? ` (${activeChips.length})` : ''}
+            </button>
+          )}
 
           {/* 16 px: iOS, 16 px'ten küçük alanlara dokununca sayfayı yakınlaştırır. */}
           <select
             aria-label="Sıralama"
-            value={currentParams.siralama || ''}
+            value={secili.siralama ?? ''}
             onChange={(e) => updateParams({ siralama: e.target.value })}
             className="h-11 w-full rounded-[4px] border border-line-strong bg-white px-3 font-body text-[16px] text-ink transition-colors focus:border-ink focus:outline-none sm:w-auto sm:text-[14px]"
           >
@@ -372,8 +357,8 @@ function ProductsInner({
         <div className="mb-5 flex flex-wrap items-center gap-2">
           {activeChips.map((chip) => (
             <button
-              key={chip.key}
-              onClick={() => updateParams(chip.clear)}
+              key={chip.label}
+              onClick={() => updateParams(chip.kaldir)}
               className="inline-flex min-h-[36px] items-center gap-1.5 rounded-[4px] border border-ink bg-surface-muted px-3 font-body text-[13px] text-ink transition-colors hover:bg-surface"
               aria-label={`${chip.label} filtresini kaldır`}
             >
@@ -382,7 +367,7 @@ function ProductsInner({
             </button>
           ))}
           <button
-            onClick={() => router.push(pathname)}
+            onClick={() => updateParams(TEMIZ)}
             className="ml-1 flex min-h-[36px] items-center font-body text-[13px] text-ink underline decoration-accent underline-offset-4 transition-colors hover:text-accent-deep"
           >
             Temizle
@@ -390,34 +375,34 @@ function ProductsInner({
         </div>
       )}
 
-      {/* Daraltma çipleri — kategori içi alt gruplar (ayrı menü maddesi değil) */}
-      {chips && chips.length > 0 && (
-        <div className="mb-6 flex flex-wrap items-center gap-2">
-          <button
-            onClick={() => updateParams({ tip: '' })}
-            aria-pressed={!currentParams.tip}
-            className={`min-h-[40px] rounded-[4px] border px-4 font-body text-[14px] transition-colors ${
-              !currentParams.tip
-                ? 'border-ink bg-surface-muted font-medium text-ink'
-                : 'border-line-strong text-ink-soft hover:border-ink hover:text-ink'
-            }`}
-          >
-            Tümü
-          </button>
-          {chips.map((chip) => (
-            <button
-              key={chip.value}
-              onClick={() => updateParams({ tip: currentParams.tip === chip.value ? '' : chip.value })}
-              aria-pressed={currentParams.tip === chip.value}
-              className={`min-h-[40px] rounded-[4px] border px-4 font-body text-[14px] transition-colors ${
-                currentParams.tip === chip.value
-                  ? 'border-ink bg-surface-muted font-medium text-ink'
-                  : 'border-line-strong text-ink-soft hover:border-ink hover:text-ink'
-              }`}
-            >
-              {chip.label}
-            </button>
-          ))}
+      {/* Daraltma çipleri — biçim ve tema (lib/catalog/categories). Telefonda
+          tek satır, yana kayar: ürünler aşağı itilmez. */}
+      {(liste.cipler.length > 1 || secili.tip) && (
+        <div
+          className="-mx-4 mb-6 overflow-x-auto px-4 sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden"
+          style={{ scrollbarWidth: 'none' }}
+        >
+          <div className="flex w-max gap-2 sm:w-auto sm:flex-wrap">
+            {[{ value: '', label: 'Tümü', adet: 0 }, ...liste.cipler].map((cip) => {
+              const secildi = (secili.tip ?? '') === cip.value
+              return (
+                <button
+                  key={cip.value}
+                  onClick={() => updateParams({ tip: secildi ? '' : cip.value })}
+                  data-secenek={`Tip:${cip.value}`}
+                  aria-pressed={secildi}
+                  className={`min-h-[44px] whitespace-nowrap rounded-[4px] border px-4 font-body text-[14px] transition-colors ${
+                    secildi
+                      ? 'border-ink bg-surface-muted font-medium text-ink'
+                      : 'border-line-strong text-ink-soft hover:border-ink hover:text-ink'
+                  }`}
+                >
+                  {cip.label}
+                  {cip.adet > 0 && <span className="text-[13px] font-normal text-muted"> {cip.adet}</span>}
+                </button>
+              )
+            })}
+          </div>
         </div>
       )}
 
@@ -425,13 +410,13 @@ function ProductsInner({
           24 Kas 2026: başlık ve "ürünü göster" düğmesi sabit, yalnız ortası
           kayar (eskiden içerik 13 px taşıyor, düğme kaydırınca kayboluyordu). */}
       {filtersOpen && (
-        <div className="fixed inset-0 z-[70] lg:hidden" role="dialog" aria-modal="true" aria-label="Filtrele">
-          <div className="absolute inset-0 bg-ink/50" onClick={() => setFiltersOpen(false)} />
+        <div ref={suzgecRef} className="fixed inset-0 z-[70] lg:hidden" role="dialog" aria-modal="true" aria-label="Filtrele">
+          <div className="absolute inset-0 bg-ink/50" onClick={suzgeciKapat} />
           <div className="absolute inset-x-0 bottom-0 flex max-h-[85dvh] flex-col rounded-t-[10px] bg-bg">
             <div className="flex shrink-0 items-center justify-between border-b border-line py-1.5 pl-5 pr-2">
               <span className="font-body text-[16px] font-medium text-ink">Filtrele</span>
               <button
-                onClick={() => setFiltersOpen(false)}
+                onClick={suzgeciKapat}
                 className="flex h-11 w-11 items-center justify-center text-ink-soft transition-colors hover:text-ink"
                 aria-label="Kapat"
               >
@@ -441,10 +426,10 @@ function ProductsInner({
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4">{filterPanel}</div>
             <div className="shrink-0 border-t border-line px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
               <button
-                onClick={() => setFiltersOpen(false)}
+                onClick={suzgeciKapat}
                 className="basis flex min-h-[52px] w-full items-center justify-center rounded-[4px] bg-ink font-body text-[13px] font-semibold uppercase tracking-[0.1em] text-white hover:bg-accent-deep"
               >
-                {total} ürünü göster
+                {bekliyor ? 'Güncelleniyor' : `${total} ürünü göster`}
               </button>
             </div>
           </div>
@@ -453,13 +438,13 @@ function ProductsInner({
 
       <div className="flex gap-10">
         {/* Sidebar (masaüstü) */}
-        <aside className="w-52 shrink-0 hidden lg:block">{filterPanel}</aside>
+        {suzgecVar && <aside className="w-52 shrink-0 hidden lg:block">{filterPanel}</aside>}
 
         {/* Product Grid.
             min-w-0 şart: flex çocuğunun varsayılan min-width:auto'su, içindeki
             en geniş satırın (sayfa numaraları) altına inmesini engelliyordu ve
             ızgara dar ekranda 568px'te sabitlenip viewport dışına taşıyordu. */}
-        <div className="flex-1 min-w-0">
+        <div className={`flex-1 min-w-0 transition-opacity ${bekliyor ? 'opacity-60' : ''}`} aria-busy={bekliyor}>
           {cards.length === 0 ? (
             <div className="rounded-[4px] border border-line bg-surface px-6 py-16 text-center">
               <h2 className="font-heading text-[22px] font-medium text-ink">
@@ -469,7 +454,7 @@ function ProductsInner({
                 Filtreleri kaldırıp tüm ürünlere göz atabilirsiniz.
               </p>
               <button
-                onClick={() => router.push(pathname)}
+                onClick={() => updateParams(TEMIZ)}
                 className="basis mt-6 inline-flex min-h-[48px] items-center justify-center rounded-[4px] bg-ink px-8 font-body text-[13px] font-semibold uppercase tracking-[0.1em] text-white hover:bg-accent-deep"
               >
                 Filtreleri temizle
@@ -477,6 +462,8 @@ function ProductsInner({
             </div>
           ) : (
             <>
+              {/* Kart adları H3: araya başlık girmezse H1'den H3'e atlanıyordu. */}
+              <h2 className="sr-only">Ürünler</h2>
               <div className="grid grid-cols-2 gap-x-3 gap-y-7 sm:gap-x-4 md:grid-cols-3 lg:grid-cols-4 lg:gap-x-6 lg:gap-y-10">
                 {cards.map(({ product, optionCount }, i) => (
                   <div
@@ -534,7 +521,8 @@ function ProductsInner({
                             : 'text-ink hover:bg-surface-muted'
                         } ${
                           // Telefonda komşular gizli: "‹ 1 … 5 … 12 ›" tek satıra sığar.
-                          Math.abs(n - currentPage) === 1 && n !== 1 && n !== totalPages ? 'hidden sm:flex' : ''
+                          // Beş sayfaya kadar hepsi yazar ("1 3 4 5" sayfa kayıp sanılıyordu).
+                          totalPages > 5 && Math.abs(n - currentPage) === 1 && n !== 1 && n !== totalPages ? 'hidden sm:flex' : ''
                         }`}
                       >
                         {n}
@@ -564,43 +552,5 @@ function ProductsInner({
         </div>
       </div>
     </div>
-  )
-}
-
-/**
- * Yükleme iskeleti (Faz 11D denetimi).
- *
- * ÖLÇÜLEN KUSUR: Suspense fallback'i BOŞTU. Yavaş ağda kabuk (başlık+footer)
- * önce boyanıyor, liste stream edilince footer neredeyse tam sayfa boyu
- * aşağı itiliyordu — soğuk yüklemede CLS 0.83 (390px'te 0.88; "kötü" eşiği
- * 0.25). İskelet, gelecek içeriğin yerini baştan tutar; kayma sıfırlanır.
- */
-function ListeIskeleti() {
-  return (
-    <div className="max-w-[1400px] mx-auto px-4 lg:px-8 py-12 lg:py-16" aria-hidden>
-      <div className="animate-pulse">
-        <div className="mb-8 border-b border-line pb-6">
-          <div className="h-10 w-56 rounded bg-line/60" />
-          <div className="mt-3 h-3 w-24 rounded bg-line/40" />
-        </div>
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 lg:gap-6">
-          {Array.from({ length: 8 }, (_, i) => (
-            <div key={i}>
-              <div className="aspect-[4/5] rounded-[4px] bg-line/40" />
-              <div className="mt-3.5 h-3 w-3/4 rounded bg-line/40" />
-              <div className="mt-2 h-3 w-1/3 rounded bg-line/30" />
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
-  )
-}
-
-export default function ProductsClient(props: ProductsClientProps) {
-  return (
-    <Suspense fallback={<ListeIskeleti />}>
-      <ProductsInner {...props} />
-    </Suspense>
   )
 }

@@ -9,12 +9,22 @@ import { useWishlist } from '@/hooks/useWishlist'
 import ProductGrid from '@/components/store/ProductGrid'
 import Input from '@/components/ui/Input'
 import { dugmeSinifi } from '@/components/ui/Button'
+import { BOS_DURUM } from '@/lib/metin/bosDurum'
+import { siparisIzleriniSil } from '@/lib/odeme/anahtarlar'
 import HesapSilme from '@/components/store/HesapSilme'
+import Adreslerim, { KAYIT_HATASI } from '@/components/store/hesabim/Adreslerim'
+import FaturaBilgilerim from '@/components/store/hesabim/FaturaBilgilerim'
+import SonrakiSiparisKuponu from '@/components/store/SonrakiSiparisKuponu'
+import { talepEtiketi } from '@/lib/iade/akis'
+import { LISTING_COLUMNS } from '@/lib/catalog/listing'
+import type { SiparisEkrani } from '@/lib/orders/siparisEkrani'
 
 interface HesabimClientProps {
   user: { id: string; email?: string; user_metadata?: any }
   profile: any
   orders: any[]
+  /** Teslim edilmiş siparişlerdeki ürünün sayfası: ürün kimliği → adres. */
+  sayfalar: Record<string, string>
 }
 
 const statusColors: Record<string, string> = {
@@ -27,23 +37,12 @@ const statusColors: Record<string, string> = {
 }
 
 const statusLabels: Record<string, string> = {
-  pending: 'Bekliyor',
+  pending: 'Ödemeniz bekleniyor',
   paid: 'Ödendi',
   preparing: 'Hazırlanıyor',
   shipped: 'Kargoda',
   delivered: 'Teslim Edildi',
   cancelled: 'İptal',
-}
-
-const requestTypeLabels: Record<string, string> = {
-  cancel: 'İptal talebi',
-  return: 'İade talebi',
-}
-
-const requestStatusLabels: Record<string, string> = {
-  pending: 'İncelemede',
-  approved: 'Onaylandı',
-  rejected: 'Reddedildi',
 }
 
 function formatShippingSummary(addr: unknown): string | null {
@@ -63,47 +62,35 @@ function orderLineItems(items: any[] | undefined) {
   })
 }
 
-function hasPendingCustomerRequest(requests: any[] | undefined) {
-  return Array.isArray(requests) && requests.some((r) => r.status === 'pending')
+/** Okunamazsa boş döner: sipariş yine listelenir, yalnız ayrıntı satırları eksik kalır. */
+async function ekraniOku(orderId: string): Promise<Record<string, SiparisEkrani>> {
+  try {
+    const res = await fetch(`/api/account/orders/${orderId}/requests`)
+    return res.ok ? { [orderId]: await res.json() } : {}
+  } catch {
+    return {}
+  }
 }
 
 const btnPrimary = dugmeSinifi('primary', 'md')
 const btnOutline = dugmeSinifi('outline', 'sm', 'disabled:pointer-events-none')
 const inputClass = 'w-full px-4 py-3 border border-line-strong bg-white font-body text-base sm:text-sm text-ink placeholder:text-muted focus:border-ink focus:outline-none transition-colors'
 
-export default function HesabimClient({ user, profile, orders }: HesabimClientProps) {
-  const [tab, setTab] = useState('profil')
+export default function HesabimClient({ user, profile, orders, sayfalar }: HesabimClientProps) {
+  const [tab, setTab] = useState('siparisler')
   const [profileForm, setProfileForm] = useState({
     full_name: profile?.full_name || user.user_metadata?.full_name || '',
     phone: profile?.phone || '',
   })
-  const [saving, setSaving] = useState(false)
-  const [saved, setSaved] = useState(false)
-  const [favProducts, setFavProducts] = useState<any[]>([])
+  const [profilDurumu, setProfilDurumu] = useState<'kaydediliyor' | 'kaydedildi' | 'hata' | null>(null)
+  // undefined = yükleniyor, null = okunamadı
+  const [favProducts, setFavProducts] = useState<any[] | null>()
   const wishlistItems = useWishlist((s) => s.items)
   const router = useRouter()
   const supabase = createClient()
 
-  // Addresses
-  const [addresses, setAddresses] = useState<any[]>([])
-  const [addressLoaded, setAddressLoaded] = useState(false)
-  const [addressForm, setAddressForm] = useState<any>(null)
-  const [addressSaving, setAddressSaving] = useState(false)
-  const emptyAddress = { id: null, title: '', full_name: '', phone: '', city: '', district: '', address: '', is_default: false }
-
-  // Billing
-  const [billing, setBilling] = useState<any>(null)
-  const [billingLoaded, setBillingLoaded] = useState(false)
-  const [billingForm, setBillingForm] = useState({
-    billing_type: 'individual',
-    full_name: '', company_name: '', tax_office: '', tax_no: '',
-    city: '', district: '', address: '',
-  })
-  const [billingSaving, setBillingSaving] = useState(false)
-  const [billingSaved, setBillingSaved] = useState(false)
-
-  const [orderRequestsByOrderId, setOrderRequestsByOrderId] = useState<Record<string, any[]>>({})
-  const [orderRequestsLoading, setOrderRequestsLoading] = useState(false)
+  // Siparişin sunucudan gelen güncel hâli: durum cümlesi, kargo, talep, kupon.
+  const [ekranlar, setEkranlar] = useState<Record<string, SiparisEkrani>>({})
   const [orderRequestOpenForm, setOrderRequestOpenForm] = useState<{
     orderId: string
     kind: 'cancel' | 'return'
@@ -114,10 +101,14 @@ export default function HesabimClient({ user, profile, orders }: HesabimClientPr
     Record<string, { type: 'success' | 'error'; msg: string }>
   >({})
 
+  // Başka cihazda eklenen favoriler de görünsün (22 Ara 2026).
+  useEffect(() => { void useWishlist.getState().syncWithServer() }, [])
+
   useEffect(() => {
     if (wishlistItems.length === 0) { setFavProducts([]); return }
-    supabase.from('products_display').select('*').in('id', wishlistItems)
-      .then(({ data }) => setFavProducts(data || []))
+    // Yalnız kart alanları: görünümde panel notu ve ham pazaryeri metni de duruyor.
+    supabase.from('products_display').select(LISTING_COLUMNS).in('id', wishlistItems)
+      .then(({ data }) => setFavProducts(data))
   }, [wishlistItems])
 
   useEffect(() => {
@@ -126,33 +117,17 @@ export default function HesabimClient({ user, profile, orders }: HesabimClientPr
     }
     let cancelled = false
     ;(async () => {
-      setOrderRequestsLoading(true)
-      const entries = await Promise.all(
-        orders.map(async (o: any) => {
-          const res = await fetch(`/api/account/orders/${o.id}/requests`)
-          const json = await res.json().catch(() => ({}))
-          const list = res.ok && Array.isArray(json.requests) ? json.requests : []
-          return [o.id, list] as const
-        })
-      )
-      if (cancelled) return
-      const next: Record<string, any[]> = {}
-      for (const [id, list] of entries) next[id] = list
-      setOrderRequestsByOrderId(next)
-      setOrderRequestsLoading(false)
+      const entries = await Promise.all(orders.map((o) => ekraniOku(o.id)))
+      if (!cancelled) setEkranlar(Object.assign({}, ...entries))
     })()
     return () => {
       cancelled = true
-      setOrderRequestsLoading(false)
     }
   }, [tab, orders])
 
   const refreshOrderRequests = async (orderId: string) => {
-    const res = await fetch(`/api/account/orders/${orderId}/requests`)
-    const json = await res.json().catch(() => ({}))
-    if (res.ok && Array.isArray(json.requests)) {
-      setOrderRequestsByOrderId((prev) => ({ ...prev, [orderId]: json.requests }))
-    }
+    const yeni = await ekraniOku(orderId)
+    setEkranlar((prev) => ({ ...prev, ...yeni }))
   }
 
   const submitOrderRequest = async (orderId: string, kind: 'cancel' | 'return') => {
@@ -194,99 +169,50 @@ export default function HesabimClient({ user, profile, orders }: HesabimClientPr
           type: 'success',
           msg:
             kind === 'cancel'
-              ? 'İptal talebiniz alındı. En kısa sürede değerlendirilecektir.'
-              : 'İade talebiniz alındı. En kısa sürede değerlendirilecektir.',
+              ? 'İptal talebiniz alındı. Teyit e-postası gönderildi; talebinizi onayladığımızda siparişiniz iptal edilir ve size e-posta göndeririz.'
+              : 'İade talebiniz alındı. Teyit e-postası gönderildi; talebinizi onayladığımızda kargo firmasını ve nasıl göndereceğinizi yine e-postayla bildireceğiz.',
         },
       }))
       await refreshOrderRequests(orderId)
       router.refresh()
+    } catch {
+      setOrderRequestFlash((prev) => ({
+        ...prev,
+        [orderId]: { type: 'error', msg: 'Talebiniz gönderilemedi. Bağlantınızı kontrol edip yeniden deneyin.' },
+      }))
     } finally {
       setOrderRequestSubmittingId(null)
     }
   }
 
-  const loadAddresses = async () => {
-    const { data } = await supabase.from('user_addresses').select('*').eq('user_id', user.id).order('created_at')
-    setAddresses(data || [])
-    setAddressLoaded(true)
-  }
-
-  const loadBilling = async () => {
-    const { data } = await supabase.from('user_billing').select('*').eq('user_id', user.id).single()
-    if (data) {
-      setBilling(data)
-      setBillingForm({
-        billing_type: data.billing_type || 'individual',
-        full_name: data.full_name || '',
-        company_name: data.company_name || '', tax_office: data.tax_office || '',
-        tax_no: data.tax_no || '', city: data.city || '',
-        district: data.district || '', address: data.address || '',
-      })
-    }
-    setBillingLoaded(true)
-  }
-
-  const handleTabClick = (t: string) => {
-    setTab(t)
-    if (t === 'adresler' && !addressLoaded) loadAddresses()
-    if (t === 'fatura' && !billingLoaded) loadBilling()
+  /** "Kaydedildi." yazısı, kaydedilmemiş yeni değerin altında kalmasın. */
+  const profilYaz = (alan: 'full_name' | 'phone') => (e: React.ChangeEvent<HTMLInputElement>) => {
+    setProfileForm({ ...profileForm, [alan]: e.target.value })
+    setProfilDurumu(null)
   }
 
   const saveProfile = async () => {
-    setSaving(true)
-    await supabase.from('user_profiles').upsert({ id: user.id, ...profileForm, updated_at: new Date().toISOString() })
-    setSaved(true)
-    setSaving(false)
-    setTimeout(() => setSaved(false), 2000)
-  }
-
-  const saveAddress = async () => {
-    if (!addressForm) return
-    setAddressSaving(true)
-    const payload = { ...addressForm, user_id: user.id }
-    if (addressForm.id) {
-      const { data } = await supabase.from('user_addresses').update(payload).eq('id', addressForm.id).select().single()
-      setAddresses((prev) => prev.map((a) => a.id === addressForm.id ? data : a))
-    } else {
-      delete payload.id
-      const { data } = await supabase.from('user_addresses').insert(payload).select().single()
-      if (data) setAddresses((prev) => [...prev, data])
-    }
-    setAddressForm(null)
-    setAddressSaving(false)
-  }
-
-  const deleteAddress = async (id: string) => {
-    if (!confirm('Bu adresi silmek istediğinize emin misiniz?')) return
-    await supabase.from('user_addresses').delete().eq('id', id)
-    setAddresses((prev) => prev.filter((a) => a.id !== id))
-  }
-
-  const saveBilling = async () => {
-    setBillingSaving(true)
-    const payload = { ...billingForm, user_id: user.id }
-    if (billing?.id) {
-      await supabase.from('user_billing').update(payload).eq('id', billing.id)
-    } else {
-      await supabase.from('user_billing').insert(payload)
-    }
-    setBillingSaved(true)
-    setBillingSaving(false)
-    setTimeout(() => setBillingSaved(false), 2000)
+    setProfilDurumu('kaydediliyor')
+    const { error } = await supabase
+      .from('user_profiles')
+      .upsert({ id: user.id, ...profileForm, updated_at: new Date().toISOString() })
+    setProfilDurumu(error ? 'hata' : 'kaydedildi')
   }
 
   const signOut = async () => {
     await supabase.auth.signOut()
+    // Ödeme formunda kalan ad ve adres, aynı sekmede giren sonraki kişiye geçmesin.
+    siparisIzleriniSil()
     router.push('/')
     router.refresh()
   }
 
   const tabs = [
-    { id: 'profil', label: 'Profilim' },
     { id: 'siparisler', label: 'Siparişlerim' },
-    { id: 'adresler', label: 'Adreslerim' },
-    { id: 'fatura', label: 'Fatura Bilgilerim' },
     { id: 'favoriler', label: 'Favorilerim' },
+    { id: 'adresler', label: 'Adreslerim' },
+    { id: 'fatura', label: 'Fatura bilgilerim' },
+    { id: 'profil', label: 'Profilim' },
   ]
 
   return (
@@ -295,15 +221,18 @@ export default function HesabimClient({ user, profile, orders }: HesabimClientPr
       <div className="w-16 h-px bg-accent mb-8" />
 
       {/* Tabs */}
-      <div className="flex flex-wrap gap-x-6 border-b border-line mb-8">
+      {/* Telefonda tek satır, yana kayar; büyük harfli beş sekme iki satıra bölünüyordu. */}
+      <div className="-mx-4 mb-8 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="flex w-max min-w-full gap-x-6 border-b border-line">
         {tabs.map((t) => (
-          <button key={t.id} onClick={() => handleTabClick(t.id)}
-            className={`-mb-px inline-flex min-h-[44px] items-center text-[13px] uppercase tracking-[0.06em] font-body transition-colors ${
+          <button key={t.id} onClick={() => setTab(t.id)}
+            className={`-mb-px inline-flex min-h-[44px] items-center whitespace-nowrap font-body text-[14px] transition-colors ${
               tab === t.id ? 'border-b-2 border-ink text-ink font-medium' : 'border-b-2 border-transparent text-ink-soft hover:text-ink'
             }`}>
             {t.label}
           </button>
         ))}
+      </div>
       </div>
 
       {/* ── Profil ── */}
@@ -311,20 +240,17 @@ export default function HesabimClient({ user, profile, orders }: HesabimClientPr
         <div className="space-y-4">
           <div className="max-w-md space-y-4">
           <div>
-            <label className="text-[13px] text-ink-soft font-body block mb-1.5">E-posta</label>
-            <p className="text-[14px] font-body text-ink">{user.email}</p>
+            <p className="mb-1.5 font-body text-[13px] text-ink-soft">E-posta</p>
+            <p className="font-body text-[14px] text-ink">{user.email}</p>
           </div>
-          <div>
-            <label className="text-[13px] text-ink-soft font-body block mb-1.5">Ad Soyad</label>
-            <Input type="text" value={profileForm.full_name} onChange={(e) => setProfileForm({ ...profileForm, full_name: e.target.value })} />
-          </div>
-          <div>
-            <label className="text-[13px] text-ink-soft font-body block mb-1.5">Telefon</label>
-            <Input type="tel" value={profileForm.phone} onChange={(e) => setProfileForm({ ...profileForm, phone: e.target.value })} />
-          </div>
-          <button onClick={saveProfile} disabled={saving} className={btnPrimary}>
-            {saving ? 'Kaydediliyor...' : saved ? 'Kaydedildi ✓' : 'Kaydet'}
+          <Input etiket="Ad soyad" autoComplete="name" value={profileForm.full_name} onChange={profilYaz('full_name')} />
+          <Input etiket="Telefon" type="tel" autoComplete="tel" value={profileForm.phone} onChange={profilYaz('phone')} />
+          <button onClick={saveProfile} disabled={profilDurumu === 'kaydediliyor'} className={btnPrimary}>
+            {profilDurumu === 'kaydediliyor' ? 'Kaydediliyor…' : 'Kaydet'}
           </button>
+          <p role="status" className={`min-h-[20px] font-body text-[13px] ${profilDurumu === 'hata' ? 'text-red-700' : 'text-ink-soft'}`}>
+            {profilDurumu === 'hata' ? KAYIT_HATASI : profilDurumu === 'kaydedildi' ? 'Kaydedildi.' : ''}
+          </p>
           <div className="pt-8 border-t border-line">
             <button onClick={signOut} className="inline-flex min-h-[44px] items-center text-[14px] font-body text-ink-soft underline underline-offset-4 hover:text-ink transition-colors">
               Çıkış Yap
@@ -343,19 +269,26 @@ export default function HesabimClient({ user, profile, orders }: HesabimClientPr
       {tab === 'siparisler' && (
         <div>
           {orders.length === 0 ? (
-            <p className="text-muted font-body text-[15px]">Henüz siparişiniz bulunmuyor.</p>
+            <div>
+              <p className="mb-6 font-body text-[15px] text-ink-soft">
+                {BOS_DURUM.siparis.baslik}. {BOS_DURUM.siparis.metin}
+              </p>
+              <Link prefetch={false} href="/urunler" className={btnPrimary}>
+                Tüm ürünleri görün
+              </Link>
+            </div>
           ) : (
             <div className="space-y-6">
               {orders.map((order: any) => {
-                const requests = orderRequestsByOrderId[order.id] ?? []
-                const latestRequest = requests[0]
+                const ekran = ekranlar[order.id]
+                const talep = ekran?.talep?.talepler[0]
                 const shippingLine = formatShippingSummary(order.shipping_address)
                 const lines = orderLineItems(order.items)
-                const pendingReq = hasPendingCustomerRequest(requests)
                 const busy = orderRequestSubmittingId === order.id
-                const showCancelBtn =
-                  (order.status === 'paid' || order.status === 'preparing') && !pendingReq
-                const showReturnBtn = order.status === 'delivered' && !pendingReq
+                // Hangi talebin açılabileceğini sunucu söyler; talep ucu da aynı
+                // kurala bakar (lib/iade/talepAc).
+                const showCancelBtn = ekran?.talep?.acilabilir === 'cancel'
+                const showReturnBtn = ekran?.talep?.acilabilir === 'return'
                 const flash = orderRequestFlash[order.id]
                 const formOpen =
                   orderRequestOpenForm && orderRequestOpenForm.orderId === order.id
@@ -372,10 +305,11 @@ export default function HesabimClient({ user, profile, orders }: HesabimClientPr
                         <p className="font-body text-[15px] font-medium text-ink">
                           {order.order_number}
                         </p>
-                        <p className="text-[14px] font-body text-muted mt-1">
+                        <p suppressHydrationWarning className="text-[14px] font-body text-muted mt-1">
                           {new Date(order.created_at).toLocaleString('tr-TR', {
                             dateStyle: 'long',
                             timeStyle: 'short',
+                            timeZone: 'Europe/Istanbul',
                           })}
                         </p>
                       </div>
@@ -385,13 +319,33 @@ export default function HesabimClient({ user, profile, orders }: HesabimClientPr
                             statusColors[order.status] || 'bg-gray-100'
                           }`}
                         >
-                          {statusLabels[order.status] || order.status}
+                          {/* Bekleyen siparişte üç ayrı hâl var (havale, sonucu
+                              gelmeyen kart, tamamlanmayan kart); hangisi olduğunu
+                              sunucu söyler. */}
+                          {order.status === 'pending' && ekran
+                            ? ekran.baslik
+                            : statusLabels[order.status] || order.status}
                         </span>
                         <p className="font-body text-[16px] font-medium text-accent-deep mt-2">
                           {formatPrice(order.total)}
                         </p>
                       </div>
                     </div>
+
+                    {ekran?.mesaj ? (
+                      <div className="mb-4 p-3 bg-bg/80 border border-line/50">
+                        <p className="text-[14px] font-body text-ink-soft leading-relaxed">{ekran.mesaj}</p>
+                        {ekran.eylem === 'odeme-bilgileri' ? (
+                          <Link
+                            prefetch={false}
+                            href={`/siparis-tamamlandi?siparis=${encodeURIComponent(order.order_number)}&odeme=havale`}
+                            className="mt-1 inline-flex min-h-[44px] items-center text-[14px] font-body text-accent-deep underline underline-offset-4 hover:text-ink transition-colors"
+                          >
+                            Ödeme bilgilerini aç
+                          </Link>
+                        ) : null}
+                      </div>
+                    ) : null}
 
                     {shippingLine ? (
                       <div className="mb-4 pb-4 border-b border-line/40">
@@ -415,20 +369,11 @@ export default function HesabimClient({ user, profile, orders }: HesabimClientPr
                         {/* Faz 10A: durum çizelgesi kargo takip sayfasında. */}
                         <Link
                           prefetch={false}
-                          href={`/kargo-takip?kod=${encodeURIComponent(String(order.tracking_number))}`}
+                          href={`/kargo-takip?no=${encodeURIComponent(order.order_number)}&kod=${encodeURIComponent(String(order.tracking_number))}`}
                           className="mt-2 inline-block text-[14px] font-body text-accent-deep underline underline-offset-4 hover:text-ink transition-colors"
                         >
                           Kargoyu takip et →
                         </Link>
-                      </div>
-                    ) : null}
-
-                    {order.status === 'cancelled' ? (
-                      <div className="mb-4 p-3 bg-red-50/90 border border-red-100">
-                        <p className="text-[14px] font-body text-ink-soft leading-relaxed">
-                          Bu sipariş iptal edilmiştir. Ödeme iadesi süreçleri tamamlandıysa kartınıza
-                          yansıması bankanıza bağlıdır.
-                        </p>
                       </div>
                     ) : null}
 
@@ -440,49 +385,57 @@ export default function HesabimClient({ user, profile, orders }: HesabimClientPr
                         {lines.length === 0 ? (
                           <li className="text-[14px] font-body text-muted">Ürün satırı yok.</li>
                         ) : (
-                          lines.map((item: any, i: number) => (
-                            <li
-                              key={i}
-                              className="text-[14px] font-body text-ink-soft flex justify-between gap-4"
-                            >
-                              <span>{item.name}</span>
-                              <span className="shrink-0 text-muted">× {item.quantity}</span>
-                            </li>
-                          ))
+                          lines.map((item: any, i: number) => {
+                            const sayfa = order.status === 'delivered' && !talep && sayfalar[item.productId ?? item.product_id]
+                            return (
+                              <li
+                                key={i}
+                                className="text-[14px] font-body text-ink-soft flex items-baseline justify-between gap-4"
+                              >
+                                <span>
+                                  {item.name}
+                                  {sayfa && (
+                                    <Link
+                                      prefetch={false}
+                                      href={`/urun/${sayfa}#yorum`}
+                                      className="ml-2 inline-block py-1 text-accent-deep underline underline-offset-4 transition-colors hover:text-ink"
+                                    >
+                                      Değerlendirin
+                                    </Link>
+                                  )}
+                                </span>
+                                <span className="shrink-0 text-muted">× {item.quantity}</span>
+                              </li>
+                            )
+                          })
                         )}
                       </ul>
                     </div>
 
-                    <div className="mb-4 p-3 border border-line/60 bg-bg/30">
-                      <p className="text-[12px] uppercase tracking-[0.08em] text-muted font-body mb-2">
-                        Talep durumu
-                      </p>
-                      {orderRequestsLoading && requests.length === 0 ? (
-                        <p className="text-[14px] font-body text-muted">Yükleniyor...</p>
-                      ) : latestRequest ? (
-                        <div className="space-y-1">
-                          <p className="text-[14px] font-body text-ink">
-                            <span className="text-muted">Son talep:</span>{' '}
-                            {requestTypeLabels[latestRequest.request_type] ||
-                              latestRequest.request_type}
-                            {' · '}
-                            <span className="font-medium">
-                              {requestStatusLabels[latestRequest.status] || latestRequest.status}
-                            </span>
-                          </p>
-                          <p className="text-[12px] font-body text-muted">
-                            {new Date(latestRequest.created_at).toLocaleString('tr-TR', {
-                              dateStyle: 'medium',
-                              timeStyle: 'short',
-                            })}
-                          </p>
-                        </div>
-                      ) : (
-                        <p className="text-[14px] font-body text-muted">
-                          Henüz bir iptal veya iade talebiniz yok.
+                    {talep ? (
+                      <div className="mb-4 p-3 border border-line/60 bg-bg/30 space-y-1">
+                        <p className="text-[12px] uppercase tracking-[0.08em] text-muted font-body">
+                          {talep.tip === 'cancel' ? 'İptal talebiniz' : 'İade talebiniz'}
                         </p>
-                      )}
-                    </div>
+                        <p className="text-[14px] font-body font-medium text-ink">
+                          {talepEtiketi(talep.tip, talep.durum)}
+                        </p>
+                        {talep.sonGun ? (
+                          <p className="text-[14px] font-body leading-relaxed text-ink-soft">
+                            Ürünü {talep.sonGun} tarihine kadar
+                            {talep.kargoFirmasi ? ` ${talep.kargoFirmasi} ile` : ''} gönderebilirsiniz
+                            {talep.iadeKodu ? `; iade kodunuz ${talep.iadeKodu}` : ''}. Ayrıntı e-postanızda.
+                          </p>
+                        ) : null}
+                        <p suppressHydrationWarning className="text-[12px] font-body text-muted">
+                          {new Date(talep.tarih).toLocaleString('tr-TR', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Istanbul' })}
+                        </p>
+                      </div>
+                    ) : null}
+                    {ekran?.talep?.not ? (
+                      <p className="mb-4 text-[14px] font-body leading-relaxed text-ink-soft">{ekran.talep.not}</p>
+                    ) : null}
+                    {ekran?.kupon ? <SonrakiSiparisKuponu {...ekran.kupon} className="mb-4" /> : null}
 
                     {flash ? (
                       <div
@@ -494,13 +447,6 @@ export default function HesabimClient({ user, profile, orders }: HesabimClientPr
                       >
                         {flash.msg}
                       </div>
-                    ) : null}
-
-                    {pendingReq ? (
-                      <p className="text-[13px] font-body text-ink-soft mb-2">
-                        Bekleyen bir talebiniz var; yeni talep oluşturmadan önce sonuçlanmasını
-                        bekleyin.
-                      </p>
                     ) : null}
 
                     <div className="flex flex-col gap-3">
@@ -567,7 +513,7 @@ export default function HesabimClient({ user, profile, orders }: HesabimClientPr
                             onClick={() => submitOrderRequest(order.id, formOpen)}
                             className={dugmeSinifi('primary', 'sm', 'px-5')}
                           >
-                            {busy ? 'Gönderiliyor...' : 'Talebi Gönder'}
+                            {busy ? 'Gönderiliyor…' : 'Talebi Gönder'}
                           </button>
                           <button
                             type="button"
@@ -581,6 +527,12 @@ export default function HesabimClient({ user, profile, orders }: HesabimClientPr
                             Vazgeç
                           </button>
                         </div>
+                        <p className="font-body text-[13px] leading-relaxed text-ink-soft">
+                          Bilgileriniz talebinizin yürütülmesi için işlenir:{' '}
+                          <a href="/kvkk" className="text-accent-deep underline underline-offset-4 hover:text-ink">
+                            KVKK Aydınlatma Metni
+                          </a>
+                        </p>
                       </div>
                     ) : null}
                   </div>
@@ -591,123 +543,24 @@ export default function HesabimClient({ user, profile, orders }: HesabimClientPr
         </div>
       )}
 
-      {/* ── Adresler ── */}
-      {tab === 'adresler' && (
-        <div>
-          <div className="flex items-center justify-between mb-6">
-            <h2 className="font-heading text-[20px] text-ink">Kayıtlı Adreslerim</h2>
-            <button onClick={() => setAddressForm({ ...emptyAddress })} className={btnPrimary}>+ Yeni Adres</button>
-          </div>
-
-          {!addressLoaded ? (
-            <p className="text-muted font-body text-sm">Yükleniyor...</p>
-          ) : addresses.length === 0 ? (
-            <p className="text-muted font-body text-[15px]">Henüz kayıtlı adresiniz yok.</p>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {addresses.map((addr) => (
-                <div key={addr.id} className="border border-line p-5 relative">
-                  {addr.is_default && (
-                    <span className="text-[11px] bg-ink text-bg rounded-[2px] px-2 py-0.5 uppercase tracking-[0.06em] font-body absolute top-3 right-3">Varsayılan</span>
-                  )}
-                  <p className="font-body text-[15px] font-semibold text-ink mb-1">{addr.title}</p>
-                  <p className="font-body text-[14px] text-ink-soft">{addr.full_name}</p>
-                  <p className="font-body text-[14px] text-ink-soft">{addr.phone}</p>
-                  <p className="font-body text-[14px] text-ink-soft">{addr.district}, {addr.city}</p>
-                  <p className="font-body text-[14px] text-ink-soft">{addr.address}</p>
-                  <div className="flex gap-5 mt-1">
-                    <button onClick={() => setAddressForm({ ...addr })} className="inline-flex min-h-[44px] items-center text-[14px] text-ink underline underline-offset-4 hover:text-accent-deep font-body transition-colors">Düzenle</button>
-                    <button onClick={() => deleteAddress(addr.id)} className="inline-flex min-h-[44px] items-center text-[14px] text-red-700 underline underline-offset-4 hover:text-red-800 font-body transition-colors">Sil</button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {/* Address form modal */}
-          {addressForm && (
-            <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4 overflow-y-auto">
-              <div className="bg-white w-full max-w-md p-6 space-y-3 my-8">
-                <h3 className="font-heading text-[20px]">{addressForm.id ? 'Adresi Düzenle' : 'Yeni Adres'}</h3>
-                <input className={inputClass} placeholder="Adres başlığı (Ev, İş...)" value={addressForm.title} onChange={(e) => setAddressForm((f: any) => ({ ...f, title: e.target.value }))} />
-                <input className={inputClass} placeholder="Ad Soyad" value={addressForm.full_name} onChange={(e) => setAddressForm((f: any) => ({ ...f, full_name: e.target.value }))} />
-                <input className={inputClass} placeholder="Telefon" value={addressForm.phone} onChange={(e) => setAddressForm((f: any) => ({ ...f, phone: e.target.value }))} />
-                <div className="grid grid-cols-2 gap-2">
-                  <input className={inputClass} placeholder="Şehir" value={addressForm.city} onChange={(e) => setAddressForm((f: any) => ({ ...f, city: e.target.value }))} />
-                  <input className={inputClass} placeholder="İlçe" value={addressForm.district} onChange={(e) => setAddressForm((f: any) => ({ ...f, district: e.target.value }))} />
-                </div>
-                <textarea className={`${inputClass} resize-none`} rows={3} placeholder="Açık adres" value={addressForm.address} onChange={(e) => setAddressForm((f: any) => ({ ...f, address: e.target.value }))} />
-                <label className="flex items-center gap-2 text-[14px] font-body">
-                  <input type="checkbox" checked={addressForm.is_default} onChange={(e) => setAddressForm((f: any) => ({ ...f, is_default: e.target.checked }))} />
-                  Varsayılan adres olarak ayarla
-                </label>
-                <div className="flex gap-3 pt-2">
-                  <button onClick={saveAddress} disabled={addressSaving} className={dugmeSinifi('primary', 'md', 'flex-1')}>
-                    {addressSaving ? 'Kaydediliyor...' : 'Kaydet'}
-                  </button>
-                  <button onClick={() => setAddressForm(null)} className={dugmeSinifi('outline', 'md', 'flex-1')}>
-                    İptal
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* ── Fatura Bilgileri ── */}
-      {tab === 'fatura' && (
-        <div className="max-w-md">
-          <h2 className="font-heading text-[20px] text-ink mb-6">Fatura Bilgilerim</h2>
-
-          {/* Type toggle */}
-          <div className="flex gap-0 mb-6 border border-line">
-            {(['individual', 'corporate'] as const).map((type) => (
-              <button key={type} onClick={() => setBillingForm((f) => ({ ...f, billing_type: type }))}
-                className={`flex-1 min-h-[44px] text-[13px] uppercase tracking-[0.06em] font-body transition-colors ${
-                  billingForm.billing_type === type ? 'bg-ink text-white' : 'text-ink-soft hover:text-ink'
-                }`}>
-                {type === 'individual' ? 'Bireysel' : 'Kurumsal'}
-              </button>
-            ))}
-          </div>
-
-          <div className="space-y-3">
-            {billingForm.billing_type === 'individual' ? (
-              <>
-                <input className={inputClass} placeholder="Ad Soyad" value={billingForm.full_name} onChange={(e) => setBillingForm((f) => ({ ...f, full_name: e.target.value }))} />
-                {/* Faz 28: TC Kimlik No alanı KALDIRILDI. Vergi mükellefi
-                    olmayan nihai tüketiciye kesilen faturada TC/vergi numarası
-                    zorunluluğu yok; alan toplanıyor ama hiçbir yerde
-                    kullanılmıyordu. */}
-              </>
-            ) : (
-              <>
-                <input className={inputClass} placeholder="Şirket Adı" value={billingForm.company_name} onChange={(e) => setBillingForm((f) => ({ ...f, company_name: e.target.value }))} />
-                <input className={inputClass} placeholder="Vergi Dairesi" value={billingForm.tax_office} onChange={(e) => setBillingForm((f) => ({ ...f, tax_office: e.target.value }))} />
-                <input className={inputClass} placeholder="Vergi No" value={billingForm.tax_no} onChange={(e) => setBillingForm((f) => ({ ...f, tax_no: e.target.value }))} />
-              </>
-            )}
-            <div className="grid grid-cols-2 gap-2">
-              <input className={inputClass} placeholder="Şehir" value={billingForm.city} onChange={(e) => setBillingForm((f) => ({ ...f, city: e.target.value }))} />
-              <input className={inputClass} placeholder="İlçe" value={billingForm.district} onChange={(e) => setBillingForm((f) => ({ ...f, district: e.target.value }))} />
-            </div>
-            <textarea className={`${inputClass} resize-none`} rows={3} placeholder="Fatura adresi" value={billingForm.address} onChange={(e) => setBillingForm((f) => ({ ...f, address: e.target.value }))} />
-          </div>
-
-          <button onClick={saveBilling} disabled={billingSaving} className={`mt-4 ${btnPrimary}`}>
-            {billingSaving ? 'Kaydediliyor...' : billingSaved ? 'Kaydedildi ✓' : 'Kaydet'}
-          </button>
-        </div>
-      )}
+      {tab === 'adresler' && <Adreslerim uyeId={user.id} />}
+      {tab === 'fatura' && <FaturaBilgilerim uyeId={user.id} />}
 
       {/* ── Favoriler ── */}
       {tab === 'favoriler' && (
         <div>
-          {wishlistItems.length === 0 ? (
-            <p className="text-muted font-body text-[15px]">Henüz favoriye eklediğiniz ürün yok.</p>
-          ) : (
+          {favProducts?.length ? (
             <ProductGrid products={favProducts} />
+          ) : (
+            <p className="text-muted font-body text-[15px]">
+              {wishlistItems.length === 0
+                ? 'Henüz favoriye eklediğiniz ürün yok.'
+                : favProducts === undefined
+                ? 'Yükleniyor…'
+                : favProducts === null
+                ? 'Favorileriniz şu an yüklenemedi. Bağlantınızı kontrol edip sayfayı yenileyin.'
+                : 'Favorilerinizdeki ürünler şu anda satışta değil.'}
+            </p>
           )}
         </div>
       )}

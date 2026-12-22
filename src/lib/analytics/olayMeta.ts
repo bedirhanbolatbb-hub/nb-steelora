@@ -19,6 +19,16 @@ export function sepetKaynagiMi(deger: unknown): deger is SepetKaynagi {
 }
 
 /**
+ * Bu `add_to_cart` YENİ bir ekleme mi? (22 Ara 2026) Sepette adedi artırmak
+ * (`meta.adet=1`) ve silineni geri almak (`meta.geri=1`) sepetteki tutarı
+ * değiştirir ama "sepete ekleme" sayısını şişirmemelidir.
+ */
+export function yeniEklemeMi(meta: unknown): boolean {
+  const m = meta as { adet?: unknown; geri?: unknown } | null
+  return Number(m?.adet) !== 1 && Number(m?.geri) !== 1
+}
+
+/**
  * İstemciden gelen `meta`yı kayda uygun hâle getirir (Faz 27): en fazla 10
  * anahtar, kısa değerler; dizi/obje değerler atılır.
  *

@@ -19,8 +19,8 @@ export const dynamic = 'force-dynamic'
  *
  * POST: tercihleri yazar. Analitik-gelişmiş AÇIKSA kalıcı ziyaretçi kimliği
  * (birinci taraf çerez) üretilir; KAPALIYSA varsa silinir ve o kimliğe bağlı
- * Katman B satırları anonimleştirilir (visitor_id NULL) — Katman A sayımı
- * bozulmaz, kanıt için consent_logs satırı her durumda yazılır.
+ * Katman B satırları anonimleştirilir (ziyaretçi ve üye kimliği boşalır) —
+ * Katman A sayımı bozulmaz, kanıt için consent_logs satırı her durumda yazılır.
  */
 export async function POST(request: Request) {
   const body = await request.json().catch(() => null)
@@ -56,7 +56,7 @@ export async function POST(request: Request) {
   if (!kategoriler.analitik_gelismis && eskiVisitorId) {
     const { error } = await supabase
       .from('analytics_events')
-      .update({ visitor_id: null })
+      .update({ visitor_id: null, user_id: null })
       .eq('visitor_id', eskiVisitorId)
     if (error) console.error('[consent] anonimleştirme hatası:', error.message)
   }

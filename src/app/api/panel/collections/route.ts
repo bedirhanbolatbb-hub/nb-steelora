@@ -3,17 +3,25 @@ import { isAdminRequest } from '@/lib/admin/requireAdmin'
 import { createServiceClient } from '@/lib/supabase/service'
 import { vitriniYenile } from '@/lib/cache/vitrin'
 
-/** Yeni koleksiyon: ad + slug (yalnız oluştururken serbest) + açıklama. */
+/** Yeni koleksiyon: ad + slug (yalnız oluştururken serbest) + açıklama + isteğe bağlı ürünler. */
 export async function POST(request: Request) {
   if (!(await isAdminRequest())) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
-  after(vitriniYenile) // yalnız yetkili istekte: vitrin önbelleğini yanıt sonrası tazeler (lib/cache/vitrin)
 
   const body = await request.json().catch(() => null)
   const name = typeof body?.name === 'string' ? body.name.trim() : ''
   const slug = typeof body?.slug === 'string' ? body.slug.trim().toLowerCase() : ''
   const description = typeof body?.description === 'string' ? body.description.trim() || null : null
+
+  // Ürünler kayıtla birlikte gelebilir: sayfa bir an bile boş yayınlanmasın.
+  const urunler: unknown[] = Array.isArray(body?.product_ids) ? body.product_ids : []
+  if (!urunler.every((x) => typeof x === 'string')) {
+    return NextResponse.json({ error: 'Geçersiz ürün listesi' }, { status: 400 })
+  }
+  if (urunler.length > 100) {
+    return NextResponse.json({ error: 'Bir seçkiye en fazla 100 ürün eklenebilir.' }, { status: 400 })
+  }
 
   if (!name) return NextResponse.json({ error: 'Ad zorunlu' }, { status: 400 })
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) {
@@ -40,7 +48,7 @@ export async function POST(request: Request) {
       name,
       slug,
       description,
-      product_ids: [],
+      product_ids: [...new Set(urunler)],
       is_active: true,
       sort_order: (sonSira?.sort_order ?? 0) + 1,
     })
@@ -48,5 +56,6 @@ export async function POST(request: Request) {
     .single()
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  after(vitriniYenile) // yalnız başarılı kayıttan sonra (lib/cache/vitrin)
   return NextResponse.json({ ok: true, id: data.id, slug: data.slug })
 }

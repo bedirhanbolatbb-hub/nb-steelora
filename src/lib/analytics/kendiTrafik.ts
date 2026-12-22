@@ -12,7 +12,9 @@ import { panelCereziGecerliMi } from '@/lib/admin/panelOturumu'
  * Çözüm iki kapı:
  *   · panel çerezi geçerliyse ölçüm yazılmaz (dükkân sahibi müşteri değildir),
  *   · `nb_olcme=kapali` çerezi varsa o tarayıcı hiç ölçülmez. Çerez
- *     /api/olcum-tercihi adresinden açılıp kapatılır, bir yıl yaşar.
+ *     /api/olcum-tercihi adresinden açılıp kapatılır, bir yıl yaşar. 22 Ara
+ *     2026: panele girişte de yazılır (api/admin/login); panel oturumu 30
+ *     günde bitince aynı tarayıcı yeniden ziyaretçi sayılıyordu.
  *
  * Ziyaretçi verisi TOPLANMAZ; bu kapı yalnız yazmayı durdurur.
  */
@@ -47,4 +49,20 @@ export async function olcumeDahilMi(cookieHeader: string | null | undefined): Pr
   } catch {
     return true
   }
+}
+
+/**
+ * Kendi denememizse siparişin `metadata`sına eklenecek işaret (22 Ara 2026).
+ *
+ * Ölçümü kapalı cihazdan verilen deneme siparişi satın alma ve ciro olarak
+ * yazılıyordu; ayda birkaç siparişte bu, dönüşümü baştan değiştirir. İşaretli
+ * siparişte yalnız ölçüm olayı yazılmaz (lib/odeme/odemeSonrasi); ödeme, stok ve
+ * e-posta akışı aynen sürer. İki sipariş ucunda kullanımı:
+ *
+ *   metadata: { ...(await denemeIsareti(request.headers.get('cookie'))), … }
+ */
+export async function denemeIsareti(
+  cookieHeader: string | null | undefined
+): Promise<{ deneme?: true }> {
+  return (await olcumeDahilMi(cookieHeader)) ? {} : { deneme: true }
 }

@@ -7,7 +7,8 @@ import {
 } from '@/lib/legal/sozlesme'
 import { FREE_SHIPPING_LABEL, TESLIM_CUMLESI } from '@/lib/shipping'
 import { kartOdemesiAcikMi } from '@/lib/tosla/client'
-import { aciklamaBol } from '@/lib/collections'
+import { aciklamaGirisi } from '@/lib/collections'
+import { YANIT_SAATLERI } from '@/lib/contact'
 
 const TABAN = 'https://www.nbsteelora.com'
 
@@ -37,37 +38,34 @@ export const revalidate = 86400
 const REHBER_EN_AZ_KARAKTER = 3500
 
 export async function GET() {
-  let aktifUrun = 0
-  let koleksiyonlar: { slug: string; name: string; description: string | null }[] = []
-  let rehberler: { slug: string; title: string; excerpt: string | null }[] = []
-  try {
-    const supabase = createServiceClient()
-    const [urun, kol, yazi] = await Promise.all([
-      supabase.from('products').select('id', { count: 'exact', head: true }).eq('is_active', true),
-      supabase
-        .from('collections')
-        .select('slug, name, description')
-        .eq('is_active', true)
-        .order('sort_order', { ascending: true }),
-      supabase
-        .from('blog_posts')
-        .select('slug, title, excerpt, content')
-        .eq('published', true)
-        .order('published_at', { ascending: false }),
-    ])
-    aktifUrun = urun.count ?? 0
-    koleksiyonlar = (kol.data ?? []) as typeof koleksiyonlar
-    rehberler = ((yazi.data ?? []) as { slug: string; title: string; excerpt: string | null; content: string | null }[])
-      .filter((y) => (y.content ?? '').length >= REHBER_EN_AZ_KARAKTER)
-      .map((y) => ({ slug: y.slug, title: y.title, excerpt: y.excerpt }))
-  } catch {
-    // Veri alınamazsa ilgili satırlar hiç basılmaz — tahmini bilgi yazılmaz.
-  }
+  // Okuma düşerse hata yukarı gider: eldeki son sağlam dosya verilir, yarım
+  // özet bir gün önbellekte kalmaz (22 Ara 2026).
+  const supabase = createServiceClient()
+  const [urun, kol, yazi] = await Promise.all([
+    supabase.from('products').select('id', { count: 'exact', head: true }).eq('is_active', true).throwOnError(),
+    supabase
+      .from('collections')
+      .select('slug, name, description')
+      .eq('is_active', true)
+      .order('sort_order', { ascending: true })
+      .throwOnError(),
+    supabase
+      .from('blog_posts')
+      .select('slug, title, excerpt, content')
+      .eq('published', true)
+      .order('published_at', { ascending: false })
+      .throwOnError(),
+  ])
+  const aktifUrun = urun.count ?? 0
+  const koleksiyonlar = (kol.data ?? []) as { slug: string; name: string; description: string | null }[]
+  const rehberler = ((yazi.data ?? []) as { slug: string; title: string; excerpt: string | null; content: string | null }[])
+    .filter((y) => (y.content ?? '').length >= REHBER_EN_AZ_KARAKTER)
+    .map((y) => ({ slug: y.slug, title: y.title, excerpt: y.excerpt }))
 
   const tekSatir = (metin: string | null) => (metin ?? '').replace(/\s+/g, ' ').trim()
   const koleksiyonListesi = koleksiyonlar
     .map((k) => {
-      const giris = tekSatir(aciklamaBol(k.description).giris)
+      const giris = tekSatir(aciklamaGirisi(k.description))
       return `- [${k.name}](${TABAN}/koleksiyon/${k.slug})${giris ? `: ${giris}` : ''}`
     })
     .join('\n')
@@ -86,15 +84,15 @@ export async function GET() {
 > 316L paslanmaz çelik ve kaplama pirinç takı satan Türkiye merkezli çevrimiçi mağaza. Kolye, küpe, bileklik, yüzük, piercing, halhal ve setler.${aktifUrun > 0 ? ` Şu an ${aktifUrun} ürün satışta.` : ''}
 
 Satıcı: İsa Bolat — NB Steelora · Mezitli / Mersin, Türkiye
-İletişim: info@nbsteelora.com · 0505 198 46 46 (Pazartesi–Cuma 09:00–18:00)
-Marka adı TÜRKPATENT'te tescillidir (2025 163503).
+İletişim: info@nbsteelora.com · 0505 198 46 46 (${YANIT_SAATLERI})
+Marka: NB Steelora tescilli markadır (TÜRKPATENT 2025 163503) ve marka sahibinin yazılı izniyle kullanılır.
 
 ## Önemli bilgiler
 
 - Kargo: ${FREE_SHIPPING_LABEL}. ${TESLIM_CUMLESI}
 - Cayma hakkı: teslim tarihinden itibaren ${CAYMA_SURESI_GUN} gün, gerekçesiz. Üyelik gerekmez — iade talebi kargo takip sayfasından sipariş numarası ve e-posta ile açılır.
 - İade kargo ücreti satıcıya aittir; müşteriden alınmaz.
-- Geri ödeme: ürün kargoya verildikten sonra en geç ${GERI_ODEME_GUN} gün içinde başlatılır; karta yansıması bankaya bağlı olarak ${BANKA_YANSIMA_LABEL} sürer.
+- Geri ödeme: ürün kargoya verildikten sonra en geç ${GERI_ODEME_GUN} gün içinde yapılır; karta yansıması bankaya bağlı olarak ${BANKA_YANSIMA_LABEL} sürer.
 - Cayma hakkı yalnız kişiye özel hazırlanan ürünlerde kullanılamaz; küpe ve piercing dâhil diğer tüm ürünler iade edilebilir.
 - ${
     kartOdemesiAcikMi()
@@ -102,7 +100,7 @@ Marka adı TÜRKPATENT'te tescillidir (2025 163503).
       : 'Ödeme havale/EFT ile, sitedeki satıcı adına kayıtlı hesaba alınır. Kart bilgisi istenmez.'
   }
 - Her sipariş ücretsiz hediye kutusunda gönderilir.
-- Malzeme: her ürünün malzemesi kendi sayfasında yazar — 316L paslanmaz çelik ya da kaplama pirinç. Kaplama pirinç ürünler bijuteridir; altın ya da gümüş değildir. 316L çelik nikel içerir.
+- Malzeme: her ürünün malzemesi kendi sayfasında yazar — 316L paslanmaz çelik, kaplama pirinç ya da boncuk ve doğal taş. Kaplama pirinç ürünler bijuteridir; altın ya da gümüş değildir. 316L çelik nikel içerir.
 
 ## Kategoriler
 
@@ -113,6 +111,7 @@ ${kategoriler}${koleksiyonListesi ? `\n\n## Koleksiyonlar\n\n${koleksiyonListesi
 - [Tüm ürünler](${TABAN}/urunler)
 - [Kargo, iade ve değişim](${TABAN}/kargo-ve-iade)
 - [Kargo takibi ve iade talebi](${TABAN}/kargo-takip)
+- [İşlem Rehberi — sipariş adımları](${TABAN}/islem-rehberi)
 - [Sık sorulan sorular](${TABAN}/sss)
 - [Hakkımızda](${TABAN}/hakkimizda)
 - [İletişim](${TABAN}/iletisim)

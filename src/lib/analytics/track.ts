@@ -1,5 +1,5 @@
 import { createServiceClient } from '@/lib/supabase/service'
-import { CONSENT_COOKIE, VISITOR_COOKIE, parseConsent, katmanBAcik } from './consent'
+import { CONSENT_COOKIE, CONSENT_VERSION, VISITOR_COOKIE, parseConsent, katmanBAcik } from './consent'
 
 /**
  * Olay yazımının tek kapısı (Faz 12).
@@ -70,8 +70,10 @@ export type OlayGirdi = {
   meta?: Record<string, unknown> | null
 }
 
+// 22 Ara 2026: Google'ın sınama araçları eklendi. 'Cubot' bir telefon markası,
+// 'Telegram' da uygulama içinden açan gerçek kişidir (önizlemesi TelegramBot).
 const BOT_KALIBI =
-  /bot|crawler|spider|crawling|slurp|bingpreview|facebookexternalhit|whatsapp|telegram|preview|monitor|lighthouse|pagespeed|headless|puppeteer|playwright|curl|wget|python-requests|axios|node-fetch|vercel-screenshot|semrush|ahrefs|dataprovider|petalbot|gptbot|claudebot|ccbot/i
+  /(?<!cu)bot|googleother|inspectiontool|crawler|spider|crawling|slurp|bingpreview|facebookexternalhit|whatsapp|preview|monitor|lighthouse|pagespeed|headless|puppeteer|playwright|curl|wget|python-requests|axios|node-fetch|vercel-screenshot|semrush|ahrefs|dataprovider|petalbot|gptbot|claudebot|ccbot/i
 
 export function botMu(userAgent: string | null | undefined): boolean {
   if (!userAgent) return true // UA yoksa gerçek tarayıcı sayılmaz
@@ -82,7 +84,9 @@ export function botMu(userAgent: string | null | undefined): boolean {
 export function cihazTipi(userAgent: string | null | undefined): 'mobile' | 'tablet' | 'desktop' | 'bot' {
   if (!userAgent) return 'bot'
   if (botMu(userAgent)) return 'bot'
-  if (/ipad|tablet|playbook|silk|(android(?!.*mobile))/i.test(userAgent)) return 'tablet'
+  // Android'de telefon "Mobile" yazar, tablet yazmaz. Instagram kimliğin sonuna
+  // ikinci kez "Android (…)" eklediği için sıraya bakılmaz (22 Ara 2026).
+  if (/ipad|tablet|playbook|silk/i.test(userAgent) || (/android/i.test(userAgent) && !/mobile/i.test(userAgent))) return 'tablet'
   if (/mobile|iphone|ipod|android|blackberry|iemobile|opera mini/i.test(userAgent)) return 'mobile'
   return 'desktop'
 }
@@ -168,6 +172,7 @@ export async function olayYaz(girdi: OlayGirdi): Promise<void> {
 /** İstek başlıklarından rıza durumunu ve kimlikleri çözer (sunucu tarafı). */
 export function istektenKimlik(cookieHeader: string | null | undefined): {
   visitorId: string | null
+  /** Hareketler üyelik hesabına bağlanabilir mi. */
   consentVar: boolean
 } {
   if (!cookieHeader) return { visitorId: null, consentVar: false }
@@ -181,6 +186,7 @@ export function istektenKimlik(cookieHeader: string | null | undefined): {
   const acik = katmanBAcik(consent)
   return {
     visitorId: acik ? cerezler[VISITOR_COOKIE] || null : null,
-    consentVar: acik,
+    // Eski sürüme verilen izin hesapla ilişkilendirmeyi kapsamıyor (rizaSurumu v1.1).
+    consentVar: acik && consent?.version === CONSENT_VERSION,
   }
 }

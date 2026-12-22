@@ -54,12 +54,15 @@ export default function SiparisNoKarti({ orderNumber }: { orderNumber: string })
         </p>
         <button
           onClick={kopyala}
-          aria-label="Sipariş numarasını kopyala"
+          aria-label={kopyalandi ? 'Sipariş numarası kopyalandı' : 'Sipariş numarasını kopyala'}
           className="flex h-11 w-11 items-center justify-center rounded-[4px] text-ink-soft transition-colors hover:text-accent-deep"
         >
           {kopyalandi ? <Check size={18} className="text-accent-deep" /> : <Copy size={18} />}
         </button>
       </div>
+      <p role="status" className="min-h-[18px] text-center font-body text-[12px] text-ink-soft">
+        {kopyalandi ? 'Kopyalandı.' : ''}
+      </p>
       <p className="mt-2 text-center font-body text-[13px] leading-relaxed text-ink-soft">
         <strong>Bu numarayı not alın.</strong> Onay e-postası ulaşmazsa siparişinize bu
         numarayla{' '}

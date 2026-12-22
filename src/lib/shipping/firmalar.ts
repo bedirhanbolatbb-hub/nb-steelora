@@ -32,6 +32,19 @@ export const KARGO_FIRMALARI: KargoFirmasi[] = [
   { slug: 'tnt', ad: 'TNT', sube: 'TNT servis noktasına' },
 ]
 
+/**
+ * İade gönderisinde kullanılan taşıyıcıların adları — ön bilgilendirme formu,
+ * sözleşme ve sipariş postası için (MSY m.5/1-g: satıcının iade için öngördüğü
+ * taşıyıcı siparişten önce bildirilir; 22 Ara 2026). Yurt dışı taşıyıcıları
+ * (UPS, DHL, TNT) yurt içi iadede kullanılmaz.
+ */
+export const IADE_TASIYICILARI: readonly string[] = KARGO_FIRMALARI.filter(
+  (f) => !['ups', 'dhl', 'tnt'].includes(f.slug)
+).map((f) => f.ad)
+
+/** "Aras Kargo, Sürat Kargo, … ya da Kolay Gelsin" */
+export const IADE_TASIYICI_LISTESI = `${IADE_TASIYICILARI.slice(0, -1).join(', ')} ya da ${IADE_TASIYICILARI.at(-1)}`
+
 function normalize(deger: string | null | undefined): string {
   return (deger ?? '')
     .trim()

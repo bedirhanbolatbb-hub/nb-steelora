@@ -1,3 +1,4 @@
+import { kalemKapsamda, type HesapKampanyasi } from './hesap'
 import type { VitrinIndirimi } from './vitrinIndirimi'
 
 /**
@@ -33,10 +34,56 @@ export type VitrinFiyat = {
   indirimliMi: boolean
 }
 
+/** Koşullu kampanyanın rozetinin yazılacağı ürünler (vitrinIndirimi `rozetKapsami`). */
+export type RozetKapsami = Pick<HesapKampanyasi, 'kapsam' | 'hedefler' | 'stokAzami' | 'fiyatMin' | 'fiyatMax'>
+
+/**
+ * Bu ürünün yanında anlatılacak kampanya: kapsamına girdiği kampanya, girmiyorsa
+ * üyelik teklifi. Kapsamı motor belirler (hesap.ts `kalemKapsamda`), ikinci bir
+ * eşleştirme kuralı yazılmaz.
+ */
+export function urunKampanyasi(
+  kampanya: VitrinIndirimi | null | undefined,
+  urun: {
+    id: string
+    display_title?: string | null
+    gender?: string | null
+    trendyol_category?: string | null
+    trendyol_stock?: number | null
+  },
+  listeFiyati: number
+): VitrinIndirimi | null {
+  if (!kampanya) return null
+  if (!kampanya.kapsam) return kampanya
+  const kalem = {
+    productId: String(urun.id).slice(0, 8),
+    fiyat: listeFiyati,
+    adet: 1,
+    ad: urun.display_title ?? undefined,
+    cinsiyet: urun.gender,
+    kategori: urun.trendyol_category,
+    stok: urun.trendyol_stock,
+  }
+  return kalemKapsamda(kalem, kampanya.kapsam as HesapKampanyasi) ? kampanya : kampanya.uyelik
+}
+
+/** Üyelik teklifinin kaydı: tek başına yürürlükteyse kendisi, değilse yanında taşındığı kampanyadaki. */
+export const uyelikKaydi = (kampanya: VitrinIndirimi | null | undefined): VitrinIndirimi | null =>
+  kampanya?.uyeTeklifi ? kampanya : (kampanya?.uyelik ?? null)
+
 /** Kuruşa yuvarlar — motorla aynı kural. */
 function kurus(n: number): number {
   return Math.round(n * 100) / 100
 }
+
+/**
+ * Yüzde indirimli tutar — sitede gösterilen her indirimli fiyat buradan geçer.
+ *
+ * Yuvarlama motorla birebir aynıdır (hesap.ts `kampanyaIndirimi`): önce İNDİRİM
+ * kuruşa yuvarlanır, sonra düşülür. Fiyatı doğrudan oranla çarpmak bazı
+ * tutarlarda bir kuruş farklı çıkar (329,90 ₺, %25: çarpım 247,43, sepet 247,42).
+ */
+export const yuzdeIndirimli = (liste: number, oran: number): number => kurus(liste - kurus((liste * oran) / 100))
 
 /**
  * @param listeFiyati Ürünün indirimsiz fiyatı (override_price ?? display_price).
@@ -49,7 +96,7 @@ export function vitrinFiyati(
   const liste = Number(listeFiyati) || 0
 
   if (kampanya?.fiyatGoster && kampanya.oran) {
-    const indirimli = kurus(liste * (1 - kampanya.oran / 100))
+    const indirimli = yuzdeIndirimli(liste, kampanya.oran)
     // İndirim fiyatı düşürmüyorsa üstü çizili göstermenin anlamı yok.
     if (indirimli > 0 && indirimli < liste) {
       return {
@@ -70,6 +117,20 @@ export function vitrinFiyati(
     rozet: kampanya?.rozet ?? null,
     indirimliMi: false,
   }
+}
+
+/**
+ * Üyelik teklifiyle bu ürünün tutarı (22 Ara 2026). Yalnız KOŞULUYLA birlikte
+ * yazılır ("Üyelere ilk siparişte ₺374,92"), ürünün fiyatı olarak basılmaz.
+ */
+export function uyeFiyati(
+  listeFiyati: number | null | undefined,
+  kampanya: VitrinIndirimi | null | undefined
+): number | null {
+  const liste = Number(listeFiyati) || 0
+  const oran = kampanya?.uyeTeklifi?.oran
+  if (!oran || liste <= 0) return null
+  return yuzdeIndirimli(liste, oran)
 }
 
 /**

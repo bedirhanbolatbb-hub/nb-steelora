@@ -445,3 +445,45 @@ uçta (Vercel Firewall kuralı, ücretsiz) engelleme — gerekirse.
 (src/lib/gorsel/kadrajAyari.ts): kadraj tüm vitrinde geçici kapalı, kartlar Trendyol
 görselini doğrudan alır. Kalıcı çözüm: kadrajı önceden üretip (panel/cron, 13 Ara
 sonrası) karta depo adresini doğrudan yazmak; sonra sabit false.
+
+
+## 22 Aralık 2026 — üçüncü tur: süzgeçsiz her sayfa önbellekten
+
+Ölçüm (22 Ara 04.10 TR, Usage, son 30 gün): **3 sa 17 dk 47 sn / 4 sa**. Son
+günler 300–390 sn; 22–28 Kas'ın yoğun günleri (~75 dk) 29 Ara'ya kadar pencereden
+düşüyor. Payın kabaca dörtte üçü yayınlardan ve panel kayıtlarından geliyor.
+Durdurma sınırı: 30 günlük toplam **3 sa 30 dk**'ya varırsa yayın ve bütün
+vitrini tazeleyen kayıt yapılmaz. Sınır aşılınca kapanan site, kullanım düşse de
+kendiliğinden açılmaz.
+
+- **Durağan olanlar (24 saat):** kategori, `/urunler`, `/sepet`, `/kargo-takip`,
+  rehber listesi, iletişim, SSS, yasal sayfalar, site haritası, `llms.txt`.
+  Süzgeç, sıralama ya da sayfa taşımayan liste adresi next.config
+  `rewrites.beforeFiles` ile `/onbellek/...` ikizine çevrilir; ötekiler istek
+  anında kurulur. Ters kurulmaz: süzgeçli adres iç sayfaya çevrilince Next aynı
+  isteği iki kez gönderiyordu. Süzgeç adı eklenirse `LISTE_PARAMETRELERI`'ne de
+  yazılır; `usePathname` bu sayfalarda sunucuda `/onbellek/...` görür
+  (`src/hooks/useVitrinYolu.ts`).
+- **Rehber ve seçki sayfaları derlemede üretilir** (`generateStaticParams`
+  yayındaki adresleri döndürür). Ürünler eklenmez: ~430 sayfa her yayında
+  yeniden kurulurdu. `dynamicParams = false` yazılmaz; sonradan açılan seçki
+  ve yazı 404 verirdi.
+- **Okuma hatası "kayıt yok" sayılmaz.** Veri sunucusu yanıt vermezse sayfa hata
+  fırlatır, Next son iyi kopyayı sunmayı sürdürür. Önceden bir anlık kesinti
+  404'ü 1–7 gün önbelleğe yazıyordu.
+- **Hedefli tazeleme** (`src/lib/cache/vitrin.ts`): ürün kaydı ürünü, gruptaki
+  seçenekleri ve kart basan listeleri; blog kaydı yazıyı; kategori tanıtımı o
+  kategoriyi tazeler. Bütün vitrini yalnız menüyü, alt bilgiyi ya da kampanyayı
+  değiştiren kayıt boşaltır. Kalıp adreste rota grubu yazılır
+  (`/(store)/onbellek/kategori/[slug]`); yazılmazsa Next hiçbir sayfayı eşleştirmez.
+- **Süreç içi kopyalar kalktı** (menü, alt bilgi, ana sayfa verisi): panel kaydı
+  önbelleğe eski hâliyle yazılabiliyordu. Yerine React `cache`.
+- **Sentry** sunucuda yalnız hata olunca yüklenir; tarayıcıda da ilk hatada iner.
+- **404** kendi dosyasında (`global-not-found.tsx`): eski hâli her sayfanın
+  verisine ikinci bir menü ve alt bilgi ekliyordu (31–43 KB).
+- **`/api/gorsel/kadraj` ucu kaldırıldı.** Kartlardaki yakınlaştırma artık CSS ile
+  (`vitrin_odak`, Panel → Ürün → kart kadrajı); sunucuda görsel üretilmiyor.
+  6 Aralık'taki geçici kapatma anahtarı da silindi.
+
+Yayından sonra: 24 saatlik Usage ölçümü, `x-vercel-cache` ile kategori ve
+`/urunler` HIT kontrolü.

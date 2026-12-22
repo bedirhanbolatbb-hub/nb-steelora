@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import type { KategoriRehberi as Rehber } from '@/lib/metin/kategoriRehberi'
+import type { KategoriRehberi as Rehber, RehberSorusu } from '@/lib/metin/kategoriRehberi'
 
 /**
  * Kategori ve malzeme sayfalarının rehber bölümü (21 Ara 2026).
@@ -34,6 +34,26 @@ export function RehberMetni({ metin }: { metin: string }) {
   return <>{parcalar}</>
 }
 
+/** "Sık sorulanlar" sütunu — kategori ve seçki sayfalarında aynı. */
+export function RehberSorulari({ sorular }: { sorular: RehberSorusu[] }) {
+  if (sorular.length === 0) return null
+  return (
+    <div className="min-w-0 max-w-prose">
+      <h2 className="font-heading text-[22px] lg:text-[28px] font-medium text-ink">Sık sorulanlar</h2>
+      <div className="mt-4 divide-y divide-line border-y border-line">
+        {sorular.map((s) => (
+          <div key={s.soru} className="py-4">
+            <h3 className="font-body text-[15px] font-medium text-ink">{s.soru}</h3>
+            <p className="mt-1.5 font-body text-[14px] leading-relaxed text-ink-soft">
+              <RehberMetni metin={s.cevap} />
+            </p>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 export default function KategoriRehberi({ rehber }: { rehber: Rehber }) {
   return (
     <section className="border-t border-line bg-surface-muted">
@@ -54,21 +74,7 @@ export default function KategoriRehberi({ rehber }: { rehber: Rehber }) {
           </div>
         </div>
 
-        {rehber.sss.length > 0 && (
-          <div className="min-w-0 max-w-prose">
-            <h2 className="font-heading text-[22px] lg:text-[28px] font-medium text-ink">Sık sorulanlar</h2>
-            <div className="mt-4 divide-y divide-line border-y border-line">
-              {rehber.sss.map((s) => (
-                <div key={s.soru} className="py-4">
-                  <h3 className="font-body text-[15px] font-medium text-ink">{s.soru}</h3>
-                  <p className="mt-1.5 font-body text-[14px] leading-relaxed text-ink-soft">
-                    <RehberMetni metin={s.cevap} />
-                  </p>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
+        <RehberSorulari sorular={rehber.sss} />
       </div>
     </section>
   )

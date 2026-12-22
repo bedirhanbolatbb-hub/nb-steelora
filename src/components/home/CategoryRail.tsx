@@ -2,7 +2,16 @@ import Link from 'next/link'
 import { ArrowRight } from 'lucide-react'
 import DuyarliGorsel from '@/components/store/DuyarliGorsel'
 import BolumBasligi from '@/components/home/BolumBasligi'
-import { CATEGORIES } from '@/lib/catalog/categories'
+import { CATEGORIES, MALZEME_SAYFALARI } from '@/lib/catalog/categories'
+
+/**
+ * Izgaranın altındaki satır (22 Ara 2026): çelik listeleri ve 316L seçkisi —
+ * en çok ziyaretçi getiren sayfalara ana sayfa gövdesinden hiç bağlantı yoktu.
+ */
+const CELIK_BAGLARI = [
+  ...MALZEME_SAYFALARI.map((m) => ({ href: `/kategori/${m.slug}`, ad: m.title })),
+  { href: '/koleksiyon/316l-celik-takilar', ad: 'Tümü' },
+]
 
 /**
  * Kategoriler v3 — ızgara (24 Kas 2026 tasarım denetimi).
@@ -36,7 +45,7 @@ export default function CategoryRail({
                       alt=""
                       className="object-cover transition-transform duration-700 group-hover:scale-[1.05]"
                       sizes="(max-width: 1023px) 25vw, 160px"
-                      kadraj="11"
+                      odakli="kare"
                     />
                   )}
                 </div>
@@ -58,6 +67,20 @@ export default function CategoryRail({
           </Link>
         </li>
       </ul>
+
+      <p className="mt-6 flex flex-wrap items-center gap-x-4 font-body text-[14px] text-ink-soft">
+        <span>Yalnız 316L çelik:</span>
+        {CELIK_BAGLARI.map((b) => (
+          <Link
+            key={b.href}
+            prefetch={false}
+            href={b.href}
+            className="inline-flex min-h-[44px] items-center text-ink underline decoration-accent underline-offset-4 transition-colors hover:text-accent-deep"
+          >
+            {b.ad}
+          </Link>
+        ))}
+      </p>
     </section>
   )
 }

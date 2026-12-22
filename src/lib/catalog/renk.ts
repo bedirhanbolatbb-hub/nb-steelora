@@ -32,11 +32,14 @@ export function renkTemizle(deger: unknown): string | null {
   return metin.length > 0 ? metin : null
 }
 
-/** Addaki AÇIK renk beyanı: "Gold Renk", "Altın Renk", "Gümüş Renk", "Silver Renk". */
+/**
+ * Addaki AÇIK renk beyanı: "Gold Renk", "Gümüş Renk", "Gümüş Kadın Bileklik".
+ * Tek başına "gümüş" yetmez: "925 ayar gümüş çivi" rengi değil parçayı anlatır.
+ */
 function addanRenk(ad: string | null | undefined): RenkGrubu | null {
   const a = kucuk(ad ?? '')
-  if (/(^|\s)(gold|altın)\s+renk/.test(a)) return 'altin'
-  if (/(^|\s)(gümüş|silver)\s+renk/.test(a)) return 'gumus'
+  if (/(^|\s)(gold|altın)\s+(renk|kadın)/.test(a)) return 'altin'
+  if (/(^|\s)(gümüş|silver)\s+(renk|kadın)/.test(a)) return 'gumus'
   return null
 }
 
@@ -48,8 +51,12 @@ function addanRenk(ad: string | null | undefined): RenkGrubu | null {
 export function renkGrubu(trendyolRengi: string | null | undefined, trendyolAdi?: string | null): RenkGrubu | null {
   const r = kucuk(trendyolRengi ?? '')
   if (!r) return null
-  if (r === 'altın' || r === 'gold') return 'altin'
-  if (r === 'gümüş' || r === 'silver') return 'gumus'
+  // 22 Ara 2026: beş üründe alan ile başlık çelişiyor (NBP003, NBP004, NBP006
+  // altın renkli ama alan "Gümüş"; NBK069 ve NBB136 tersi) ve fotoğraf başlığı
+  // doğruluyor. İki metal rengi çelişirse başlık kazanır; "Bordo" gibi başka
+  // bir renk yazıyorsa alan kalır, çünkü taşın rengini söylüyor.
+  if (r === 'altın' || r === 'gold') return addanRenk(trendyolAdi) ?? 'altin'
+  if (r === 'gümüş' || r === 'silver') return addanRenk(trendyolAdi) ?? 'gumus'
   // Tek ya da iki karakter: harf seçeneği (A, B, Ç…), renk değil.
   if (r.length <= 2) return addanRenk(trendyolAdi)
   return 'diger'

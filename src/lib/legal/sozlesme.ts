@@ -30,7 +30,14 @@
 // iade" vaadiyle de çelişiyordu (BB kararı, 24 Kas 2026). Tek istisna kişiye
 // özel hazırlanan ürünler (m.15/1-b). Değişiklik tüketici LEHİNE olduğu için
 // eski sürümü onaylamış siparişlerde de küpe/piercing iadesi reddedilmez.
-export const SOZLESME_SURUMU = '2026-11-25.1'
+// 22.12.2026 — ESASA İLİŞKİN, hepsi tüketici LEHİNE: (1) "SATICI, sipariş
+// onaylanmadan önce fiyat değişikliği yapma hakkını saklı tutar" cümlesi kalktı —
+// havalede para yoldayken fiyat artırılabilir diye okunuyordu, sistem de bunu hiç
+// yapmıyor (Haksız Şartlar Yön. Ek-1/i). (2) İade taşıyıcıları adlarıyla yazıldı
+// (MSY m.5/1-g). (3) Üye olmadan cayma yolu (kargo takip sayfası) eklendi.
+// (4) "Görseller temsilidir" yerine yapay zekâ görsellerinin işaretlendiği yazıldı.
+// Onaylanan her sürümün değişmeyen kopyası public/sozlesme/<sürüm>.html dosyasıdır.
+export const SOZLESME_SURUMU = '2026-12-22.1'
 
 /**
  * Yasal süreler ve eşikler — TEK KAYNAK (Faz 20'de mevzuattan doğrulandı).
@@ -89,6 +96,17 @@ export const ONARIM_DEGISIM_IS_GUNU = 30
 export const HAKEM_HEYETI_SINIRI_TL = 186_000
 export const HAKEM_HEYETI_YILI = 2026
 
+/**
+ * Onaylanan metnin değişmeyen kopyası (22 Ara 2026). Sayfalar her zaman GÜNCEL
+ * metni gösteriyor; postada "sürüm … onaylandı" yazsa da müşteri ileride o metni
+ * göremezdi. Dosya public/sozlesme/ altındadır (araclar/sozlesme-kopyasi.mjs
+ * üretir); sürüm yükselince yeni dosya eklenir, eskisi SİLİNMEZ.
+ */
+export const sozlesmeKopyasi = (surum: string) => `/sozlesme/${surum}.html`
+export const SOZLESME_KOPYASI = sozlesmeKopyasi(SOZLESME_SURUMU)
+/** Aynı kopyanın PDF'i: sipariş postasına eklenir (lib/emails/siparisPostasi.ts). */
+export const sozlesmePdfi = (surum: string) => `/sozlesme/${surum}.pdf`
+
 export const SOZLESME_YOLLARI = {
   onBilgilendirme: '/on-bilgilendirme-formu',
   mesafeliSatis: '/mesafeli-satis-sozlesmesi',
@@ -111,6 +129,12 @@ export const URUN_TOLERANS_KISA =
   // değildi. Hukuki etki aynı — tolerans ayıp sayılmaz, gerçek kusurda haklar
   // saklı — yalnız dayanak doğru yazıldı. Sürüm bu yüzden yükseltildi.
   'Bu ürün grubunda renk tonu, taş yerleşimi ve simetride ürünler arasında küçük farklılıklar olabilir; bunlar üretimin doğasıdır. Kırık, eksik parça ya da yanlış ürün gibi gerçek bir kusurda ayıplı mal haklarınız saklıdır.'
+
+/**
+ * Kusurlu üründe hakkın kısa hâli (6502 s.K. m.11; tamamı /kargo-ve-iade'de).
+ * Yeni bir söz ya da süre değildir: kanundaki hak, satın alma düğmesinin yanında.
+ */
+export const KUSURLU_URUN_KISA = 'Kusurlu ya da yanlış ürün gelirse değişim ya da para iadesi; seçim sizin.'
 
 /** Siparişe damgalanan onay kaydı. */
 export type SozlesmeOnayi = {

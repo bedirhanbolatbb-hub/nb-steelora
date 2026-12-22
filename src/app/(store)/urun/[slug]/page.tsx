@@ -1,60 +1,64 @@
 import type { Metadata } from 'next'
-import { CAYMA_SURESI_GUN, URUN_TOLERANS_KISA } from '@/lib/legal/sozlesme'
-import Image from 'next/image'
 import Link from 'next/link'
-import { CalendarDays, ChevronLeft, RotateCcw, ShieldCheck, Truck } from 'lucide-react'
+import { cache } from 'react'
+import { Gift, RotateCcw, ShieldCheck, Truck } from 'lucide-react'
 import { createPublicClient } from '@/lib/supabase/public'
 import { createServiceClient } from '@/lib/supabase/service'
 import { notFound, permanentRedirect } from 'next/navigation'
 import { formatPrice } from '@/lib/utils'
+import { CAYMA_SURESI_GUN, KUSURLU_URUN_KISA, URUN_TOLERANS_KISA } from '@/lib/legal/sozlesme'
 import { vitrinIndirimiGetir } from '@/lib/campaigns/vitrinIndirimi'
+import { vitrinFiyati } from '@/lib/campaigns/vitrinFiyat'
 import {
   FREE_SHIPPING_LABEL,
+  FREE_SHIPPING_SHORT,
   GONDERIM_BOLGESI,
-  HAZIRLIK_LABEL,
   TESLIM_CUMLESI,
   tahminiTeslimEtiketi,
 } from '@/lib/shipping'
-import { odemeGuvenceSatiri } from '@/lib/metin/guven'
+import { odemeGuvenceKisa } from '@/lib/metin/guven'
 import { kartOdemesiAcikMi } from '@/lib/tosla/client'
 import { saticiPuaniOku } from '@/lib/metin/saticiPuani'
 import { SaticiPuaniKarti } from '@/components/store/SaticiPuani'
-import { cleanDescription, iddiaTemizle, hasContent } from '@/lib/catalog/description'
-import { materialCare, materialLabel, materialNote } from '@/lib/catalog/material'
+import { aciklamaBloklari, iddiaTemizle } from '@/lib/catalog/description'
+import { materialLabel, materialNote } from '@/lib/catalog/material'
+import { bakimBolumu, urunKunyesi, yuzukOlcusu } from '@/lib/catalog/urunBilgisi'
+import { ONERI_KOLONLARI, satistaOlanlar, urunOnerileri } from '@/lib/catalog/oneriVerisi'
+import type { OneriUrunu } from '@/lib/catalog/oneri'
 import { sssUrun } from '@/lib/legal/sss'
+import { adiBekliyorMu, harfi, renkDegeri } from '@/lib/besleme/kalemler'
+import { markaKategoriYolu, urunUstSayfalari } from '@/lib/catalog/categories'
 import { urunOlcusu } from '@/lib/catalog/olculer'
-import { markaKategorisi, markaKategoriYolu } from '@/lib/catalog/categories'
+import { sayfaAciklamasi, sayfaBasligi } from '@/lib/catalog/sayfaBasligi'
 import { getSiteContent } from '@/lib/supabase/content'
+import { urunYorumlari } from '@/lib/yorum/yorumlar'
 import WishlistButton from '@/components/store/WishlistButton'
 import { resolveBadge } from '@/lib/catalog/badge'
 import ProductImageGallery from '@/components/store/ProductImageGallery'
 import ProductVariants from '@/components/store/ProductVariants'
-import { getGroupCanonicalSlug, getVariantGroup } from '@/lib/catalog/variantGroup'
-import { halefSlugBul } from '@/lib/catalog/halefUrun'
+import { getVariantGroup, grupDizini } from '@/lib/catalog/variantGroup'
 import ProductAccordion from '@/components/store/ProductAccordion'
+import { ParcaToplami, SetParcalari, SetteVar } from '@/components/store/SetBilgisi'
 import AddToCartButton from '@/components/store/AddToCartButton'
 import StickyBuyBar, { BUY_BLOCK_ID } from '@/components/store/StickyBuyBar'
 import JsonLd from '@/components/seo/JsonLd'
-import { breadcrumbJsonLd, plainText, productJsonLd, sayfaUstVerisi } from '@/lib/seo'
+import KirintiYolu from '@/components/seo/KirintiYolu'
+import { adSatiri } from '@/lib/catalog/variants'
+import { ORG_NAME, SITE_URL, plainText, productJsonLd, sayfaUstVerisi } from '@/lib/seo'
 import RelatedProducts from '@/components/store/RelatedProducts'
 import ReviewList from '@/components/store/ReviewList'
 import RecentlyViewedTracker from '@/components/store/RecentlyViewedTracker'
 import RecentlyViewed from '@/components/store/RecentlyViewed'
-import { WHATSAPP_URL } from '@/lib/contact'
-import UrunFiyati from '@/components/store/UrunFiyati'
+import { YANIT_SAATLERI, whatsappUrl } from '@/lib/contact'
+import UrunFiyati, { TrendyolKarsiligi } from '@/components/store/UrunFiyati'
 import TahminiTeslim from '@/components/store/TahminiTeslim'
+import SatistaDegil from './SatistaDegil'
+import UstSatir from './UstSatir'
 
 // Aciliyet ve rozet mantığı lib/catalog/badge.ts'te: "Son 1 adet" yalnız gerçekten
 // son adette basılır; katalogda stok 1-5 arası ürün çoğunlukta olduğu için eşik
 // 1'in üstüne çıkarılırsa sinyal gürültüye döner.
 
-
-
-/**
- * SEO başlığı ve açıklaması UZUN Trendyol adından üretilir; sayfadaki H1
- * görünen (kısa/override) addır. Böylece kısa ad kampanyası arama görünürlüğünü
- * değiştirmez.
- */
 /**
  * Ürün sayfası önbellekten verilir (14 Kas 2026, ücretsiz plandaki sunucu
  * süresi): ilk ziyarette üretilir, en fazla 24 saat saklanır (15 Kas; önce 1
@@ -75,50 +79,92 @@ export async function generateStaticParams() {
   return []
 }
 
+/** `products` satırı: önerilerin okuduğu alanlar + satıştan kalkan ürünün sayfası için ad ve görsel kaynağı. */
+type UrunKaydi = OneriUrunu & {
+  trendyol_images: string[] | null
+  override_images: string[] | null
+  trendyol_description: string | null
+  override_description: string | null
+  review_count: number | null
+}
+
+/**
+ * Ürünün vitrin kaydı (yalnız satıştaysa dolu) ve `products` satırı. Üst veri
+ * ile sayfa aynı okumayı paylaşır.
+ *
+ * Okuma HATASI "ürün yok" sayılmaz (22 Ara 2026): veritabanına bir an
+ * ulaşılamadığında sayfa 404 basıyor, o 404 yedi gün önbellekte kalıyordu. Hata
+ * fırlatılınca Next son sağlam sayfayı sunar ve sonraki ziyarette yeniden dener.
+ */
+const urunuOku = cache(async (slug: string) => {
+  const [vitrin, kayit] = await Promise.all([
+    createPublicClient().from('products_display').select('*').eq('slug', slug).maybeSingle(),
+    createServiceClient()
+      .from('products')
+      .select(
+        `${ONERI_KOLONLARI}, trendyol_images, override_images, trendyol_description, override_description, review_count`
+      )
+      .eq('slug', slug)
+      .maybeSingle(),
+  ])
+  const hata = vitrin.error ?? kayit.error
+  if (hata) throw new Error(`Ürün okunamadı (${slug}): ${hata.message}`)
+  return { product: vitrin.data, kayit: kayit.data as unknown as UrunKaydi | null }
+})
+
+const gorunenAd = (k: UrunKaydi) => k.override_title ?? k.trendyol_title ?? ''
+const ilkGorsel = (k: UrunKaydi) => k.override_images?.[0] ?? k.trendyol_images?.[0] ?? null
+
 export async function generateMetadata({
   params,
 }: {
   params: Promise<{ slug: string }>
 }): Promise<Metadata> {
   const { slug } = await params
-  const supabase = createPublicClient()
-  const [{ data }, { data: priceRow }] = await Promise.all([
-    supabase
-      .from('products_display')
-      .select(
-        'slug, trendyol_title, display_title, display_images, trendyol_category, display_price, gender, trendyol_stock, created_at'
-      )
-      .eq('slug', slug)
-      .maybeSingle(),
-    createServiceClient().from('products').select('override_price').eq('slug', slug).maybeSingle(),
-  ])
+  const { product: data, kayit } = await urunuOku(slug)
 
-  if (!data) return {}
+  if (!data) {
+    if (!kayit) return {}
+    // Satıştan kalkmış ürün: sayfa açılır ama dizine girmez.
+    return {
+      ...sayfaUstVerisi({
+        baslik: gorunenAd(kayit),
+        aciklama: `${gorunenAd(kayit)} şu an satışta değil. Satıştaki benzer ürünler bu sayfada.`,
+        yol: `/urun/${slug}`,
+        gorsel: ilkGorsel(kayit),
+      }),
+      robots: { index: false, follow: true },
+    }
+  }
 
-  // Kardeş varyantlar aynı başlığı, aynı açıklamayı ve aynı fiyatı taşıyor;
-  // canonical grubun kapağını gösterir (Faz 18). Sayfalar erişilebilir kalır.
-  const canonicalSlug = await getGroupCanonicalSlug(data)
+  // Aynı renk ve harfteki kardeşler grubun kapağını, farklı olan kendini gösterir
+  // (lib/catalog/dizinHedefi). Sayfalar erişilebilir kalır.
+  const hedefSlug = await grupDizini(data)
 
   // Faz 11F: açıklamadaki fiyat sayfa gövdesiyle AYNI hesaptan gelir. Önceden
   // ham display_price basılıyordu; ne özel fiyat (override_price) ne de vitrin
   // kampanyası hesaba katıldığı için katalogda %30 kampanya açıkken arama
   // sonucunda 479,90 ₺ görünüp sayfada 335,93 ₺ yazıyordu.
-  const vitrinIndirimi = await vitrinIndirimiGetir()
-  const listeFiyati = Number(priceRow?.override_price ?? data.display_price) || 0
-  const odenecekFiyat =
-    vitrinIndirimi?.fiyatGoster && vitrinIndirimi.oran
-      ? Math.round(listeFiyati * (1 - vitrinIndirimi.oran / 100) * 100) / 100
-      : listeFiyati
+  const listeFiyati = Number(kayit?.override_price ?? data.display_price) || 0
+  const fiyat = vitrinFiyati(listeFiyati, await vitrinIndirimiGetir())
 
-  const seoTitle = data.trendyol_title || data.display_title
-  const description = `${seoTitle} — ${data.trendyol_category ?? 'NB Steelora'}. ${formatPrice(
-    odenecekFiyat
-  )}. ${FREE_SHIPPING_LABEL}, ${CAYMA_SURESI_GUN} gün içinde iade.`
+  // Google başlığı H1'den ayrıdır (lib/catalog/sayfaBasligi): kelimeler ürün
+  // beslemesiyle aynı yerden gelir, 60 karaktere göre dizilir.
+  const girdi = {
+    gorunenAd: adiBekliyorMu(data) ? null : data.display_title,
+    trendyolAdi: data.trendyol_title,
+    malzeme: data.material_type,
+    cinsiyet: data.gender,
+    renk: kayit?.trendyol_color,
+    olcu: urunOlcusu({ trendyol_title: data.trendyol_title, trendyol_description: data.trendyol_description }),
+    beden: yuzukOlcusu(kayit ?? data),
+    harf: harfi(data),
+  }
 
   return sayfaUstVerisi({
-    baslik: seoTitle,
-    aciklama: description,
-    yol: `/urun/${canonicalSlug}`,
+    tamBaslik: sayfaBasligi(girdi),
+    aciklama: sayfaAciklamasi(girdi, formatPrice(fiyat.gosterilen)),
+    yol: `/urun/${hedefSlug}`,
     gorsel: data.display_images?.[0] ?? null,
   })
 }
@@ -129,28 +175,38 @@ export default async function UrunDetayPage({
   params: Promise<{ slug: string }>
 }) {
   const { slug } = await params
-  const supabase = createPublicClient()
-  const service = createServiceClient()
+  const { product, kayit } = await urunuOku(slug)
 
-  const [{ data: product }, { data: priceRow }] = await Promise.all([
-    supabase.from('products_display').select('*').eq('slug', slug).single(),
-    service.from('products').select('override_price').eq('slug', slug).single(),
-  ])
-
-  if (!product) {
-    // Ürün pasife alınmışsa birebir karşılığı var mı? Varsa eski adres
-    // kalıcı olarak (308) oraya taşınır — yoksa 404'te kalır (Faz 18).
-    const halef = await halefSlugBul(slug)
-    if (halef && halef !== slug) permanentRedirect(`/urun/${halef}`)
-    notFound()
+  if (!product || !kayit) {
+    if (!kayit) notFound()
+    // Satıştan kalkmış ürün (22 Ara 2026): aynı seçenek yeni barkodla satıştaysa
+    // eski adres kalıcı olarak (308) oraya gider; değilse "satışta değil" sayfası.
+    const [{ halefSlug, ayniModel, benzerler }, yorumlar] = await Promise.all([
+      satistaOlanlar(kayit),
+      urunYorumlari(kayit.id, kayit.review_count),
+    ])
+    if (halefSlug && halefSlug !== slug) permanentRedirect(`/urun/${halefSlug}`)
+    return (
+      <SatistaDegil
+        id={kayit.id}
+        ad={gorunenAd(kayit)}
+        gorsel={ilkGorsel(kayit)}
+        kategori={kayit.trendyol_category}
+        cinsiyet={kayit.gender}
+        olcu={yuzukOlcusu(kayit)}
+        ayniModel={ayniModel}
+        benzerler={benzerler}
+        yorumlar={yorumlar}
+      />
+    )
   }
 
   // Ürün görüntüleme sunucuda ölçülür (Faz 12) — engelleyicilerden etkilenmez.
 
-  // products_display view'u override_price içermeyebilir — direkt products
-  // tablosundan al. (Sütun adı 'custom_price' sanılıyordu; gerçek ad
-  // override_price — yanlış ad sorguyu patlatıp özel fiyatı sessizce yok
-  // sayıyordu, panel ürün sayfası da 404 veriyordu.)
+  // Yüzüğün numarası: satışta tek ölçüsü kalan modelde etiket silinmiş olur,
+  // numara ürünün kendi metninden okunur (S5-16).
+  const olcu = yuzukOlcusu(kayit)
+
   /**
    * İSTEMCİYE GİDEN NESNEDEN ham pazaryeri açıklaması ÇIKARILIR (5 Eyl 2026).
    *
@@ -158,58 +214,74 @@ export default async function UrunDetayPage({
    * Next onu sayfa kaynağına serileştiriyordu. Ekranda görünmese de tedarikçinin
    * "özel tasarımıyla hazırlanmış" cümlesi sayfa kaynağında duruyordu; açıklama
    * zaten sunucuda temizlenmiş hâliyle basılıyor, ham metnin istemcide hiçbir
-   * işi yok.
+   * işi yok. Panel notu da ("Yalnız panelde görünür"), pazaryeri fiyatı da
+   * istemciye gitmez.
    */
   const mergedProduct = {
     ...product,
     trendyol_description: null,
     override_description: null,
-    override_price: priceRow?.override_price ?? product.override_price ?? null,
+    trendyol_price: 0,
+    note: null,
+    override_price: kayit.override_price ?? product.override_price ?? null,
+    variant_label: product.variant_label ?? olcu,
   }
 
   const material = materialLabel(product.material_type)
-  const malzemeNotu = materialNote(product.material_type)
-  // 24 Kas 2026 tasarım denetimi: telefonda kırıntı satırı yerine tek geri
-  // bağlantısı; ödeme sözü ve sorular ürünün kendi malzemesine göre.
   const kategoriYolu = markaKategoriYolu(product.trendyol_category)
   const kartAcik = kartOdemesiAcikMi()
 
-  const olcu = urunOlcusu(product)
-  // Faz 11D: hediye kutusu görseli panelden (Hakkımızda ile aynı tek kaynak).
-  const icerik = await getSiteContent()
-  const hediyeGorseli = (icerik.hakkimizda_gorsel_paket || '').trim() || '/hediye-paketi.jpg'
+  const [icerik, vitrinIndirimi, { members: variantMembers, useLabels }, { birlikte, renkEsi, aile, set }, yorumlar] =
+    await Promise.all([
+      getSiteContent(),
+      vitrinIndirimiGetir(),
+      // Grup üyeleri: etiketliyse çip, değilse küçük resim şeridi.
+      getVariantGroup(product),
+      urunOnerileri(kayit),
+      urunYorumlari(product.id, kayit.review_count),
+    ])
   // 8 Kas 2026: Trendyol satıcı puanı (panel: Site Metinleri). Boş/eski/düşükse null.
   const saticiPuani = saticiPuaniOku(icerik)
   const stock = Number(product.trendyol_stock) || 0
   // Vitrin kampanyası (kart ile aynı kaynak).
-  const vitrinIndirimi = await vitrinIndirimiGetir()
   const listeFiyati = Number(mergedProduct.override_price ?? product.display_price) || 0
-  const kampanyaliFiyat =
-    vitrinIndirimi?.fiyatGoster && vitrinIndirimi.oran
-      ? Math.round(listeFiyati * (1 - vitrinIndirimi.oran / 100) * 100) / 100
-      : null
-  const badge = resolveBadge(product)
-
-  // Grup üyeleri bir kez çekilir: etiketliyse satın alma kolonunda çip,
-  // değilse galerinin altında küçük resim şeridi olarak basılır.
-  const { members: variantMembers, useLabels } = await getVariantGroup(product)
+  const fiyat = vitrinFiyati(listeFiyati, vitrinIndirimi)
+  const badge = stock > 0 ? resolveBadge(product) : null
 
   // Faz 11F denetimi: yapısal veri BULUNDUĞU sayfayı anlatır. Adres canonical'ı
   // izlerken sku/name/image/breadcrumb sayfanın kendisini gösteriyordu — aynı
   // sayfadaki iki blok farklı adres bildiriyor, kimlik (sku NBK200) adresiyle
   // (…/NBK201) çelişiyordu. Birleştirmeyi rel=canonical zaten yapıyor.
 
-  // Elle yazılmış açıklama varsa ham hâli gösterilir; pazaryeri metni temizlenir.
-  const hasOverrideDescription = Boolean(product.override_description)
-  const cleaned = hasOverrideDescription
-    ? { paragraphs: [], bullets: [] }
-    : cleanDescription(product.trendyol_description)
+  // Pazaryeri metni bölümlerine ayrılır (22 Ara 2026): giriş cümleleri, set
+  // içeriği, bilgi satırları ve bakım maddeleri ayrı ayrı basılır. Panelde elle
+  // yazılmış açıklama yalnız GİRİŞİN yerine geçer; tablo ve bakım ondan bağımsız.
+  const bloklar = aciklamaBloklari(product.trendyol_description)
+  const kunye = urunKunyesi(bloklar, kayit)
+  const bakim = bakimBolumu(bloklar.bakim, product.material_type, kunye.renk)
+  const elleAciklama = product.override_description ? iddiaTemizle(product.override_description) : null
+  const tablo: [string, string][] = [
+    ...kunye.tablo,
+    ...(product.trendyol_barcode
+      ? ([['Ürün kodu', product.trendyol_barcode.trim().toUpperCase()]] as [string, string][])
+      : []),
+    // Uzaktan satışta ürünü ve satıcısını tanıtan bilgiler ilanda yazar (22 Ara 2026).
+    ['Marka', ORG_NAME],
+    ...(icerik.veri_sorumlusu_unvan?.trim()
+      ? ([['Satıcı', icerik.veri_sorumlusu_unvan.trim()]] as [string, string][])
+      : []),
+  ]
 
-  // Yapısal veri: açıklama sanitize edilmiş metinden üretilir (pazaryeri
-  // kalıpları temizlenmiş hâli), puan yalnız gerçek onaylı yorum varsa basılır.
-  const seoDescription = hasOverrideDescription
-    ? iddiaTemizle(plainText(product.override_description))
-    : plainText([...cleaned.paragraphs, ...cleaned.bullets].join(' '))
+  // Yapısal veri sayfada YAZANDAN üretilir: aynı giriş, aynı tablo. Puan yalnız
+  // gerçek onaylı yorum varsa basılır.
+  const seoDescription = plainText(
+    [
+      ...(elleAciklama ? [elleAciklama] : bloklar.giris),
+      ...bloklar.icerik,
+      ...kunye.tablo.map(([ad, deger]) => `${ad}: ${deger}.`),
+      ...kunye.ek,
+    ].join(' ')
+  )
 
   return (
     // Telefonda üst boşluk yok: fotoğraf başlığın hemen altında başlar, fiyat ve
@@ -224,123 +296,119 @@ export default async function UrunDetayPage({
           // Ekranda 314,93 yazarken yapısal veride 449,90 duruyordu; Merchant
           // Center'ın "fiyat uyuşmazlığı" ret sebebi tam olarak budur.
           // Basılan fiyat müşterinin GERÇEKTEN ödediği fiyattır.
-          price: kampanyaliFiyat ?? listeFiyati,
+          price: fiyat.gosterilen,
           // Sayfada üstü çizili ne yazıyorsa yapısal veride de o basılır.
           // Kampanya kapalıyken özel fiyatlı üründe display_price üstü çizili
           // görünüyor ama ListPrice hiç basılmıyordu (Faz 11F denetimi).
-          listPrice: kampanyaliFiyat
+          listPrice: fiyat.indirimliMi
             ? listeFiyati
             : mergedProduct.override_price && mergedProduct.override_price < product.display_price
               ? product.display_price
               : null,
           stock,
           barcode: product.trendyol_barcode ?? null,
-          category: product.trendyol_category ?? null,
+          // Pazaryeri kategorisi ("Bijuteri Kolye") malzemeyle çelişebiliyor.
+          category: kategoriYolu?.title ?? null,
           material,
+          color: renkDegeri(kayit),
+          size: olcu ?? (bloklar.icerik.length === 0 ? urunOlcusu(kayit) : null),
+          pattern: harfi(product) ? `${harfi(product)} harfi` : null,
+          aile,
           rating: product.avg_rating ?? null,
           reviewCount: product.review_count ?? null,
           // Faz 11F: fiyatın gerçekten o hâle geldiği an — kampanyalıysa
           // kampanyanın başlangıcı, değilse son senkron (fiyat orada
           // doğrulandı), o da yoksa ürünün eklendiği tarih.
-          priceValidFrom: kampanyaliFiyat
+          priceValidFrom: fiyat.indirimliMi
             ? (vitrinIndirimi?.baslangic ?? product.last_synced_at ?? product.created_at ?? null)
             : (product.last_synced_at ?? product.created_at ?? null),
           // İndirimli fiyat kampanya bitince geçersizdir.
-          campaignEndsAt: kampanyaliFiyat ? (vitrinIndirimi?.bitis ?? null) : null,
+          campaignEndsAt: fiyat.indirimliMi ? (vitrinIndirimi?.bitis ?? null) : null,
         })}
       />
-      <JsonLd
-        data={breadcrumbJsonLd([
-          { name: 'Ana Sayfa', path: '/' },
-          { name: 'Ürünler', path: '/urunler' },
-          { name: product.display_title, path: `/urun/${slug}` },
-        ])}
+      {/* Telefonda görünmez: 72 px'lik satır fotoğrafı aşağı itiyordu; yerine
+          başlığın üstündeki "‹ Kategori" bağlantısı var. Şema her iki hâlde de basılır. */}
+      <KirintiYolu
+        className="mb-6 hidden sm:flex"
+        adimlar={[
+          { ad: 'Ana Sayfa', path: '/' },
+          ...urunUstSayfalari(product).yol,
+          { ad: product.display_title, path: `/urun/${slug}` },
+        ]}
       />
 
-      {/* Görünür breadcrumb — JSON-LD BreadcrumbList ile eşlenik. Telefonda
-          basılmaz: 72 px'lik satır fotoğrafı aşağı itiyordu; yerine başlığın
-          üstündeki "‹ Kategori" bağlantısı var. */}
-      <nav aria-label="breadcrumb" className="mb-6 hidden sm:flex flex-wrap items-center gap-1.5 text-[12px] font-body text-muted">
-        <Link prefetch={false} href="/" className="inline-block py-2.5 -my-2.5 hover:text-ink transition-colors">Ana Sayfa</Link>
-        <span aria-hidden>/</span>
-        <Link prefetch={false} href="/urunler" className="inline-block py-2.5 -my-2.5 hover:text-ink transition-colors">Ürünler</Link>
-        <span aria-hidden>/</span>
-        <span className="text-ink truncate max-w-[320px]">{product.display_title}</span>
-      </nav>
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-10 lg:gap-20">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-10 lg:gap-20">
         {/* Görsel galerisi — geniş ekranda yazı sütunu kayarken yerinde kalır
             (yalnız CSS); eskiden uzun sağ sütunun yanında ~580 px boşluk vardı. */}
         <div className="lg:sticky lg:top-20 lg:self-start">
           <ProductImageGallery
             images={product.display_images || []}
             title={product.display_title}
+            malzeme={material}
             morphAd={String(product.id)}
+            // Tek rozet: Son 1 adet > elle girilen badge > Yeni. Kartlarda olduğu
+            // gibi fotoğrafın üstünde; fiyatla düğmenin arasında 36 px yer tutuyordu.
+            rozet={badge?.label ?? null}
           />
         </div>
 
-        {/* Ürün bilgisi */}
+        {/* Ürün bilgisi — sıra (22 Ara 2026 denetimi): ürün, tek satır künye, fiyat,
+            seçenek, düğme, üç kısa söz, ürünün bilgileri; mağaza bilgisi en sonda.
+            Eskiden düğme ile ürün bilgisi arasında 700 px mağaza bilgisi vardı. */}
         <div>
-          {/* Kategori · malzeme — ince eyebrow hissiyatında (tek kanonik yer) */}
-          <p className="font-body text-[12px] font-semibold uppercase tracking-[0.14em] text-accent-deep">
-            {kategoriYolu ? (
-              <Link
-                prefetch={false}
-                href={kategoriYolu.href}
-                className="-my-3 inline-flex items-center py-3 transition-colors hover:text-ink"
-              >
-                <ChevronLeft size={14} strokeWidth={1.75} aria-hidden className="-ml-1 mr-0.5 sm:hidden" />
-                {kategoriYolu.title}
-              </Link>
-            ) : (
-              markaKategorisi(product.trendyol_category)
-            )}
-            {material && <span> · {material}</span>}
-          </p>
+          <UstSatir urun={product} malzeme={material} />
 
-          <h1 className="mt-2 font-heading text-[26px] sm:text-[34px] lg:text-[40px] font-medium text-ink leading-[1.16] lg:leading-[1.12]">
-            {product.display_title}
+          {/* Set adları 70–90 harf: telefonda bir kademe küçük, üç satırda düğme ekrandan çıkıyordu. */}
+          <h1
+            className={`mt-1.5 font-heading font-medium text-ink leading-[1.16] sm:text-[34px] lg:text-[40px] lg:leading-[1.12] ${
+              product.display_title.length > 60 ? 'text-[22px]' : 'text-[26px]'
+            }`}
+          >
+            {adSatiri(product.display_title)}
           </h1>
 
-          {/* Seçenekler (Faz 11A): hem bedenli hem görselle ayrışan gruplar artık
-              SATIN ALMA SÜTUNUNDA, fiyatın üstünde. Görselle ayrışanlar eskiden
-              galerinin altında, kararın verildiği yerin dışında kalıyordu —
-              müşteri diğer rengi göremeden fiyata bakıyordu. */}
-          <ProductVariants
-            members={variantMembers}
-            currentId={product.id}
-            variant={useLabels ? 'chips' : 'thumbnails'}
-            yuzuk={kategoriYolu?.title === 'Yüzük'}
-          />
+          {/* Müşterinin ilk sorduğu bilgi: renk, boy, "ayarlanabilir mi", "çivisi gümüş mü". */}
+          {kunye.satir && (
+            <p className="mt-1.5 font-body text-[14px] leading-[1.4] text-ink-soft lg:mt-3 lg:text-[15px]">{kunye.satir}</p>
+          )}
 
           {/* Fiyat — tarayıcıda çizilir (14 Kas 2026): sayfa önbellekten geldiği için
               kampanyanın bitişi sepetle aynı kaynaktan (KampanyaSaglayici) izlenir. */}
           <UrunFiyati
+            urun={{
+              id: product.id,
+              slug: product.slug,
+              display_title: product.display_title,
+              gender: product.gender,
+              trendyol_category: product.trendyol_category,
+              trendyol_stock: product.trendyol_stock,
+            }}
             listeFiyati={listeFiyati}
             ustCiziliFiyat={
               mergedProduct.override_price && mergedProduct.override_price < product.display_price
                 ? Number(product.display_price)
                 : null
             }
+            renkEsi={renkEsi}
+          />
+          {set && !set.seti && <ParcaToplami parcalar={set.parcalar} setFiyati={listeFiyati} />}
+
+          <ProductVariants
+            members={variantMembers}
+            currentId={product.id}
+            variant={useLabels ? 'chips' : 'thumbnails'}
+            yuzuk={kategoriYolu?.title === 'Yüzük'}
+            tekOlcu={variantMembers.length < 2 ? olcu : null}
           />
 
-          {/* Tek rozet: Son 1 adet > elle girilen badge > Yeni */}
-          {stock > 0 ? (
-            badge && (
-              <p className="mt-3">
-                <span className="bg-surface border border-accent-line text-accent-deep text-[11px] px-2.5 py-1 font-body font-medium uppercase tracking-[0.12em] rounded-[2px]">
-                  {badge.label}
-                </span>
-              </p>
-            )
-          ) : (
+          {stock === 0 && (
             <div className="mt-4 border border-line bg-surface-muted text-ink text-[14px] font-body px-4 py-3 text-center">
               Tükendi — Bu ürün şu anda mevcut değil
             </div>
           )}
 
           {/* Sepete ekle — yapışkan çubuk bu bloğun görünürlüğünü izler */}
-          <div className="mt-5 lg:mt-7 flex items-stretch gap-3" id={BUY_BLOCK_ID}>
+          <div className="mt-4 lg:mt-7 flex items-stretch gap-3" id={BUY_BLOCK_ID}>
             <div className="flex-1">
               <AddToCartButton
                 product={mergedProduct}
@@ -353,132 +421,107 @@ export default async function UrunDetayPage({
             <WishlistButton productId={product.id} gorunum="kutu" />
           </div>
 
-          {/* Söz listesi (24 Kas 2026 tasarım denetimi): teslim, iade, hediye ve
-              ödeme TEK listede, satır başına tek söz. Eskiden 10 px'lik dört
-              parçalı şerit, ayrı teslim satırı ve ayrı hediye kutusu vardı;
-              ödemenin nasıl alındığı ise ürün sayfasında hiç yazmıyordu.
-              Metinler tek kaynaklardan: lib/shipping (kargo, süre, tarih),
-              lib/legal/sozlesme (cayma süresi), lib/metin/guven (ödeme).
-              Havale indirimi burada YAZMAZ — sepette ve ödeme adımında görünür. */}
-          <ul className="mt-5 divide-y divide-line border-y border-line font-body">
-            <li className="flex items-start gap-3 py-3">
-              <Truck size={18} strokeWidth={1.5} className="mt-0.5 shrink-0 text-accent-deep" aria-hidden />
-              <div className="min-w-0">
-                <p className="text-[14px] font-medium text-ink">{FREE_SHIPPING_LABEL}</p>
-                <p className="mt-0.5 text-[13px] leading-snug text-muted">Alt sınır yok. {GONDERIM_BOLGESI}.</p>
-              </div>
-            </li>
-            {stock > 0 && (
-              <li className="flex items-start gap-3 py-3">
-                <CalendarDays size={18} strokeWidth={1.5} className="mt-0.5 shrink-0 text-accent-deep" aria-hidden />
-                <div className="min-w-0">
-                  <p className="text-[14px] font-medium text-ink">
-                    Tahmini teslim: <TahminiTeslim ilk={tahminiTeslimEtiketi()} />
-                  </p>
-                  <p className="mt-0.5 text-[13px] leading-snug text-muted">
-                    Siparişiniz {HAZIRLIK_LABEL} içinde kargoya verilir.
-                  </p>
-                </div>
-              </li>
-            )}
-            <li className="flex items-start gap-3 py-3">
-              <RotateCcw size={18} strokeWidth={1.5} className="mt-0.5 shrink-0 text-accent-deep" aria-hidden />
-              <div className="min-w-0">
-                <p className="text-[14px] font-medium text-ink">{CAYMA_SURESI_GUN} gün içinde iade</p>
-                <p className="mt-0.5 text-[13px] leading-snug text-muted">
-                  Sebep göstermeniz gerekmez; iade kargo ücreti bize aittir.
-                </p>
-              </div>
-            </li>
-            {/* Hediye satırı — görsel panelden (Faz 11D), boşsa eski dosya */}
-            <li className="flex items-start gap-3 py-3">
-              <span className="relative mt-0.5 h-10 w-10 shrink-0 overflow-hidden rounded-[3px] bg-surface-muted">
-                <Image
-                  src={hediyeGorseli}
-                  unoptimized
-                  alt="NB Steelora hediye kutusu"
-                  fill
-                  className="object-cover"
-                  sizes="40px"
-                />
+          {/* Üç kısa söz + ödeme (22 Ara 2026): beş satırlık 420 px'lik listenin
+              yerine. Ayrıntılar aşağıda, "Kargo ve iade" ile "Sık sorulanlar"da.
+              Metinler tek kaynaklardan: lib/shipping (kargo, tarih), lib/legal
+              (cayma süresi), lib/metin/guven (ödeme). Havale indirimi burada
+              YAZMAZ — sepette ve ödeme adımında görünür. */}
+          <ul className="mt-4 space-y-2 font-body text-[14px] leading-[1.45] text-ink">
+            <li className="flex items-start gap-2.5">
+              <Truck size={17} strokeWidth={1.5} className="mt-px shrink-0 text-accent-deep" aria-hidden />
+              <span>
+                {FREE_SHIPPING_SHORT}
+                {stock > 0 && (
+                  <>
+                    {' · '}
+                    <span className="inline-block">
+                      tahmini teslim <TahminiTeslim ilk={tahminiTeslimEtiketi()} />
+                    </span>
+                  </>
+                )}
               </span>
-              <div className="min-w-0">
-                <p className="text-[14px] font-medium text-ink">Hediye kutusu ve hediye notu</p>
-                <p className="mt-0.5 text-[13px] leading-snug text-muted">
-                  Her siparişte ücretsiz. Notunuzu ödeme adımında yazarsınız.
-                </p>
-              </div>
             </li>
-            <li className="flex items-start gap-3 py-3">
-              <ShieldCheck size={18} strokeWidth={1.5} className="mt-0.5 shrink-0 text-accent-deep" aria-hidden />
-              <div className="min-w-0">
-                <p className="text-[14px] font-medium text-ink">Güvenli ödeme</p>
-                <p className="mt-0.5 text-[13px] leading-snug text-muted">{odemeGuvenceSatiri(kartAcik)}</p>
-              </div>
+            <li className="flex items-start gap-2.5">
+              <RotateCcw size={17} strokeWidth={1.5} className="mt-px shrink-0 text-accent-deep" aria-hidden />
+              <span>
+                {CAYMA_SURESI_GUN} gün içinde iade, iade kargosu bizden
+                <span className="block text-[13px] text-ink-soft">{KUSURLU_URUN_KISA}</span>
+              </span>
+            </li>
+            <li className="flex items-start gap-2.5">
+              <Gift size={17} strokeWidth={1.5} className="mt-px shrink-0 text-accent-deep" aria-hidden />
+              <span>Ücretsiz hediye kutusu ve hediye notu</span>
+            </li>
+            <li className="flex items-start gap-2.5 text-[12px] text-muted">
+              <ShieldCheck size={17} strokeWidth={1.5} className="shrink-0 text-accent-deep" aria-hidden />
+              <span>{odemeGuvenceKisa(kartAcik)}</span>
             </li>
           </ul>
 
-          {/* Trendyol satıcı puanı — karar düğmesinin altındaki güven katmanı.
-              Yalnız herkese açık, tarihli veri; JSON-LD'ye girmez. */}
-          {saticiPuani && <SaticiPuaniKarti veri={saticiPuani} className="mt-5" />}
+          {/* Hediye seti: set sayfasında parçaları, parça sayfasında seti (lib/catalog/setler). */}
+          {set && (set.seti ? <SetteVar set={set.seti} parcalar={set.parcalar} /> : <SetParcalari parcalar={set.parcalar} />)}
 
-          {/* WhatsApp — telefonda yüzen düğme bu sayfada basılmıyor; kanal burası. */}
-          <a
-            href={WHATSAPP_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mt-4 flex min-h-[48px] w-full items-center justify-center rounded-[4px] border border-line-strong px-6 font-body text-[14px] font-medium text-ink transition-colors hover:border-ink"
-          >
-            Sorunuz mu var? WhatsApp&apos;tan yazın
-          </a>
-
-          {/* Bilgi sekmeleri */}
+          {/* Bilgi bölümleri */}
           <ProductAccordion
             sections={[
               {
-                title: 'Ürün açıklaması',
-                content: hasOverrideDescription ? (
-                  <div dangerouslySetInnerHTML={{ __html: iddiaTemizle(product.override_description) }} />
-                ) : hasContent(cleaned) ? (
-                  <div className="space-y-3">
-                    {cleaned.paragraphs.map((paragraph) => (
-                      <p key={paragraph}>{paragraph}</p>
-                    ))}
-                    {cleaned.bullets.length > 0 && (
-                      <ul className="space-y-1.5 pt-1">
-                        {cleaned.bullets.map((bullet) => (
-                          <li key={bullet} className="flex items-start gap-2">
-                            <span className="text-accent-line leading-none mt-1">•</span>
-                            <span>{bullet}</span>
-                          </li>
-                        ))}
-                      </ul>
+                title: 'Ürün bilgileri',
+                content: (
+                  <div className="space-y-4">
+                    {/* Yalnız verisi olan satır basılır; olmayan ölçü uydurulmaz. */}
+                    <dl className="divide-y divide-line/70 border-y border-line/70">
+                      {material && (
+                        <div className="flex gap-4 py-2">
+                          <dt className="w-[7.5rem] shrink-0 text-muted">Malzeme</dt>
+                          <dd className="min-w-0 text-ink">
+                            {material}
+                            {materialNote(product.material_type, kunye.gumusCivi) && (
+                              <span className="block text-[13px] text-ink-soft">
+                                {materialNote(product.material_type, kunye.gumusCivi)}
+                              </span>
+                            )}
+                          </dd>
+                        </div>
+                      )}
+                      {tablo.map(([ad, deger]) => (
+                        <div key={ad} className="flex gap-4 py-2">
+                          <dt className="w-[7.5rem] shrink-0 text-muted">{ad}</dt>
+                          <dd className="min-w-0 text-ink">{deger}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                    {bloklar.icerik.length > 0 && (
+                      <div>
+                        <p className="font-medium text-ink">Set içeriği</p>
+                        <Maddeler maddeler={bloklar.icerik} />
+                      </div>
                     )}
+                    {kunye.ek.length > 0 && <Maddeler maddeler={kunye.ek} />}
                   </div>
-                ) : (
-                  <p className="text-muted">Bu ürün için açıklama bulunmuyor.</p>
                 ),
               },
+              ...(elleAciklama || bloklar.giris.length > 0
+                ? [
+                    {
+                      title: 'Ürün açıklaması',
+                      content: elleAciklama ? (
+                        <div dangerouslySetInnerHTML={{ __html: elleAciklama }} />
+                      ) : (
+                        <div className="space-y-3">
+                          {bloklar.giris.map((paragraf) => (
+                            <p key={paragraf}>{paragraf}</p>
+                          ))}
+                        </div>
+                      ),
+                    },
+                  ]
+                : []),
               {
-                title: 'Malzeme ve bakım',
+                title: 'Kullanım ve bakım',
                 content: (
-                  <div className="space-y-2">
-                    {material && (
-                      <p>
-                        <span className="text-ink font-medium">Malzeme:</span> {material}
-                        {malzemeNotu && <> — {malzemeNotu}</>}
-                      </p>
-                    )}
-                    {/* Ölçüler (Faz 11A): YALNIZ ürünün kendi yayın metninde
-                        açık bir ölçü varsa basılır. Trendyol'da uzunluk/ağırlık
-                        özniteliği yok (513 üründe ölçüldü) — olmayan ölçü
-                        uydurulmaz, satır hiç basılmaz. */}
-                    {olcu && (
-                      <p>
-                        <span className="text-ink font-medium">Ölçüler:</span> {olcu}
-                      </p>
-                    )}
-                    <p>{materialCare(product.material_type)}</p>
+                  <div className="space-y-3">
+                    {bakim.metin && <p>{bakim.metin}</p>}
+                    {bakim.maddeler.length > 0 && <Maddeler maddeler={bakim.maddeler} />}
                     {/* Üretim toleransı (Faz 20): beklenti yönetir, sorumluluk
                         kaldırmaz — ikinci cümle ayıplı mal haklarını açıkça
                         saklı tutuyor, aksi hâlde haksız şart olurdu. Metin
@@ -501,7 +544,7 @@ export default async function UrunDetayPage({
                       iade edebilirsiniz; <strong>iade kargo ücreti bize aittir</strong>.
                       Ayrıntılar için{' '}
                       <Link prefetch={false} href="/kargo-ve-iade" className="text-accent-deep underline underline-offset-2">
-                        Kargo ve İade
+                        Kargo, İade ve Değişim
                       </Link>{' '}
                       sayfasına bakabilirsiniz.
                     </p>
@@ -517,7 +560,12 @@ export default async function UrunDetayPage({
                 title: 'Sık sorulanlar',
                 content: (
                   <div className="space-y-4">
-                    {sssUrun(product.material_type, kartAcik).map((s) => (
+                    {sssUrun(
+                      product.material_type,
+                      kartAcik,
+                      { altinRengi: kunye.renk === 'altin', gumusCivi: kunye.gumusCivi },
+                      saticiPuani
+                    ).map((s) => (
                       <div key={s.soru}>
                         <p className="text-ink font-medium">{s.soru}</p>
                         <p className="mt-1">{s.cevap}</p>
@@ -535,16 +583,41 @@ export default async function UrunDetayPage({
               },
             ]}
           />
+
+          {/* Trendyol satıcı puanı. Yalnız herkese açık, tarihli veri; JSON-LD'ye
+              girmez. Altındaki cümle üyelik teklifi yürürlükteyken basılır. */}
+          {saticiPuani && (
+            <div className="mt-6">
+              <SaticiPuaniKarti veri={saticiPuani} />
+              <TrendyolKarsiligi slug={product.slug} />
+            </div>
+          )}
+
+          {/* WhatsApp — telefonda yüzen düğme bu sayfada basılmıyor; kanal burası.
+              Mesaj hangi ürünün sorulduğunu taşır (22 Ara 2026). */}
+          <a
+            href={whatsappUrl(
+              `Merhaba, ${product.display_title}${product.trendyol_barcode ? ` (${product.trendyol_barcode})` : ''} hakkında bir sorum var: ${SITE_URL}/urun/${product.slug}`
+            )}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-5 flex min-h-[48px] w-full items-center justify-center rounded-[4px] border border-line-strong px-6 font-body text-[14px] font-medium text-ink transition-colors hover:border-ink"
+          >
+            Bu ürünü WhatsApp&apos;tan sorun
+          </a>
+          <p className="mt-1.5 text-center font-body text-[12px] text-muted">{YANIT_SAATLERI}</p>
         </div>
       </div>
 
       {/* Yorumlar */}
-      <ReviewList productId={product.id} />
+      <ReviewList productId={product.id} yorumlar={yorumlar} />
 
-      {/* İlgili Ürünler */}
       <RelatedProducts
-        productId={product.id}
-        category={product.trendyol_category || ''}
+        // Set başka setle birlikte takılmaz; set sayfasında öteki setler önerilir.
+        baslik={kategoriYolu?.title === 'Setler' ? 'Diğer hediye setleri' : 'Birlikte takılabilecekler'}
+        urunler={birlikte}
+        kategori={product.trendyol_category}
+        cinsiyet={product.gender}
       />
 
       {/* Son Görüntülenenler */}
@@ -560,5 +633,20 @@ export default async function UrunDetayPage({
         hasSizes={useLabels && variantMembers.length > 1}
       />
     </div>
+  )
+}
+
+function Maddeler({ maddeler }: { maddeler: string[] }) {
+  return (
+    <ul className="space-y-1.5">
+      {maddeler.map((madde) => (
+        <li key={madde} className="flex items-start gap-2">
+          <span aria-hidden className="mt-1 leading-none text-accent-line">
+            •
+          </span>
+          <span>{madde}</span>
+        </li>
+      ))}
+    </ul>
   )
 }

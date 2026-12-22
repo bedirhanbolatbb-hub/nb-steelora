@@ -2,11 +2,9 @@
 
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-// Rıza modülü (lib/analytics/consent) sunucu tarafında kalır; band yalnız
-// ihtiyacı olan iki sabiti ve kendi çözümleyicisini taşır — böylece o modül
-// istemci paketine hiç girmez (Faz 12 cilası).
-const CONSENT_COOKIE = 'nb_consent'
-const CONSENT_VERSION = 'v1.0'
+// Rıza modülü (lib/analytics/consent) sunucu tarafında kalır; bant yalnız iki
+// sabiti ve kendi çözümleyicisini taşır (Faz 12 cilası).
+import { CONSENT_COOKIE, CONSENT_VERSION } from '@/lib/analytics/rizaSurumu'
 
 type ConsentCategories = { zorunlu: true; analitik_gelismis: boolean; pazarlama: boolean }
 const DEFAULT_CONSENT: ConsentCategories = { zorunlu: true, analitik_gelismis: false, pazarlama: false }
@@ -57,8 +55,9 @@ const KATEGORI_METINLERI: {
     baslik: 'Analitik — gelişmiş',
     aciklama:
       'Tarayıcınıza kalıcı bir ziyaretçi kimliği yazılır; böylece tekrar gelen ziyaretçileri ' +
-      've ziyaretler arası yolculuğu görebiliriz. Yalnız bizim sunucumuzda tutulur, ' +
-      'üçüncü tarafla paylaşılmaz.',
+      've ziyaretler arası yolculuğu görebiliriz. Üye girişi yaptıysanız site içi hareketleriniz ' +
+      '(baktığınız ürünler, favoriler, sepet, aramalar) hesabınızla ilişkilendirilir. Yalnız bizim ' +
+      'sunucumuzda tutulur, üçüncü tarafla paylaşılmaz.',
     kunye: 'Süre: 13 ay (rızayı geri alırsanız hemen silinir) · Hukuki sebep: açık rıza (KVKK m.5/1)',
   },
   {
@@ -88,6 +87,13 @@ export default function ConsentBanner() {
   const [secim, setSecim] = useState<ConsentCategories>(DEFAULT_CONSENT)
   const [gonderiliyor, setGonderiliyor] = useState(false)
   const bantRef = useRef<HTMLDivElement>(null)
+  const baslikRef = useRef<HTMLHeadingElement>(null)
+
+  // "Ayarlar"a basılınca düğmenin kendisi kalkıyor, odak sayfanın başına
+  // düşüyordu; açılan görünümün başlığına verilir.
+  useEffect(() => {
+    if (acik && ayarlar) baslikRef.current?.focus()
+  }, [acik, ayarlar])
 
   useEffect(() => {
     // Daha önce karar verilmişse (footer'dan yeniden açılış) mevcut seçimler
@@ -98,12 +104,14 @@ export default function ConsentBanner() {
       .find((c) => c.startsWith(`${CONSENT_COOKIE}=`))
       ?.slice(CONSENT_COOKIE.length + 1)
 
+    // Eski metne verilen izin yeni amaç için işaretli gelmez: önceden işaretli
+    // kutu açık rıza sayılmaz.
     const durum = parseConsent(cerez)
-    if (durum) {
+    if (durum?.version === CONSENT_VERSION) {
       setSecim(durum.categories)
       // Kararını vermiş ziyaretçi bandı ancak footer bağlantısıyla açar:
       // doğrudan ayarlar görünümü daha anlamlı.
-      if (durum.version === CONSENT_VERSION) setAyarlar(true)
+      setAyarlar(true)
     }
 
     const yenidenAc = () => {
@@ -121,14 +129,18 @@ export default function ConsentBanner() {
   // etkilenmezler) kendilerini bu kadar yukarı iter. Bant kapanınca ikisi de
   // geri alınır.
   useEffect(() => {
+    // Ürün sayfasının çubuğu bandın payını bilsin (StickyBuyBar `nb:bant`).
+    const duyur = () => window.dispatchEvent(new Event('nb:bant'))
     if (!acik) {
       document.documentElement.style.removeProperty('--nb-consent-h')
+      duyur()
       return
     }
     const uygula = () => {
       const h = bantRef.current?.offsetHeight ?? 0
       document.body.style.paddingBottom = h ? `${h}px` : ''
       document.documentElement.style.setProperty('--nb-consent-h', `${h}px`)
+      duyur()
     }
     uygula()
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(uygula) : null
@@ -144,6 +156,9 @@ export default function ConsentBanner() {
 
   const kaydet = async (kategoriler: ConsentCategories, kaynak: string) => {
     setGonderiliyor(true)
+    // Ekran yeniden açılınca verilen karar işaretli gelsin: "Tümünü reddet"ten
+    // sonra kutu dolu görünüyor, "Seçimimi kaydet" izni geri açıyordu.
+    setSecim(kategoriler)
     try {
       await fetch('/api/consent', {
         method: 'POST',
@@ -156,6 +171,7 @@ export default function ConsentBanner() {
     setGonderiliyor(false)
     setAcik(false)
     setAyarlar(false)
+    document.getElementById('icerik')?.focus({ preventScroll: true })
   }
 
   if (!acik) return null
@@ -175,7 +191,7 @@ export default function ConsentBanner() {
       ref={bantRef}
       role="dialog"
       aria-label="Çerez tercihleri"
-      className="cerez-bandi fixed inset-x-0 bottom-0 z-[60] border-t border-line bg-bg motion-safe:animate-[nbConsentIn_.28s_ease-out]"
+      className="cerez-bandi fixed inset-x-0 bottom-0 z-[60] max-h-[100dvh] overflow-y-auto border-t border-line bg-bg motion-safe:animate-[nbConsentIn_.28s_ease-out]"
     >
       <div
         className={
@@ -188,7 +204,8 @@ export default function ConsentBanner() {
           <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
             <p className="text-[13px] leading-snug text-ink-soft">
               Sitemizi geliştirmek için anonim ziyaret istatistikleri tutuyoruz. Dilerseniz tekrar
-              gelen ziyaretçi analizine de izin verebilirsiniz.{' '}
+              gelen ziyaretçi analizine de izin verebilirsiniz; üyeyseniz hareketleriniz hesabınızla
+              ilişkilendirilir.{' '}
               <Link prefetch={false} href="/cerez-politikasi" className="text-accent-deep underline underline-offset-4">
                 Çerez Politikası
               </Link>
@@ -229,7 +246,13 @@ export default function ConsentBanner() {
         ) : (
           <div className="space-y-4">
             <div className="flex items-baseline justify-between gap-4">
-              <h2 className="font-heading text-[20px] font-medium text-ink">Çerez tercihleri</h2>
+              <h2
+                ref={baslikRef}
+                tabIndex={-1}
+                className="font-heading text-[20px] font-medium text-ink focus:shadow-none focus:outline-none"
+              >
+                Çerez tercihleri
+              </h2>
               <span className="text-[12px] text-muted">Sürüm {CONSENT_VERSION}</span>
             </div>
             <p className="text-[12px] text-ink-soft">

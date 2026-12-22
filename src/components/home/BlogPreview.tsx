@@ -1,7 +1,6 @@
-import Image from 'next/image'
-import { isRemoteMedia } from '@/lib/images'
 import Link from 'next/link'
 import BolumBasligi from '@/components/home/BolumBasligi'
+import ProductImage from '@/components/store/ProductImage'
 
 /** Blog önizleme — son 3 yazı homeData katmanından gelir (Faz 9A). */
 export default function BlogPreview({ posts }: { posts: any[] }) {
@@ -27,19 +26,16 @@ export default function BlogPreview({ posts }: { posts: any[] }) {
                 className="group flex items-center gap-4 py-3 sm:block sm:py-0"
               >
                 <div className="relative h-[88px] w-[88px] shrink-0 overflow-hidden rounded-[4px] bg-surface sm:aspect-[3/2] sm:h-auto sm:w-full">
-                  {post.cover_image && (
-                    <Image
-                      src={post.cover_image}
-                      unoptimized={isRemoteMedia(post.cover_image)}
-                      alt=""
-                      fill
-                      sizes="(max-width: 640px) 88px, 33vw"
-                      className="object-cover transition-transform duration-700 group-hover:scale-[1.04]"
-                    />
-                  )}
+                  {/* Kutusuna göre istenir: 88 piksellik kare için 1200×1800 dosya iniyordu. */}
+                  <ProductImage
+                    src={post.cover_image}
+                    alt=""
+                    sizes="(max-width: 640px) 88px, 33vw"
+                    className="object-cover transition-transform duration-700 group-hover:scale-[1.04]"
+                  />
                 </div>
                 <div className="min-w-0 sm:mt-3">
-                  <p className="font-body text-[12px] text-muted">{post.read_time} dk okuma</p>
+                  <p className="font-body text-[12px] text-muted">{post.okuma} dk okuma</p>
                   <h3 className="mt-1 font-heading text-[17px] font-medium leading-snug text-ink transition-colors group-hover:text-accent-deep sm:text-[20px]">
                     {post.title}
                   </h3>

@@ -28,17 +28,24 @@ export async function POST(request: Request) {
   // Ticari elektronik ileti onayı olmadan kayıt açılmaz.
   if (!consent) {
     return NextResponse.json(
-      { error: 'Devam etmek için ticari elektronik ileti onayı gerekiyor' },
+      { error: 'Kaydolmak için alttaki izin kutusunu işaretleyin.' },
       { status: 400 }
     )
   }
 
   if (!email || email.length > 200 || !EMAIL_PATTERN.test(email)) {
-    return NextResponse.json({ error: 'Geçerli bir e-posta adresi girin' }, { status: 400 })
+    return NextResponse.json({ error: 'E-posta adresinizi kontrol edin.' }, { status: 400 })
   }
 
   try {
     const supabase = createServiceClient()
+
+    // Bölüm panelden kapalıysa (Site Metinleri → E-posta bülteni) kayıt alınmaz:
+    // İYS'ye işlenmeyen onay geçersiz (22 Ara 2026).
+    const { data: anahtar } = await supabase.from('site_content').select('value').eq('key', 'bulten_acik').maybeSingle()
+    if (anahtar?.value !== 'evet') {
+      return NextResponse.json({ error: 'Bülten kaydı şu an kapalı.' }, { status: 403 })
+    }
 
     const { data: existing } = await supabase
       .from('newsletter_subscribers')

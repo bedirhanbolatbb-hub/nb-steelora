@@ -4,6 +4,8 @@ import { createServiceClient } from '@/lib/supabase/service'
 import { sendMail } from '@/lib/emails/send'
 import { adminNewReviewEmail } from '@/lib/emails/templates'
 import { bildirimAdresi } from '@/lib/emails/bildirim'
+import { oturumKimligi } from '@/lib/auth/oturumKimligi'
+import { satinAlimVarMi } from '@/lib/yorum/yorumlar'
 
 /**
  * Yorum kaydı. Herkes yazabilir ama hiçbir yorum doğrudan yayınlanmaz:
@@ -19,14 +21,10 @@ const MAX_NAME = 80
 // başlıyordu; üstelik 5000 anahtarı aşınca hits.clear() HERKESİN sayacını
 // siliyordu. Yerine kalıcı sayaç (lib/guvenlik/hizSiniri.ts).
 
-function clientIp(request: Request): string {
-  const forwarded = request.headers.get('x-forwarded-for')
-  return (forwarded?.split(',')[0] || request.headers.get('x-real-ip') || 'unknown').trim()
-}
-
 export async function POST(request: Request) {
   // Faz 27: kalıcı hız sınırı (bkz. lib/guvenlik/hizSiniri.ts).
-  const _sinir = await hizSiniri(`yorum:${istekKimligi(request)}`, 5, 3600)
+  // Birkaç ürün alan müşteri hepsini arka arkaya değerlendirebilsin; fotoğraf ayrı sayılır.
+  const _sinir = await hizSiniri(`yorum:${istekKimligi(request)}`, 10, 3600)
   if (!_sinir.gecer) return cokFazlaIstek(_sinir.bekleSaniye)
 
   let body: any
@@ -58,13 +56,13 @@ export async function POST(request: Request) {
       : null
 
   if (!productId || !name || !text) {
-    return NextResponse.json({ error: 'Ad, puan ve yorum metni zorunludur' }, { status: 400 })
+    return NextResponse.json({ error: 'Adınızı ve değerlendirmenizi yazın.' }, { status: 400 })
   }
   if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
-    return NextResponse.json({ error: 'Puan 1 ile 5 arasında olmalı' }, { status: 400 })
+    return NextResponse.json({ error: 'Puanınızı seçin.' }, { status: 400 })
   }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
-    return NextResponse.json({ error: 'Geçerli bir e-posta adresi girin' }, { status: 400 })
+    return NextResponse.json({ error: 'E-posta adresinizi kontrol edin.' }, { status: 400 })
   }
 
 
@@ -83,21 +81,13 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Ürün bulunamadı' }, { status: 404 })
     }
 
-    // Doğrulanmış alışveriş (Faz 11D sıkılaştırması): aynı e-postanın teslim
-    // edilmiş bir siparişi olması yetmez — sipariş kalemleri arasında BU ÜRÜN
-    // olmalı. (Faz 27'de ilike jokeri kapatılmıştı; şimdi kapsam da daraldı.)
-    const { data: orders } = await supabase
-      .from('orders')
-      .select('id')
-      .in('status', ['delivered', 'completed'])
-      .eq('guest_email', email.toLowerCase())
-      .contains('items', JSON.stringify([{ productId }]))
-      .limit(1)
-
-    const isVerifiedPurchase = Boolean(orders && orders.length > 0)
+    // Yalnız doğrulanan değerlendirme yayınlanabilir (lib/yorum/yorumlar).
+    const isVerifiedPurchase = await satinAlimVarMi(supabase, email, productId)
 
     const satir: Record<string, unknown> = {
       product_id: productId,
+      // Üye hesabını silince yazar bilgisi yorumdan da çıkarılabilsin.
+      user_id: (await oturumKimligi()).userId,
       guest_name: name,
       guest_email: email,
       rating,
@@ -118,7 +108,7 @@ export async function POST(request: Request) {
 
     if (error) {
       console.error('Review insert error:', error.message)
-      return NextResponse.json({ error: 'Değerlendirme kaydedilemedi' }, { status: 500 })
+      return NextResponse.json({ error: 'Değerlendirmeniz kaydedilemedi. Birazdan yeniden deneyin.' }, { status: 500 })
     }
 
     // Yeni yorum bildirimi: onay bekleyen yorumu görmek için panele bakmak
@@ -130,15 +120,18 @@ export async function POST(request: Request) {
         puan: rating,
         govde: String(text).slice(0, 400),
         yazar: name,
+        dogrulandi: isVerifiedPurchase,
       })
       await sendMail({ to: alici, ...bildirim, label: 'Admin new review' })
     } catch (bildirimHata) {
       console.error('[reviews] yönetici bildirimi gönderilemedi:', bildirimHata)
     }
 
-    return NextResponse.json({ success: true, verified: isVerifiedPurchase })
+    // Doğrulama sonucu DÖNMEZ: başkasının e-postasını yazan biri, o adresin bu
+    // ürünü aldığını öğrenebiliyordu (22 Ara 2026).
+    return NextResponse.json({ success: true })
   } catch (error: any) {
     console.error('Review error:', error?.message)
-    return NextResponse.json({ error: 'Değerlendirme kaydedilemedi' }, { status: 500 })
+    return NextResponse.json({ error: 'Değerlendirmeniz kaydedilemedi. Birazdan yeniden deneyin.' }, { status: 500 })
   }
 }

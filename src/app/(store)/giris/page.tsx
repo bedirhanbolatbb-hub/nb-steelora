@@ -1,52 +1,43 @@
 'use client'
 
 import { useState, useSyncExternalStore } from 'react'
-import { createClient } from '@/lib/supabase/client'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import Input from '@/components/ui/Input'
 import { izle } from '@/lib/analytics/izle'
 import GoogleIleDevam from '@/components/store/GoogleIleDevam'
-import { oturumuSabitle } from '@/lib/auth/oturumSabitle'
-
-/** ?donus=/odeme — yalnız site içi yol (açık yönlendirme yok). */
-function donusYolu(): string | null {
-  const d = new URLSearchParams(window.location.search).get('donus') ?? ''
-  return d.startsWith('/') && !d.startsWith('//') ? d : null
-}
+import { useUyelikTesviki } from '@/components/store/UyelikTesvikContext'
+import { uyeIndirimiKosulu } from '@/lib/campaigns/uyeTeklifi'
+import { adrestekiDonus, donusluAdres } from '@/lib/auth/donusYolu'
+import { oturumAc, supabaseHazirla } from '@/lib/auth/oturumAc'
 
 // Adres çubuğu sayfa içinde değişmez; abonelik gerekmez.
 const aboneYok = () => () => {}
 
 export default function GirisPage() {
-  const donus = useSyncExternalStore(aboneYok, donusYolu, () => null)
+  const donus = useSyncExternalStore(aboneYok, adrestekiDonus, () => null)
   const [form, setForm] = useState({ email: '', password: '' })
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const router = useRouter()
-  const supabase = createClient()
+  const tesvik = useUyelikTesviki()
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError('')
     setLoading(true)
 
-    const { error } = await supabase.auth.signInWithPassword({
-      email: form.email,
-      password: form.password,
-    })
-
-    if (error) {
-      setError('E-posta veya şifre hatalı')
+    const hata = await oturumAc(form.email, form.password)
+    if (hata) {
+      setError(hata)
       setLoading(false)
       return
     }
 
     izle('login')
-    await oturumuSabitle()
     // 1 Ara 2026: ödeme sayfasından gelen müşteri girişten sonra sepetine/ödemeye
     // döner (önceden hep /hesabim'e düşüyor, ödemeyi yeniden bulması gerekiyordu).
-    router.push(donusYolu() ?? '/hesabim')
+    router.push(donus ?? '/hesabim')
     router.refresh()
   }
 
@@ -59,7 +50,7 @@ export default function GirisPage() {
 
         <GoogleIleDevam baglam="giris" donus={donus} />
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} onFocus={supabaseHazirla} className="space-y-4">
           <Input
             type="email"
             etiket="E-posta adresi"
@@ -94,18 +85,19 @@ export default function GirisPage() {
             disabled={loading}
             className="basis flex min-h-[52px] w-full items-center justify-center rounded-[4px] bg-ink font-body text-[13px] font-semibold uppercase tracking-[0.1em] text-white hover:bg-accent-deep disabled:opacity-50"
           >
-            {loading ? 'Giriş yapılıyor...' : 'Giriş Yap'}
+            {loading ? 'Giriş yapılıyor…' : 'Giriş Yap'}
           </button>
 
           <p className="text-center text-[14px] font-body text-ink-soft">
             Üye değil misiniz?{' '}
             <Link
               prefetch={false}
-              href="/kayit"
+              href={donusluAdres('/kayit', donus)}
               className="text-ink underline decoration-accent underline-offset-4 hover:text-accent-deep transition-colors"
             >
               Üye olun
             </Link>
+            {tesvik && <span className="mt-1 block text-[13px]">Üyelik indirimi: {uyeIndirimiKosulu(tesvik)}</span>}
           </p>
           {/* 24 Kas 2026 tasarım denetimi: üyeliğin şart olmadığı bu sayfada
               yazmıyordu; siparişini takip etmek isteyen misafir müşteri giriş

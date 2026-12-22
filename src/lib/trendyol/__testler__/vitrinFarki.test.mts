@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { DEFTER_ALANLARI, karsilastirilanAlanlar, vitrinFarki } from '../vitrinFarki.ts'
+import { DEFTER_ALANLARI, icerikDegisti, karsilastirilanAlanlar, vitrinFarki } from '../vitrinFarki.ts'
 
 /**
  * Vitrin farkı testleri (25 Kas 2026).
@@ -101,6 +101,14 @@ esit(
     .sort()
 )
 esit('barkod karşılaştırma okumasında var (satırlar onunla eşlenir)', karsilastirilanAlanlar(yuk()).includes('trendyol_barcode'), true)
+
+// ── 4b. Site haritasındaki tarih: yalnız sayfanın içeriği değişince yenilenir
+esit('stok adedi değişti, ürün hâlâ var → içerik aynı', icerikDegisti(satir({ trendyol_stock: 10 }), yuk()), false)
+esit('ürün tükendi → içerik değişti', icerikDegisti(satir(), yuk({ trendyol_stock: 0 })), true)
+esit('tükenen ürün geri geldi → içerik değişti', icerikDegisti(satir({ trendyol_stock: 0 }), yuk()), true)
+esit('fiyat değişti → içerik değişti', icerikDegisti(satir({ trendyol_price: 449.9 }), yuk()), true)
+esit('yalnız damgalar farklı → içerik aynı', icerikDegisti(satir(), yuk()), false)
+esit('yeni ürün → içerik değişti', icerikDegisti(null, yuk()), true)
 
 // ── 5. Kaynak denetimi: bu testteki yük, sync.ts'in gerçekten yazdığı alanlarla aynı mı?
 // sync.ts yüke alan ekler ya da çıkarırsa bu test kırılır ve yukarıdaki örnek güncellenir.

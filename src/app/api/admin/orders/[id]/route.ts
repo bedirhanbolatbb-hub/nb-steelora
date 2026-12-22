@@ -1,13 +1,24 @@
-import { NextResponse } from 'next/server'
+import { after, NextResponse } from 'next/server'
 import { createServiceClient } from '@/lib/supabase/service'
 import { validateOrderStatusTransition } from '@/lib/orders/statusTransitions'
+import { siparisiIlerlet } from '@/lib/orders/otomatikDurum'
+import { havaleMi, type SiparisSatiri } from '@/lib/orders/siparisTipi'
 import { executeAdminOrderCancellation } from '@/lib/admin/executeOrderCancellation'
 import { isAdminRequest } from '@/lib/admin/requireAdmin'
-import { reviewInviteEmail, shippingNotificationEmail } from '@/lib/emails/templates'
-import { sendMail } from '@/lib/emails/send'
-import { musteriMailiGonder } from '@/lib/emails/musteriMaili'
-import { ikinciSiparisKuponuVer } from '@/lib/kuponlar/ikinciSiparis'
+import { iptalPostasiGonder } from '@/lib/emails/siparisPostasi'
+import { toslaKimligi } from '@/lib/tosla/client'
+import { kartOdemesiniTamamla } from '@/lib/tosla/kartOdemesi'
+import { odemeBildirimleriniGonder, stokKuyrugunuIsle } from '@/lib/odeme/odemeSonrasi'
 
+/**
+ * Panelden sipariş durumu değiştirme.
+ *
+ * 22 Ara 2026: müşteri postaları burada HAZIRLANMAZ. "Kargoya verildi" ve
+ * "Teslim edildi" kargo olayının geçtiği yoldan geçer (lib/orders/otomatikDurum),
+ * iptal haberi de tek kapıdan gider (lib/emails/siparisPostasi). Eskiden buranın
+ * kendi posta kodu vardı ve damga koymuyordu: ardından gelen kargo olayı aynı
+ * postaları ikinci kez yolluyor, iptalde ise müşteriye hiçbir şey gitmiyordu.
+ */
 export async function PATCH(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
@@ -17,62 +28,47 @@ export async function PATCH(
   }
 
   const { id } = await params
-  let body: any
-  try {
-    body = await request.json()
-  } catch {
-    return NextResponse.json({ success: false, error: 'Geçersiz gövde.' }, { status: 400 })
-  }
+  const body = (await request.json().catch(() => null)) as
+    | { status?: unknown; tracking_number?: unknown; islem?: unknown }
+    | null
+  if (!body) return NextResponse.json({ success: false, error: 'Geçersiz gövde.' }, { status: 400 })
+  const hedef = String(body.status ?? '')
+  const takipKodu = typeof body.tracking_number === 'string' ? body.tracking_number.trim() || null : null
+
   // type=product dalı eski panelle emekli oldu (Faz 7D) — ürün yazımı artık
   // yalnız beyaz listeli /api/panel/products/[id] üzerinden.
   const serviceClient = createServiceClient()
 
   const { data: existing, error: fetchErr } = await serviceClient
     .from('orders')
-    .select('*')
+    .select('id, order_number, status, metadata')
     .eq('id', id)
-    .single()
-
+    .maybeSingle()
   if (fetchErr || !existing) {
-    return NextResponse.json(
-      { success: false, error: fetchErr?.message || 'Sipariş bulunamadı' },
-      { status: 404 }
-    )
+    return NextResponse.json({ success: false, error: fetchErr?.message || 'Sipariş bulunamadı' }, { status: 404 })
+  }
+  console.log('[admin-order]', existing.order_number, existing.status, '→', hedef)
+
+  // Kart sonucu yalnız Tosla'dan okunur (22 Ara 2026). Gece süpürgesi yalnız
+  // "bekliyor" olanları sorar; reddedilmiş görünen bir siparişi yeniden
+  // sordurmanın yolu bu istektir. Karar ve sipariş açma dönüş ucuyla aynı yerde.
+  if (body.islem === 'tosla_sor') {
+    const kimlik = toslaKimligi()
+    if (!kimlik) {
+      return NextResponse.json({ success: false, error: 'Tosla bilgileri tanımlı değil.' }, { status: 400 })
+    }
+    const r = await kartOdemesiniTamamla(serviceClient, existing.order_number, { kimlik, etiket: '[panel-tosla-sor]' })
+    if (r.sonuc === 'odendi') {
+      const siparis = r.siparis
+      after(async () => {
+        await odemeBildirimleriniGonder(siparis, { yonetici: true })
+        await stokKuyrugunuIsle('[panel-tosla-sor]')
+      })
+    }
+    return NextResponse.json({ success: true, sonuc: r.sonuc, neden: 'neden' in r ? (r.neden ?? null) : null })
   }
 
-  console.log('[admin-order] PATCH start', {
-    orderId: id,
-    orderNumber: existing.order_number,
-    fromStatus: existing.status,
-    toStatus: body.status,
-    hasTracking: Boolean(body.tracking_number),
-  })
-
-  const updateData: Record<string, unknown> = {
-    updated_at: new Date().toISOString(),
-  }
-  if (body.tracking_number) {
-    updateData.tracking_number = body.tracking_number
-  }
-
-  // Havale/EFT (7 Kas 2026): bekleyen havale siparişi durum listesinden
-  // "Ödendi"ye çekilirse stok düşmez, Trendyol stoğu yazılmaz, müşteriye onay
-  // maili gitmez. Ödeme onayı yalnız "Ödeme geldi, onayla" düğmesinden.
-  if (
-    body.status === 'paid' &&
-    existing.status === 'pending' &&
-    (existing.metadata as any)?.odeme_yontemi === 'havale'
-  ) {
-    return NextResponse.json(
-      {
-        success: false,
-        error: 'Havale siparişini "Havale / EFT" kutusundaki "Ödeme geldi, onayla" düğmesiyle onaylayın.',
-      },
-      { status: 400 }
-    )
-  }
-
-  if (body.status === 'cancelled') {
+  if (hedef === 'cancelled') {
     const cancelResult = await executeAdminOrderCancellation(serviceClient, id)
     if (!cancelResult.ok) {
       return NextResponse.json(
@@ -84,109 +80,49 @@ export async function PATCH(
         { status: cancelResult.status }
       )
     }
-    return NextResponse.json({ success: true })
-  } else {
-    const transitionErr = validateOrderStatusTransition(existing.status, body.status)
-    if (transitionErr) {
-      console.warn('[admin-order] transition rejected', {
-        orderId: id,
-        reason: transitionErr,
-      })
-      return NextResponse.json({ success: false, error: transitionErr }, { status: 400 })
-    }
-    updateData.status = body.status
+    const mail = await iptalPostasiGonder(id).catch(() => null)
+    return NextResponse.json({ success: true, mailler: mail?.gonderildi ? ['iptal'] : [] })
   }
 
-  const { data: order, error } = await serviceClient
+  // Bekleyen sipariş durum listesinden "Ödendi" yapılmaz (7 Kas havale, 22 Ara
+  // kart): stok düşmez, Trendyol stoğu yazılmaz, müşteriye onay postası gitmez.
+  if (hedef === 'paid' && existing.status === 'pending') {
+    return NextResponse.json(
+      {
+        success: false,
+        error: havaleMi(existing as SiparisSatiri)
+          ? 'Havale siparişini "Havale / EFT" kutusundaki "Ödeme geldi, onayla" düğmesiyle onaylayın.'
+          : 'Kart ödemesi alınmamış sipariş elle "Ödendi" yapılamaz. Para Tosla İşim panelinde görünüyorsa kart kutusundaki "Tosla’ya yeniden sor" düğmesine basın.',
+      },
+      { status: 400 }
+    )
+  }
+
+  const transitionErr = validateOrderStatusTransition(existing.status, hedef)
+  if (transitionErr) return NextResponse.json({ success: false, error: transitionErr }, { status: 400 })
+
+  const kargoAdimi = hedef === 'shipped' || hedef === 'delivered'
+  const { data: yazilan, error } = await serviceClient
     .from('orders')
-    .update(updateData)
+    .update({
+      ...(kargoAdimi ? {} : { status: hedef }),
+      ...(takipKodu ? { tracking_number: takipKodu } : {}),
+      updated_at: new Date().toISOString(),
+    })
     .eq('id', id)
-    .select('order_number, guest_email, items, review_invite_sent_at, user_id, total')
-    .single()
-
-  if (error) {
-    console.error(
-      '[admin-order] CRITICAL: final order update failed after side-effects (check refund/stock state)',
-      { orderId: id, error }
+    // Panel açıkken kargo olayı siparişi ilerletmiş olabilir; geri çekilmesin.
+    .eq('status', existing.status)
+    .select('id')
+  if (error) return NextResponse.json({ success: false, error: error.message }, { status: 500 })
+  if (!yazilan?.length) {
+    return NextResponse.json(
+      { success: false, error: 'Siparişin durumu bu sırada değişti. Sayfayı yenileyip yeniden deneyin.' },
+      { status: 409 }
     )
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 })
   }
 
-  console.log('[admin-order] final status update success', {
-    orderId: id,
-    status: updateData.status,
-  })
-
-  if (body.status === 'shipped' && body.tracking_number && order?.guest_email) {
-    const { subject, html } = shippingNotificationEmail(order as any, String(body.tracking_number))
-    await musteriMailiGonder({
-      eposta: order.guest_email,
-      orderNumber: order.order_number,
-      subject,
-      html,
-      label: 'Shipping notification',
-    })
-  }
-
-  // Teslim edildi → değerlendirme daveti. Sipariş başına yalnız bir kez:
-  // review_invite_sent_at doluysa tekrar gönderilmez. Mail hatası durum
-  // geçişini engellemez (kargo bildirimiyle aynı desen).
-  // Teslimatta üretilen kuponun sonucu yanıtta da döner: gönderim gerçekten
-  // yapıldı mı, yapılmadıysa hangi kural engelledi (Faz 17).
-  let kuponSonucu: unknown = null
-  if (body.status === 'delivered' && order?.guest_email && !order.review_invite_sent_at) {
-    const items = Array.isArray(order.items) ? (order.items as any[]) : []
-    const productIds = items.map((i) => i?.productId).filter(Boolean)
-
-    let productRows: any[] = []
-    if (productIds.length > 0) {
-      const { data } = await serviceClient
-        .from('products_display')
-        .select('slug, display_title, display_images')
-        .in('id', productIds)
-      productRows = data || []
-    }
-
-    const { subject, html } = reviewInviteEmail(
-      order as any,
-      productRows.map((p) => ({
-        slug: p.slug,
-        display_title: p.display_title,
-        image: (p.display_images as string[] | null)?.[0] ?? null,
-      }))
-    )
-
-    const sent = await musteriMailiGonder({
-      eposta: order.guest_email,
-      orderNumber: order.order_number,
-      subject,
-      html,
-      label: 'Review invite',
-    })
-
-    // Yalnız gerçekten gönderildiyse damgala — hatada tekrar denenebilir kalır.
-    if (sent.gonderildi && sent.id) {
-      await serviceClient
-        .from('orders')
-        .update({ review_invite_sent_at: new Date().toISOString() })
-        .eq('id', id)
-    }
-
-    // İkinci sipariş kuponu: kişiye özel, tek kullanımlık kod ayrı mailde
-    // gider (Faz 17). Hata hâlinde teslim akışı etkilenmez.
-    try {
-      kuponSonucu = await ikinciSiparisKuponuVer(serviceClient, {
-        id: String(id),
-        order_number: order.order_number,
-        guest_email: order.guest_email,
-        user_id: order.user_id ?? null,
-        total: order.total ?? null,
-      })
-      console.log('[admin-orders] ikinci sipariş kuponu:', JSON.stringify(kuponSonucu))
-    } catch (kuponHata: any) {
-      console.error('[admin-orders] kupon üretilemedi:', kuponHata?.message)
-    }
-  }
-
-  return NextResponse.json({ success: true, kupon: kuponSonucu })
+  if (!kargoAdimi) return NextResponse.json({ success: true, mailler: [] })
+  const sonuc = await siparisiIlerlet(id, hedef, takipKodu)
+  if (sonuc.atlandi) return NextResponse.json({ success: false, error: sonuc.atlandi }, { status: 400 })
+  return NextResponse.json({ success: true, mailler: sonuc.mailGonderildi })
 }

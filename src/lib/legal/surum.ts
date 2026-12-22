@@ -27,7 +27,9 @@ export type MetinSurumu = {
 /** Çerez politikası — sürümü rıza kaydıyla AYNI olmak zorunda. */
 export const CEREZ_SURUMU: MetinSurumu = {
   surum: CONSENT_VERSION,
-  yururluk: '2026-08-23',
+  // 22 Ara 2026 (v1.1): gelişmiş analitik izni üyenin hareketlerini hesabına da
+  // bağlar; tabloya işlevsel kayıtlar ve şifre sıfırlama çerezi eklendi.
+  yururluk: '2026-12-22',
 }
 
 /** KVKK aydınlatma metni. Faz 23'te üye hareketi paragrafı eklendi. */
@@ -36,11 +38,14 @@ export const KVKK_SURUMU: MetinSurumu = {
   // verisi eklendi.
   // 16 Kas 2026 (v1.4): kartla ödeme (Aköde / Tosla) aktarılan taraflara ve
   // işlenen verilere eklendi (sonuç, onay kodu, maskelenmiş kart numarası).
-  surum: 'v1.5',
+  // 22 Ara 2026 (v1.6): toplama yöntemi, Kargonomi, Sentry ve Google, yedeklerin
+  // silinme süresi eklendi; üye hareketlerinin dayanağı açık rıza oldu; yurt dışı
+  // aktarımda alınmayan rızaya ve belirsiz güvenceye dayanan cümle kalktı.
+  surum: 'v1.6',
   // 7 Kas 2026: ödeme aracısı (iyzico) kalktı; ödeme havale/EFT ile banka üzerinden.
   // 16 Kas 2026: kartla ödeme (Tosla) — canlıya alındığı gün.
   // 19 Ara 2026: Google ile giriş seçeneği (alınan veri ve amacı).
-  yururluk: '2026-12-19',
+  yururluk: '2026-12-22',
 }
 
 /** Mesafeli satış sözleşmesi ve ön bilgilendirme formu. */
@@ -55,7 +60,9 @@ export const MESAFELI_SURUMU: MetinSurumu = {
   // (canlıya alındığı gün; bkz. lib/legal/sozlesme.ts).
   // 25 Kas 2026: cayma istisnaları — küpe/piercing için yazılan hijyen mührü
   // bendi çıkarıldı (mühür kullanılmıyor); tek istisna kişiye özel ürünler.
-  yururluk: '2026-11-25',
+  // 22 Ara 2026: iade taşıyıcısı, üye olmadan cayma yolu, fiyat değişikliği
+  // cümlesinin kalkması, yapay zekâ görselleri (bkz. lib/legal/sozlesme.ts).
+  yururluk: '2026-12-22',
 }
 
 /** ISO tarihi GG.AA.YYYY biçimine çevirir. Geçersizse olduğu gibi döner. */

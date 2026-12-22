@@ -19,7 +19,7 @@ export const metadata: Metadata = sayfaUstVerisi({
   aciklama: 'Sitede kullanılan çerezlerin envanteri, amaçları ve saklama süreleri; rıza tercihinizi dilediğiniz an değiştirme yolu.',
   yol: '/cerez-politikasi',
 })
-export const dynamic = 'force-dynamic'
+export const revalidate = 86400
 
 /**
  * Çerez Politikası (Faz 12 hukuki tamamlama).
@@ -37,11 +37,11 @@ const GIRIS_TASLAK = `
 
 <h2>Kısaca</h2>
 <ul>
-<li>Çerez tercihinizi belirlemeden önce sitemizde <strong>hiçbir çerez yazılmaz</strong>.</li>
+<li>Üye girişi yapmadığınız ve şifre sıfırlama istemediğiniz sürece, çerez tercihinizi belirlemeden önce sitemizde <strong>hiçbir çerez yazılmaz</strong>.</li>
 <li>Ziyaret sayımımız çerezsizdir; <strong>IP adresiniz saklanmaz</strong> ve kişisel profil oluşturulmaz.</li>
 <li>Kalıcı ziyaretçi numarası <strong>yalnızca açık rızanızla</strong> yazılır ve rızanızı geri aldığınızda silinir.</li>
 <li>Sitemizde <strong>reklam pikseli veya üçüncü taraf izleyici bulunmamaktadır</strong>.</li>
-<li><strong>Üye girişi yaptığınızda</strong> site içi hareketleriniz (görüntülenen ve favorilenen ürünler, sepet hareketleri, arama sorguları) üyelik hesabınızla ilişkilendirilir; bu kayıtlar 13 ay saklanır, hesabınızı sildiğinizde silinir. Ayrıntı: <a href="/kvkk">KVKK Aydınlatma Metni</a>.</li>
+<li><strong>Üye girişi yaptıysanız ve gelişmiş analitiğe izin verdiyseniz</strong> site içi hareketleriniz (görüntülenen ve favorilenen ürünler, sepet hareketleri, arama sorguları) üyelik hesabınızla ilişkilendirilir; bu kayıtlar 13 ay saklanır, hesabınızı sildiğinizde silinir. İzin vermediyseniz hesabınıza kayıt düşülmez. Ayrıntı: <a href="/kvkk">KVKK Aydınlatma Metni</a>.</li>
 </ul>
 `.trim()
 
@@ -50,7 +50,7 @@ export default async function CerezPolitikasiPage() {
   const { data } = await supabase
     .from('site_content')
     .select('key, value')
-    .in('key', ['cerez_politikasi', 'cerez_politikasi_surum', 'cerez_politikasi_yururluk'])
+    .in('key', ['cerez_politikasi'])
 
   const icerik = Object.fromEntries((data || []).map((r: any) => [r.key, (r.value || '').trim()]))
   const [kunye, hesapSilmeBlok] = await Promise.all([kunyeGetir(), hesapSilmeMetniGetir()])
@@ -79,11 +79,11 @@ işlevler çalışmayabilir.
 Kişisel verilerinizin korunmasına ilişkin genel bilgilendirme için
 <a href="/kvkk">KVKK Aydınlatma Metni</a> sayfamızı inceleyebilirsiniz.
 </p>`.trim(),
-    // Sürüm + yürürlük TEK KAYNAKTAN (Faz 26). Panel alanları boşken yürürlük
-    // satırı tamamen düşüyordu; artık koddaki tarihe düşer.
+    // Sürüm + yürürlük yalnız koddan: panele yazılan sürüm, izin kaydındakiyle
+    // ayrışıyordu (22 Ara 2026).
     surumBloguHtml(
       CEREZ_SURUMU,
-      { surum: icerik.cerez_politikasi_surum, yururluk: icerik.cerez_politikasi_yururluk },
+      undefined,
       `Bu politikanın sürümü, çerez tercihinizi kaydederken tutulan sürüm bilgisiyle aynıdır; böylece
 hangi metin sürümüne onay verdiğiniz izlenebilir. Politika güncellendiğinde tercihiniz yeniden
 sorulur.`

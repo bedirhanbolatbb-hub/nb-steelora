@@ -25,6 +25,17 @@ export type KampanyaOzeti = {
 
 const SAYILAN_DURUMLAR = ['paid', 'preparing', 'shipped', 'delivered', 'completed']
 
+/**
+ * Bu sipariş SATIŞ mı? Ödemesi alınmış ve iade edilmemiş olan (22 Ara 2026).
+ *
+ * Genel Bakış ve sabah raporu yalnız iptal edileni eliyordu: ödemesi
+ * beklenen havale ve bankanın reddettiği kart denemesi ciroya giriyor,
+ * "ödemeye başlandı ama sipariş yok" uyarısını da susturuyordu.
+ */
+export function satisMi(o: { status?: string | null; payment_refunded_at?: string | null }): boolean {
+  return SAYILAN_DURUMLAR.includes(String(o.status)) && !o.payment_refunded_at
+}
+
 export async function kampanyaRaporu(bas: Date, bit: Date): Promise<KampanyaOzeti[]> {
   const supabase = createServiceClient()
 
@@ -35,6 +46,8 @@ export async function kampanyaRaporu(bas: Date, bit: Date): Promise<KampanyaOzet
       .gte('created_at', bas.toISOString())
       .lte('created_at', bit.toISOString())
       .in('status', SAYILAN_DURUMLAR)
+      // İade edilen sipariş teslim edilmiş görünür ama satış değildir.
+      .is('payment_refunded_at', null)
       .not('applied_campaign_id', 'is', null),
     supabase.from('campaigns').select('id, name, is_active, requires_code'),
   ])

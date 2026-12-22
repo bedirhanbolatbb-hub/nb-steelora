@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server'
-import { siparisiKargodanIlerlet } from '@/lib/orders/otomatikDurum'
-import { kritikUyari } from '@/lib/izleme/uyari'
-import { createServiceClient } from '@/lib/supabase/service'
+import { siparisDurumuIcin, siparisiKargodanIlerlet } from '@/lib/orders/otomatikDurum'
+import { kargoSorunuBildir } from '@/lib/shipping/kargoSorunu'
 import { getProviderBySlug } from '@/lib/shipping/providers'
 import {
+  gonderiGetir,
   gonderiGuncelle,
   gonderiSaglayiciIdIleGetir,
   olayEkle,
@@ -74,21 +74,37 @@ export async function POST(request: Request, { params }: { params: Promise<{ pro
     return NextResponse.json({ ok: true, duplicate: true })
   }
 
+  // Kargo postası takip koduyla gider. Kod ne bildirimde ne kayıtta varsa bir
+  // kez sorulur; yoksa posta ertesi sabahki yoklamaya kalıyordu (22 Ara 2026).
+  let takipKodu = cozum.takipKodu ?? gonderi.tracking_code
+  if (!takipKodu && siparisDurumuIcin(cozum.durum)) {
+    takipKodu = (await saglayici.fetchShipment(gonderi.provider_shipment_id).catch(() => null))?.takipKodu ?? null
+  }
+
   await gonderiGuncelle(gonderi.id, {
     status: cozum.durum,
     status_raw: cozum.durumHam,
-    ...(cozum.takipKodu ? { tracking_code: cozum.takipKodu } : {}),
+    ...(takipKodu ? { tracking_code: takipKodu } : {}),
     ...(cozum.durum === 'iptal' ? { cancelled_at: new Date().toISOString() } : {}),
   })
 
-  if (cozum.takipKodu && cozum.takipKodu !== gonderi.tracking_code) {
-    await siparisTakipNoSenkronla(gonderi.order_id, cozum.takipKodu)
+  // Yerine yenisi açılmış paketin geç gelen olayı siparişi ve müşteri postasını
+  // etkilemez: mağazaya dönen paketin "teslim"i siparişi teslim edilmiş gösterir,
+  // "yolda"sı müşteriye eski kodu yollardı (22 Ara 2026).
+  const son = await gonderiGetir(gonderi.order_id)
+  if (son && son.id !== gonderi.id) return NextResponse.json({ ok: true, ignored: 'Yerine yeni gönderi açıldı' })
+
+  if (takipKodu && takipKodu !== gonderi.tracking_code) {
+    await siparisTakipNoSenkronla(gonderi.order_id, takipKodu)
+  }
+  if (cozum.durum !== gonderi.status) {
+    await kargoSorunuBildir(gonderi.order_id, { durum: cozum.durum, firma: gonderi.carrier_name, takipKodu })
   }
 
   // Faz 30: sipariş durumu ve müşteri maili TEK motordan ilerliyor.
   // Eskiden yalnız 'teslim_edildi' işleniyordu; kargo yola çıktığında sipariş
   // 'preparing' kalıyor ve müşteriye kargo bildirimi HİÇ gitmiyordu.
-  const ilerleme = await siparisiKargodanIlerlet(gonderi.order_id, cozum.durum, cozum.takipKodu)
+  const ilerleme = await siparisiKargodanIlerlet(gonderi.order_id, cozum.durum, takipKodu)
 
   return NextResponse.json({ ok: true, status: cozum.durum, ilerleme })
 }

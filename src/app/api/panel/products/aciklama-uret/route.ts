@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { isAdminRequest } from '@/lib/admin/requireAdmin'
 import { createServiceClient } from '@/lib/supabase/service'
 import { cleanDescription, hasContent } from '@/lib/catalog/description'
-import { materialCare, materialLabel } from '@/lib/catalog/material'
+import { materialLabel } from '@/lib/catalog/material'
 import { urunAciklamasiUret } from '@/lib/metin/urunAciklamasi'
 
 /**
@@ -46,7 +46,9 @@ function metinUret(r: Satir): string {
     baslik: `${r.trendyol_title ?? ''} ${r.override_title ?? ''}`.trim(),
     kategori: r.trendyol_category,
     malzeme: materialLabel(r.material_type),
-    bakim: r.material_type ? materialCare(r.material_type) : null,
+    // Bakım ürün sayfasında kendi bölümünde yazar; açıklamaya kopyalanırsa
+    // bakım metni değişince eskisi üründe kalırdı (22 Ara 2026).
+    bakim: null,
     olcu: r.variant_label,
   })
 }

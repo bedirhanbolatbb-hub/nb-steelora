@@ -159,7 +159,7 @@ export default function UyeDetayClient({
         ) : hareketler.length === 0 ? (
           <PEmptyState
             title="Hareket yok"
-            description="Bu üye giriş yaptıktan sonra henüz ölçülen bir hareket bırakmadı."
+            description="Bu üye giriş yaptıktan sonra henüz ölçülen bir hareket bırakmadı ya da gelişmiş analitiğe izin vermedi."
           />
         ) : (
           <>

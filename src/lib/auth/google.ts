@@ -16,10 +16,18 @@ export const GOOGLE_ISTEMCI_KIMLIGI = '497755348981-etdglk5kmk9nrmmjatp28k9fs091
 
 /**
  * Instagram, Facebook, TikTok gibi uygulamaların içindeki tarayıcılar ve
- * Android'deki gömülü pencereler: Google bu pencerelerde girişi engelliyor
+ * telefondaki gömülü pencereler: Google bu pencerelerde girişi engelliyor
  * ("403 disallowed_useragent"). Orada düğme hiç gösterilmez, e-posta formu
  * kalır.
+ *
+ * 22 Ara 2026: Threads (Barcelona) ve LinkedIn listede yoktu; adı bilinmeyen
+ * iPhone pencerelerinde de düğme görünüyordu. Gömülü iPhone penceresinin genel
+ * işareti, kimlikte "Safari/" bulunmamasıdır; Safari, Chrome, Firefox ve Google
+ * uygulamasının kimliğinde bulunur.
  */
 export function uygulamaIciTarayici(ua: string): boolean {
-  return /FBAN|FBAV|FB_IAB|FBIOS|Instagram|Line\/|TikTok|musical_ly|Bytedance|Snapchat|Pinterest|Twitter|; wv\)/i.test(ua)
+  return (
+    /FBAN|FBAV|FB_IAB|FBIOS|Instagram|Barcelona|LinkedInApp|Line\/|TikTok|musical_ly|Bytedance|Snapchat|Pinterest|Twitter|; wv\)/i.test(ua) ||
+    (/iPhone|iPod|iPad/.test(ua) && !/Safari\//.test(ua))
+  )
 }

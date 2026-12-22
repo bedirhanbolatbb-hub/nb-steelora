@@ -23,14 +23,16 @@ export type KuponDurumu =
   | { tip: 'uygun_degil'; sebep?: string; eksikTutar?: number }
   /** Kod geçerli ama sepette daha avantajlı bir kampanya kazandı. */
   | { tip: 'golgelendi'; kazananAd?: string }
+  /** Kişiye özel kupon, adres daha yazılmadı — hata değil, bilgi. */
+  | { tip: 'eposta_bekleniyor' }
   /** Kod zaten otomatik uygulanan bir kampanyaya ait — hata değil. */
   | { tip: 'zaten_otomatik' }
   /** Kupon uygulandı. */
   | { tip: 'uygulandi' }
 
-/** Kuruşlu tutarı "1.234,50 ₺" biçiminde yazar. */
+/** Kuruşlu tutar, sitedeki bütün fiyatlarla aynı biçimde: "₺1.234,50". */
 function tl(n: number): string {
-  return `${n.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ₺`
+  return `₺${n.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 }
 
 /**
@@ -60,6 +62,9 @@ export function kuponMesaji(durum: KuponDurumu): string | null {
       // arasında bir fark yok; iç işleyişi anlatmanın anlamı da yok.
       return 'Bu kodun süresi dolmuş.'
 
+    case 'eposta_bekleniyor':
+      return 'Bu kod size özel. Kodunuz saklandı; ödeme adımında e-posta adresinizi yazınca uygulanır.'
+
     case 'golgelendi':
       return 'Sepetinizde daha avantajlı bir kampanya uygulanıyor — bu kod kullanılmadı, saklı kalır.'
 
@@ -67,6 +72,9 @@ export function kuponMesaji(durum: KuponDurumu): string | null {
       const s = durum.sebep ?? ''
       if (s.includes('ilk alışveriş')) {
         return 'Bu kod ilk siparişlere özel. Size özel indirimleri e-posta ile gönderiyoruz.'
+      }
+      if (s.includes('hak doldu')) {
+        return 'Bu indirimi daha önce kullandınız.'
       }
       if (s.includes('üyelere')) {
         return 'Bu kod yalnız üyelere özel. Giriş yaptıktan sonra tekrar deneyin.'
@@ -89,5 +97,5 @@ export function kuponMesaji(durum: KuponDurumu): string | null {
 /** Uyarının tonu — sepet ve ödemede aynı renkte basılsın diye. */
 export function kuponMesajTonu(durum: KuponDurumu): 'bilgi' | 'uyari' {
   // "Daha avantajlı kampanya var" bir hata değil, iyi haber; kırmızı basılmaz.
-  return durum.tip === 'golgelendi' ? 'bilgi' : 'uyari'
+  return durum.tip === 'golgelendi' || durum.tip === 'eposta_bekleniyor' ? 'bilgi' : 'uyari'
 }

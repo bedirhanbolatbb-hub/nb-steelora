@@ -21,7 +21,7 @@ export default function Newsletter() {
     // Onay kutusu işaretlenmeden gönderim yapılmaz.
     if (!consent) {
       setStatus('error')
-      setMessage('Devam etmek için ticari elektronik ileti onayı gerekiyor.')
+      setMessage('Kaydolmak için alttaki izin kutusunu işaretleyin.')
       return
     }
 
@@ -49,11 +49,11 @@ export default function Newsletter() {
         setEmail('')
       } else {
         setStatus('error')
-        setMessage(data.error || 'Kayıt oluşturulamadı, lütfen tekrar deneyin.')
+        setMessage(data.error || 'Kaydınız alınamadı. Birazdan yeniden deneyin.')
       }
     } catch {
       setStatus('error')
-      setMessage('Bağlantı kurulamadı, lütfen tekrar deneyin.')
+      setMessage('Bağlantı kurulamadı. İnternetinizi kontrol edip yeniden deneyin.')
     }
   }
 

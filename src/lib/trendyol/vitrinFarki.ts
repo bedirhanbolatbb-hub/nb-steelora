@@ -63,3 +63,22 @@ export function vitrinFarki(
   if (!mevcut) return ['(yeni ürün)']
   return karsilastirilanAlanlar(yazilan).filter((alan) => !ayni(mevcut[alan], yazilan[alan]))
 }
+
+/**
+ * Sayfanın içeriği değişti mi — site haritasındaki "son değişiklik" tarihi için
+ * (22 Ara 2026).
+ *
+ * KUSUR: senkron her koşuda bütün satırların `updated_at` alanını yeniliyordu;
+ * harita Google'a her gün "286 ürün bugün değişti" diyor, gerçekten değişen
+ * sayfalar bu kalabalıkta kayboluyordu. Google tarihi yalnız doğruysa kullanır.
+ *
+ * Stok adedi (5 → 4) sayfanın içeriği sayılmaz; tükenme ve yeniden gelme sayılır.
+ */
+export function icerikDegisti(
+  mevcut: Record<string, unknown> | null | undefined,
+  yazilan: Record<string, unknown>
+): boolean {
+  return vitrinFarki(mevcut, yazilan).some(
+    (alan) => alan !== 'trendyol_stock' || Number(mevcut?.trendyol_stock) > 0 !== Number(yazilan.trendyol_stock) > 0
+  )
+}

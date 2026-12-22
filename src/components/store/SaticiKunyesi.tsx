@@ -35,6 +35,7 @@ export default function SaticiKunyesi({
   ekle('Vergi no', kunye.vergi)
   ekle('MERSİS', kunye.mersis)
   ekle('KEP', kunye.kep)
+  ekle('Meslek odası', kunye.oda)
 
   if (kunye.etbis) {
     satirlar.push({

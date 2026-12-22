@@ -80,9 +80,13 @@ export function yuzde(n: number): string {
   return `%${Math.round(n)}`
 }
 
-/** Marka sesi: 1.250₺ */
+/**
+ * Tam lira tutar: "₺1.250" (22 Ara 2026). Etiketlerdeki kuruşlu biçimle
+ * (formatPrice, "₺499,90") aynı yerde durur; sitede "350 ₺", "350₺" ve "₺350"
+ * birlikte geçiyordu.
+ */
 export function tl(n: number): string {
-  return `${new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(n)}₺`
+  return `₺${new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 }).format(n)}`
 }
 
 /** "31 Ağustos" — yıl yalnız istenirse. */

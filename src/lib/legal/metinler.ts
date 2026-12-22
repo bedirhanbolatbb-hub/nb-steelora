@@ -75,9 +75,11 @@ altmış (60) gün içinde Kişisel Verileri Koruma Kurulu'na şikâyette buluna
  * Yurt dışına aktarım (KVKK m.9) — hem çerez politikasında hem aydınlatma
  * metninde aynı blok kullanılır.
  *
- * m.9 mekanizması TASLAKTA SEÇENEKLİ bırakıldı: Kurul'a bildirilmiş standart
- * sözleşme ya da taahhütname yoksa aktarım açık rızaya dayanır. BB'nin avukatı
- * hangisinin geçerli olduğunu işaretlemeli.
+ * 22 Ara 2026: metin "güvence yoksa açık rızanıza dayanılır" diyordu; açık rıza
+ * sürekli aktarımın dayanağı olmaktan 1 Eylül 2024'te çıktı (6698 m.9, RG
+ * 12.3.2024/32487) ve sitede böyle bir rıza da alınmıyordu. Alınmayan rıza ve
+ * var olduğu bilinmeyen güvence artık beyan edilmiyor. Hangi aktarım yolunun
+ * (standart sözleşme vb.) kullanılacağı HUKUKÇUYA sorulacak açık konudur.
  */
 export const YURTDISI_HTML = `
 <h2>Yurt Dışına Aktarım (KVKK m.9)</h2>
@@ -116,6 +118,18 @@ aktarılmaktadır:
 <td>Bağlantı verileri (IP, istek bilgileri)</td>
 <td>Küresel dağıtık ağ (isteğe en yakın nokta)</td>
 </tr>
+<tr>
+<td>Sentry (hata izleme)</td>
+<td>Site hatalarının fark edilmesi ve giderilmesi</td>
+<td>Hata anındaki teknik bilgiler (sayfa adresi, tarayıcı bilgisi, varsa sipariş numarası). Ad, e-posta, telefon ve adres alanları gönderilmeden önce otomatik silinir</td>
+<td>Almanya (AB)</td>
+</tr>
+<tr>
+<td>Google (yalnız Google ile girişi seçerseniz)</td>
+<td>Üyelik girişinde kimliğinizin doğrulanması</td>
+<td>Google hesabınızdaki ad soyad, e-posta adresi ve profil fotoğrafı bağlantısı</td>
+<td>ABD ve Google'ın hizmet verdiği ülkeler</td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -125,15 +139,14 @@ aktarılmaktadır:
 elektronik para kuruluşu Aköde Elektronik Para ve Ödeme Hizmetleri A.Ş. (Tosla) aracılığıyla
 alınır; kart bilgileriniz bu kuruluşun ödeme sayfasında girilir, kart numaranızın tamamı ve
 güvenlik kodunuz tarafımıza ulaşmaz ve saklanmaz. Kargo
-gönderileriniz, anlaşmalı kargo firmalarına (Türkiye) yalnız teslimat için gereken ad, adres ve
-telefon bilgisiyle iletilir.
+gönderileriniz, kargo yönetim yazılımı Kargonomi üzerinden anlaşmalı kargo firmalarına (Türkiye)
+yalnız teslimat için gereken ad, adres ve telefon bilgisiyle iletilir.
 </p>
 <p>
-Bu aktarımlar KVKK'nın 9. maddesi çerçevesinde gerçekleştirilir. Yeterlilik kararı bulunmayan
-ülkelere yapılan aktarımlarda, Kanun'un öngördüğü uygun güvencelerden biri (Kurul'a bildirilen
-standart sözleşme veya taahhütname) uygulanır; böyle bir güvencenin bulunmadığı hâllerde aktarım
-açık rızanıza dayanılarak yapılır. Çerez tercihlerinizde gelişmiş analitiği reddetmeniz hâlinde
-kalıcı ziyaretçi numarası oluşturulmaz ve bu kapsamda aktarım yapılmaz.
+Bu aktarımların tabi olduğu kurallar KVKK'nın 9. maddesinde yer alır. Hangi verinin, hangi hizmet
+için, hangi bölgeye aktarıldığı yukarıdaki tabloda tek tek gösterilmiştir. Çerez tercihlerinizde
+gelişmiş analitiği reddetmeniz hâlinde kalıcı ziyaretçi numarası oluşturulmaz ve bu kapsamda
+aktarım yapılmaz.
 </p>
 `.trim()
 
@@ -150,14 +163,16 @@ kayıtlar olmadan sipariş verilemez; bu nedenle açık rızaya bağlı değildi
 <h3>Anonim ziyaret ölçümü</h3>
 <p>
 Sayfa görüntülemelerini kendi sunucumuzda sayarken tarayıcınıza çerez yazılmaz, IP adresiniz
-saklanmaz ve kimliğinizi belirlemeye yarayacak bir kayıt tutulmaz. Oturum numarası, günlük olarak
-değişen bir anahtarla geri döndürülemez biçimde türetilir ve ertesi gün geçersizleşir. Bu ölçüm
+saklanmaz ve kimliğinizi belirlemeye yarayacak bir kayıt tutulmaz. Oturum numarası; gizli bir
+anahtar, günün tarihi, IP adresiniz, tarayıcı türünüz ve dil tercihinizden tek yönlü bir özetle
+hesaplanır. IP adresiniz kaydedilmez, numara ertesi gün değişir. Bu ölçüm
 <strong>belirli veya belirlenebilir bir gerçek kişiyle ilişkilendirilemediğinden</strong> KVKK
 anlamında kişisel veri işleme faaliyeti oluşturmaz; bu nedenle açık rıza gerektirmez.
 </p>
 <h3>Gelişmiş analitik</h3>
 <p>
-Tarayıcınıza kalıcı bir ziyaretçi numarası yazılması ve bu numara üzerinden tekrar ziyaretlerin
+Tarayıcınıza kalıcı bir ziyaretçi numarası yazılması, bu numara üzerinden tekrar ziyaretlerin
+ilişkilendirilmesi ve üye girişi yaptıysanız site içi hareketlerinizin hesabınızla
 ilişkilendirilmesi yalnızca <strong>açık rızanıza</strong> (KVKK m.5/1) dayanır. Rızanızı
 dilediğiniz an geri alabilirsiniz; geri aldığınızda numara silinir ve bu numaraya bağlı kayıtlar
 anonim hâle getirilir.
@@ -182,14 +197,15 @@ export const HESAP_SILME_HTML = `
 Üyeliğiniz varsa hesabınızı <a href="/hesabim">Hesabım</a> sayfasındaki <strong>"Hesabımı sil"</strong>
 bölümünden kendiniz silebilirsiniz; ayrıca başvuru yapmanıza gerek yoktur. Silme işleminde adınız,
 e-posta adresiniz, telefonunuz, kayıtlı adresleriniz, fatura bilgileriniz, favorileriniz, çerez
-tercihi kaydınız ve yorumlarınızdaki yazar bilgisi kaldırılır.
+tercihi kaydınız, yorumlarınızdaki yazar bilgisi ve fotoğraf kaldırılır.
 </p>
 <p>
 <strong>Sipariş kayıtları silinmez, anonimleştirilerek saklanır:</strong> Vergi Usul Kanunu ve Türk
 Ticaret Kanunu bu kayıtların <strong>10 yıl</strong> tutulmasını zorunlu kılar (KVKK m.7/3, kanunda
 öngörülen hâllerde silme yerine anonim hâle getirme). Anonimleştirilen kayıtta sipariş numarası,
 ürünler, tutarlar ve tarih kalır; ad, e-posta, telefon ve adres çıkarılır — kayıt kişiye geri
-bağlanamaz.
+bağlanamaz. Üye olmadan verdiğiniz siparişler hesabınıza bağlı değildir; onlardaki bilgileriniz
+için info@nbsteelora.com adresine yazabilirsiniz.
 </p>
 <p>
 Teslim edilmemiş siparişiniz ya da sonuçlanmamış bir iade/iptal talebiniz varsa, kargo takibi ve
@@ -214,5 +230,7 @@ yasal saklama yükümlülüğü bulunanlar dışındakiler silinir.</li>
 <li><strong>Hesabını silen kullanıcıların sipariş kayıtları:</strong> Vergi Usul Kanunu ve Türk
 Ticaret Kanunu uyarınca <strong>10 yıl</strong>; kişisel alanları çıkarılmış (anonimleştirilmiş)
 biçimde tutulur.</li>
+<li><strong>Yedekler:</strong> Silinen kayıtların haftalık yedeklerdeki kopyaları en geç
+<strong>8 hafta</strong> içinde kendiliğinden silinir.</li>
 </ul>
 `.trim()

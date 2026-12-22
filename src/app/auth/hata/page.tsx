@@ -1,3 +1,4 @@
+import { Check, CircleAlert } from 'lucide-react'
 import Link from 'next/link'
 import DogrulamaTekrarGonder from '@/components/store/DogrulamaTekrarGonder'
 
@@ -64,12 +65,12 @@ export default async function AuthHataPage({
 }) {
   const { durum } = await searchParams
   const icerik = (durum && DURUMLAR[durum]) || VARSAYILAN
-  const basarili = durum === 'kayit-farkli-cihaz'
+  const Simge = durum === 'kayit-farkli-cihaz' ? Check : CircleAlert
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-bg px-4">
       <div className="w-full max-w-md text-center">
-        <div className="mb-6 text-4xl">{basarili ? '✓' : '⚠️'}</div>
+        <Simge size={32} strokeWidth={1.4} className="mx-auto mb-6 text-accent-line" aria-hidden />
         <h1 className="mb-4 font-heading text-[28px] font-light text-ink">{icerik.baslik}</h1>
         <p className="mb-8 font-body text-[13px] leading-relaxed text-ink-soft">{icerik.metin}</p>
 

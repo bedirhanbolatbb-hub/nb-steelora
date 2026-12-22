@@ -36,6 +36,8 @@ const YASAK: [RegExp, string][] = [
   [/hemen|kaçırma|son şans|fırsat/i, 'baskı dili'],
   [/garantilidir|garanti ediyoruz|asla kararmaz|hiç kararmaz|ömür boyu/i, 'garanti dili'],
   [/tasarlıyoruz|üretiyoruz|özel tasarımımız/i, 'üretici iddiası'],
+  // 22 Ara 2026: ölçü ürünlerin bir bölümünde var; süzgeç telefonda solda değil.
+  [/her ürün sayfasında[^.]*(uzunlu|ölçü)|soldaki/i, 'tutulamayan söz'],
 ]
 
 const BAGLANTI = /\[([^\]]+)\]\(([^)\s]*)\)/g
@@ -87,6 +89,18 @@ for (const def of MALZEME_SAYFALARI) {
   const ust = KATEGORI_REHBERLERI[def.ust!]
   assert.ok(ust?.baglantilar?.some((b) => b.href === `/kategori/${def.slug}`), `${def.ust}: ${def.slug} bağlantısı yok`)
   console.log(`   ${def.slug.padEnd(16)} "${baslik}" · meta ${meta.length} kr.`)
+}
+
+// Her liste sayfasının rehberi ve "X Modelleri" gibi açık bir başlığı var; tek
+// kelimelik başlık ("Erkek") ne sayfada ne aramada bir şey söylüyordu.
+for (const def of LISTE_SAYFALARI) {
+  const r = KATEGORI_REHBERLERI[def.slug]
+  assert.ok(r && r.h1.split(' ').length > 1, `${def.slug}: rehber ya da açık başlık yok`)
+  if (def.ust) {
+    assert.ok(KATEGORI_REHBERLERI[def.ust]?.baglantilar?.some((b) => b.href === `/kategori/${def.slug}`), `${def.ust}: ${def.slug} bağlantısı yok`)
+  }
+  const meta = kategoriMetaAciklamasi(r.giris ?? kategoriTanitimi(def.slug, def.title)[0], hizmet)
+  assert.ok(meta.length <= 160 && meta.includes(FREE_SHIPPING_LABEL), `${def.slug}: meta ${meta.length} kr.`)
 }
 
 // Kolye/küpe/yüzük kaplama pirinç de listeliyor: başlıkta "Çelik" yazmamalı.

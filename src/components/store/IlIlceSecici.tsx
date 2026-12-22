@@ -1,7 +1,7 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
-import Input from '@/components/ui/Input'
+import { useEffect, useId, useMemo, useState } from 'react'
+import Input, { AlanEtiketi, AlanNotu, alanSinifi } from '@/components/ui/Input'
 import { cn } from '@/lib/utils'
 import { adAnahtari } from '@/lib/shipping/adAnahtari'
 
@@ -22,20 +22,25 @@ import { adAnahtari } from '@/lib/shipping/adAnahtari'
 type IlKaydi = { ad: string; ilceler: string[] }
 type Veri = { iller: IlKaydi[] }
 
-const SECICI_SINIF =
-  'w-full border border-line-strong bg-white px-4 py-3 text-base sm:text-sm font-body text-ink focus:border-ink focus:outline-none transition-colors disabled:opacity-60'
-
 export default function IlIlceSecici({
   il,
   ilce,
   onIl,
   onIlce,
+  hatalar,
+  kimlikler,
 }: {
   il: string
   ilce: string
   onIl: (deger: string) => void
   onIlce: (deger: string) => void
+  hatalar?: { il?: string; ilce?: string }
+  /** Alanların `id`leri — hatalı alana odaklanmak için (ödeme formu). */
+  kimlikler?: { il: string; ilce: string }
 }) {
+  const uretilen = useId()
+  const ilId = kimlikler?.il ?? `${uretilen}-il`
+  const ilceId = kimlikler?.ilce ?? `${uretilen}-ilce`
   const [veri, setVeri] = useState<Veri | null>(null)
   const [hata, setHata] = useState(false)
 
@@ -66,25 +71,32 @@ export default function IlIlceSecici({
     return (k && seciliIl.ilceler.find((x) => adAnahtari(x) === k)) || ''
   }, [seciliIl, ilce])
 
-  // Önceden yazılmış (ör. tarayıcı doldurmuş) adı listedeki doğru yazımla eşitle.
+  // Önceden yazılmış (tarayıcının ya da kayıtlı adresin doldurduğu) adı listedeki
+  // yazımla eşitle; listede olmayanı temizle. Kutu "İlçe seçin" derken formda
+  // "Merkez" kalıyor, sipariş kargonun tanımadığı ilçeyle açılıyordu.
   useEffect(() => {
-    if (seciliIl && seciliIl.ad !== il) onIl(seciliIl.ad)
-    if (seciliIlce && seciliIlce !== ilce) onIlce(seciliIlce)
+    if (!veri) return
+    if (seciliIl ? seciliIl.ad !== il : il) onIl(seciliIl?.ad ?? '')
+    if (seciliIlce !== ilce) onIlce(seciliIlce)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [seciliIl, seciliIlce])
+  }, [veri, il, ilce, seciliIl, seciliIlce])
 
   if (hata) {
     return (
       <>
         <Input
+          id={ilId}
           etiket="İl"
+          hata={hatalar?.il}
           required
           autoComplete="address-level1"
           value={il}
           onChange={(e) => onIl(e.target.value)}
         />
         <Input
+          id={ilceId}
           etiket="İlçe"
+          hata={hatalar?.ilce}
           required
           autoComplete="address-level2"
           value={ilce}
@@ -96,60 +108,60 @@ export default function IlIlceSecici({
 
   return (
     <>
-      <label className="block">
-        <span className="mb-1.5 block font-body text-[13px] text-ink-soft">
+      <div>
+        <AlanEtiketi htmlFor={ilId} zorunlu>
           İl
-          <span aria-hidden className="text-accent-deep">
-            {' '}
-            *
-          </span>
-        </span>
-      <select
-        aria-label="İl"
-        name="il"
-        autoComplete="address-level1"
-        disabled={!veri}
-        value={seciliIl?.ad ?? ''}
-        onChange={(e) => {
-          const yeni = e.target.value
-          onIl(yeni)
-          if (adAnahtari(yeni) !== adAnahtari(il)) onIlce('')
-        }}
-        className={cn(SECICI_SINIF, !seciliIl && 'text-muted')}
-      >
-        <option value="">{veri ? 'İl seçin' : 'İller yükleniyor…'}</option>
-        {veri?.iller.map((x) => (
-          <option key={x.ad} value={x.ad} className="text-ink">
-            {x.ad}
-          </option>
-        ))}
-      </select>
-      </label>
-      <label className="block">
-        <span className="mb-1.5 block font-body text-[13px] text-ink-soft">
+        </AlanEtiketi>
+        <select
+          id={ilId}
+          name="il"
+          autoComplete="address-level1"
+          required
+          disabled={!veri}
+          value={seciliIl?.ad ?? ''}
+          onChange={(e) => {
+            const yeni = e.target.value
+            onIl(yeni)
+            if (adAnahtari(yeni) !== adAnahtari(il)) onIlce('')
+          }}
+          aria-invalid={hatalar?.il ? true : undefined}
+          aria-describedby={hatalar?.il ? `${ilId}-not` : undefined}
+          className={alanSinifi(hatalar?.il, cn('disabled:opacity-60', !seciliIl && 'text-muted'))}
+        >
+          <option value="">{veri ? 'İl seçin' : 'İller yükleniyor…'}</option>
+          {veri?.iller.map((x) => (
+            <option key={x.ad} value={x.ad} className="text-ink">
+              {x.ad}
+            </option>
+          ))}
+        </select>
+        <AlanNotu id={`${ilId}-not`} hata={hatalar?.il} />
+      </div>
+      <div>
+        <AlanEtiketi htmlFor={ilceId} zorunlu>
           İlçe
-          <span aria-hidden className="text-accent-deep">
-            {' '}
-            *
-          </span>
-        </span>
-      <select
-        aria-label="İlçe"
-        name="ilce"
-        autoComplete="address-level2"
-        disabled={!seciliIl}
-        value={seciliIlce}
-        onChange={(e) => onIlce(e.target.value)}
-        className={cn(SECICI_SINIF, !seciliIlce && 'text-muted')}
-      >
-        <option value="">{seciliIl ? 'İlçe seçin' : 'Önce il seçin'}</option>
-        {seciliIl?.ilceler.map((x) => (
-          <option key={x} value={x} className="text-ink">
-            {x}
-          </option>
-        ))}
-      </select>
-      </label>
+        </AlanEtiketi>
+        <select
+          id={ilceId}
+          name="ilce"
+          autoComplete="address-level2"
+          required
+          disabled={!seciliIl}
+          value={seciliIlce}
+          onChange={(e) => onIlce(e.target.value)}
+          aria-invalid={hatalar?.ilce ? true : undefined}
+          aria-describedby={hatalar?.ilce ? `${ilceId}-not` : undefined}
+          className={alanSinifi(hatalar?.ilce, cn('disabled:opacity-60', !seciliIlce && 'text-muted'))}
+        >
+          <option value="">{seciliIl ? 'İlçe seçin' : 'Önce il seçin'}</option>
+          {seciliIl?.ilceler.map((x) => (
+            <option key={x} value={x} className="text-ink">
+              {x}
+            </option>
+          ))}
+        </select>
+        <AlanNotu id={`${ilceId}-not`} hata={hatalar?.ilce} />
+      </div>
     </>
   )
 }

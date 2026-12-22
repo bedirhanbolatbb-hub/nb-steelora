@@ -83,6 +83,8 @@ export default function KargoBlogu({
   const [seciliFirma, setSeciliFirma] = useState<string>('')
   const [isleniyor, setIsleniyor] = useState<string | null>(null)
   const [iptalAcik, setIptalAcik] = useState(false)
+  /** Kayıp ya da geri dönen paketin yerine yenisi gönderiliyor. */
+  const [yenidenAcik, setYenidenAcik] = useState(false)
 
   const manuelBolgeGerekli = !bolgeEslesme.eslesti
 
@@ -137,6 +139,7 @@ export default function KargoBlogu({
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'Gönderi oluşturulamadı')
+      setYenidenAcik(false)
       toast('Gönderi oluşturuldu — şimdi fiyat teklifi alın', 'success')
       router.refresh()
     } catch (e: any) {
@@ -221,7 +224,7 @@ export default function KargoBlogu({
   const bakiyeUyarisi = Boolean(bakiye && bakiye.tutar <= 100)
 
   /* ── Gönderi yok: oluşturma formu ─────────────────────────────────── */
-  if (!gonderi || gonderi.durum === 'iptal') {
+  if (!gonderi || gonderi.durum === 'iptal' || yenidenAcik) {
     const kilitli = !saglayiciHazir || isleniyor !== null
     return (
       <PCard
@@ -248,6 +251,20 @@ export default function KargoBlogu({
           {gonderi?.durum === 'iptal' && (
             <p className="text-[12px] text-[var(--p-muted)]">
               Önceki gönderi iptal edildi ({ts(gonderi.createdAt)}). Yeni gönderi oluşturabilirsiniz.
+            </p>
+          )}
+          {gonderi && yenidenAcik && (
+            <p className="text-[12px] text-[var(--p-muted)]">
+              Önceki gönderi ({DURUM_ETIKETLERI[gonderi.durum]}) kapatılır. Yeni paket yola çıkınca takip kodu
+              müşteriye e-postayla gider.{' '}
+              {gonderi.durum === 'kayip' && (
+                <strong className="font-medium text-[var(--p-ink)]">
+                  Raftan ikinci bir ürün çıkar; stok kendiliğinden düşmez, Trendyol&apos;daki adedi siz azaltın.{' '}
+                </strong>
+              )}
+              <button type="button" onClick={() => setYenidenAcik(false)} className="underline underline-offset-2">
+                Vazgeç
+              </button>
             </p>
           )}
 
@@ -472,6 +489,11 @@ export default function KargoBlogu({
           >
             Kargonomi&apos;de aç
           </a>
+          {(gonderi.durum === 'kayip' || gonderi.durum === 'iade_surecinde') && (
+            <PButton onClick={() => setYenidenAcik(true)} disabled={isleniyor !== null}>
+              Yerine yeni gönderi oluştur
+            </PButton>
+          )}
           <PButton variant="danger" onClick={() => setIptalAcik(true)} disabled={isleniyor !== null}>
             İptal et
           </PButton>
@@ -479,7 +501,8 @@ export default function KargoBlogu({
 
         {siparisDurumu === 'preparing' && gonderi.takipKodu && (
           <p className="text-[11px] text-[var(--p-muted)]">
-            Takip kodu siparişe işlendi. Müşteriye kargo maili, sipariş durumunu «Kargoya verildi» yaptığınızda gider.
+            Takip kodu siparişe işlendi. Kargo hareket edince sipariş ve müşteri postası kendiliğinden ilerler;
+            elle değiştirmeniz gerekmez.
           </p>
         )}
       </div>

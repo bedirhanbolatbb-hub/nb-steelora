@@ -12,7 +12,7 @@ export const metadata: Metadata = sayfaUstVerisi({
   aciklama: 'Mesafeli Sözleşmeler Yönetmeliği ekindeki örnek cayma formu. Doldurmak zorunlu değildir; cayma kararını bildiren açık bir beyan yeterlidir.',
   yol: '/cayma-formu',
 })
-export const dynamic = 'force-dynamic'
+export const revalidate = 86400
 
 /**
  * Örnek Cayma Formu — Mesafeli Sözleşmeler Yönetmeliği EK'i (Faz 20).
@@ -73,13 +73,13 @@ export default async function CaymaFormuPage() {
       <div className="not-prose my-6 space-y-5">
         {alanlar.map((alan) => (
           <div key={alan}>
-            <p className="mb-2 font-body text-[12px] text-ink-soft">{alan}</p>
+            <p className="mb-2 font-body text-[16px] text-ink-soft">{alan}</p>
             <div className="h-8 border-b border-line" />
           </div>
         ))}
       </div>
 
-      <p className="text-[12px]">
+      <p>
         Bu form, sadece sözleşmeden cayma hakkı kullanılmak istenildiğinde doldurulup
         gönderilecektir.
       </p>

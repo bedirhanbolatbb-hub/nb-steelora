@@ -11,7 +11,7 @@ import {
   trendyolCdnMi,
   trendyolYukleyici,
 } from '@/lib/images'
-import { kadrajYukleyici, trendyolOzgun, type KadrajOrani } from '@/lib/gorsel/kadraj'
+import { odakStili, type Odak } from '@/lib/gorsel/vitrinOdagi'
 
 type Props = {
   src?: string | null
@@ -28,11 +28,8 @@ type Props = {
   enBoy?: number
   /** Yüklenene kadar görselin bulanık küçük hâli basılsın mı (F6). */
   bulanik?: boolean
-  /**
-   * Faz 35 · vitrin kadrajı: verilirse Trendyol görseli takıya göre bu oranda
-   * kadrajlanmış hâliyle gelir (/api/gorsel/kadraj). Yalnız `sizes` ile.
-   */
-  kadraj?: KadrajOrani | null
+  /** Vitrin kadrajı: fotoğraf takıya yakınlaştırılır (lib/gorsel/vitrinOdagi). `object-cover` ile. */
+  odak?: Odak | null
 }
 
 /**
@@ -53,7 +50,7 @@ export default function ProductImage({
   className,
   enBoy,
   bulanik,
-  kadraj,
+  odak,
 }: Props) {
   const [failed, setFailed] = useState(false)
   const [yuklendi, setYuklendi] = useState(false)
@@ -70,12 +67,10 @@ export default function ProductImage({
 
   // Faz 12: Trendyol görseli + `sizes` → duyarlı yol. next/image her ekran
   // basamağını CDN'den ayrı ister (trendyolYukleyici); tek sabit boyut yok.
-  // Faz 35: kadrajlı yol — yükleyici takıya göre kırpılmış görseli ister.
-  // Bulanık önizleme verilmez: tüm kareyi gösterip sonra yakına zıplardı.
-  const kadrajli = Boolean(kadraj) && trendyolCdnMi(src) && Boolean(sizes)
-  const duyarli = !kadrajli && trendyolCdnMi(src) && Boolean(sizes)
-  const kaynak = (kadrajli ? trendyolOzgun(src) : duyarli ? src : enBoy ? gorselBoyutu(src, enBoy) : src) as string
-  const onizleme = bulanik && !kadrajli ? bulanikOnizleme(src) : null
+  const duyarli = trendyolCdnMi(src) && Boolean(sizes)
+  const kaynak = (duyarli ? src : enBoy ? gorselBoyutu(src, enBoy) : src) as string
+  // Yakınlaştırılan fotoğrafta önizleme verilmez: tüm kareyi gösterip sonra yakına zıplardı.
+  const onizleme = bulanik && !odak ? bulanikOnizleme(src) : null
 
   return (
     <>
@@ -97,8 +92,8 @@ export default function ProductImage({
       )}
       <Image
         src={kaynak}
-        loader={kadrajli ? kadrajYukleyici(kadraj as KadrajOrani) : duyarli ? trendyolYukleyici : undefined}
-        unoptimized={kadrajli || duyarli ? false : isRemoteMedia(kaynak)}
+        loader={duyarli ? trendyolYukleyici : undefined}
+        unoptimized={duyarli ? false : isRemoteMedia(kaynak)}
         alt={alt}
         fill
         sizes={sizes}
@@ -109,6 +104,7 @@ export default function ProductImage({
         // Faz 36: Next 16'da `priority` öncelik istemiyor (yalnız ön yükleme).
         fetchPriority={priority ? 'high' : undefined}
         className={className}
+        style={odakStili(odak)}
         onLoad={() => setYuklendi(true)}
         onError={() => setFailed(true)}
       />

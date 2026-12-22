@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { gonderiyiYokla } from '@/lib/shipping/yoklama'
 import { notFound } from 'next/navigation'
 import { createServiceClient } from '@/lib/supabase/service'
+import { okunmusOlmali } from '@/lib/panel/veri'
 import { modelKoduKolonuVar } from '@/lib/catalog/urunKodlari'
 import { getAdminSelectableOrderStatuses } from '@/lib/orders/statusTransitions'
 import { getCarrierProvider } from '@/lib/shipping/providers'
@@ -14,6 +15,10 @@ import type { PanelGonderi } from './KargoBlogu'
 import { musteriMailiEngeli } from '@/lib/emails/musteriMaili'
 import { bildirimAdresi } from '@/lib/emails/bildirim'
 import { bsDurumu } from '@/lib/orders/bsBildirimi'
+import { havaleGecikmeGunu, havaleIadeBorclari, sonOdemeGunu } from '@/lib/orders/havaleTakibi'
+import { ACIK_TALEP_DURUMLARI } from '@/lib/iade/akis'
+import { siparisTutarlari } from '@/lib/orders/tutarlar'
+import { eksikAdet } from '@/lib/orders/stokEksigi'
 
 export const metadata: Metadata = { title: 'Sipariş detayı' }
 export const dynamic = 'force-dynamic'
@@ -39,7 +44,8 @@ export default async function PanelSiparisDetayPage({
     /* sayfa yoklamaya bağımlı değil */
   }
 
-  const { data: o } = await supabase.from('orders').select('*').eq('id', id).maybeSingle()
+  const { data: o, error: siparisHata } = await supabase.from('orders').select('*').eq('id', id).maybeSingle()
+  okunmusOlmali({ error: siparisHata })
   const yoneticiAdresi = await bildirimAdresi()
   // Faz 28: Bs bildirimi eşiği — aynı müşteriye aynı gün 5.000 TL (KDV hariç)
   // üzeri satış yapıldıysa panelde uyarı çıkar. Kimlik numarası otomatik
@@ -58,24 +64,33 @@ export default async function PanelSiparisDetayPage({
     .from('order_requests')
     .select('id, request_type')
     .eq('order_id', o.id)
-    .in('status', ['pending', 'cargo_pending', 'cargo_sent', 'inspecting'])
+    .in('status', ACIK_TALEP_DURUMLARI)
+    .limit(1)
     .maybeSingle()
 
   // Kalemlerdeki ürünlerin güncel görsel/slug bilgisi ve Trendyol kodları
   // (barkod + model kodu: siparişi hazırlarken ürünü Trendyol'da bulmak için).
   // Kodlar ürünün GÜNCEL kaydından okunur; sipariş kaydına dokunulmaz.
   const itemler = Array.isArray(o.items) ? (o.items as any[]) : []
+  const tutarlar = siparisTutarlari(o)
   const productIds = itemler.map((i) => i?.productId ?? i?.product_id).filter((x) => x && x !== 'KARGO')
   let urunler: Record<
     string,
-    { slug: string; image: string | null; barkod: string | null; model: string | null }
+    {
+      slug: string
+      image: string | null
+      barkod: string | null
+      model: string | null
+      secenek: string | null
+      stok: number
+    }
   > = {}
   if (productIds.length > 0) {
     const modelVar = await modelKoduKolonuVar(supabase)
     const { data } = await supabase
       .from('products')
       .select(
-        'id, slug, override_images, trendyol_images, trendyol_barcode' +
+        'id, slug, override_images, trendyol_images, trendyol_barcode, variant_label, trendyol_stock' +
           (modelVar ? ', trendyol_model_code' : '')
       )
       .in('id', productIds)
@@ -90,6 +105,8 @@ export default async function PanelSiparisDetayPage({
             null,
           barkod: p.trendyol_barcode ?? null,
           model: modelVar ? (p.trendyol_model_code ?? null) : null,
+          secenek: p.variant_label ?? null,
+          stok: Number(p.trendyol_stock) || 0,
         },
       ])
     )
@@ -198,18 +215,36 @@ export default async function PanelSiparisDetayPage({
               image: urunler[pid]?.image ?? null,
               barkod: urunler[pid]?.barkod ?? null,
               model: urunler[pid]?.model ?? null,
+              secenek: urunler[pid]?.secenek ?? null,
             }
           }),
-        araToplam: Number(o.subtotal || 0),
-        kargo: Number(o.shipping_cost || 0),
-        indirim: Number(o.discount_amount || 0),
+        // Satırlardan hesaplanır: içinden ürün çıkarılmış siparişte kayıttaki ara
+        // toplam ilk hâliyle kalır ve listeyi tutmazdı (22 Ara 2026).
+        araToplam: tutarlar.araToplam,
+        kargo: tutarlar.kargo,
+        indirim: tutarlar.kampanyaIndirimi + (tutarlar.havaleIndirimi?.tutar ?? 0),
         kuponKodu,
         toplam: Number(o.total || 0),
         adres: (o.shipping_address as any) ?? null,
         hediyeNotu: o.gift_note ?? null,
         // Kalem iptali yalnız kargo oluşturulmadan ve ödeme aşamasındayken.
         kalemIptalMumkun:
-          ['paid', 'preparing'].includes(String(o.status)) && !gonderiSatiri && itemler.length > 1,
+          ['paid', 'preparing'].includes(String(o.status)) &&
+          (!gonderiSatiri || Boolean(gonderiSatiri.cancelled_at)) &&
+          itemler.length > 1,
+        // Stoğu yetmeyen ürünler: onay bekleyen havalede bugünkü stoktan, ödenmiş
+        // siparişte satış anında bulunan eksikten (lib/orders/stokEksigi).
+        stokEksikleri: itemler.flatMap((i) => {
+          const pid = String(i?.productId ?? i?.product_id ?? '')
+          const adet = Number(i?.quantity || 1)
+          const eksik =
+            o.status === 'pending' && (o.metadata as any)?.odeme_yontemi === 'havale' && urunler[pid]
+              ? Math.max(0, adet - urunler[pid].stok)
+              : ['paid', 'preparing'].includes(String(o.status))
+                ? eksikAdet(o, pid)
+                : 0
+          return eksik > 0 ? [{ ad: String(i?.name ?? 'Ürün'), eksik }] : []
+        }),
         iptalEdilenKalemler: ((o.metadata as any)?.iptal_kalemler ?? []) as any[],
         // Faz 30: hangi mail ne zaman gitti — panelde görünür olsun.
         mailGecmisi: ((o.metadata as any)?.bildirim ?? {}) as Record<string, string>,
@@ -284,7 +319,9 @@ export default async function PanelSiparisDetayPage({
                 banka: String((o.metadata as any)?.havale?.banka ?? ''),
                 alici: String((o.metadata as any)?.havale?.alici ?? ''),
                 iban: String((o.metadata as any)?.havale?.iban_bicimli ?? (o.metadata as any)?.havale?.iban ?? ''),
-                sonOdeme: (o.metadata as any)?.havale?.son_odeme ?? null,
+                sonGun: sonOdemeGunu(o),
+                gecikmeGunu: havaleGecikmeGunu(o),
+                iadeBorclari: havaleIadeBorclari(o),
                 onaylandi: (o.metadata as any)?.havale?.odeme_onaylandi ?? null,
                 indirim: (o.metadata as any)?.havale?.indirim ?? null,
               }

@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { createServiceClient } from '@/lib/supabase/service'
+import { okunmusOlmali } from '@/lib/panel/veri'
 import KuponlarClient, { type KuponSatiri, type KuponKampanyasi } from './KuponlarClient'
 
 export const metadata: Metadata = { title: 'Kuponlar' }
@@ -16,7 +17,7 @@ export const dynamic = 'force-dynamic'
 export default async function PanelKuponlarPage() {
   const supabase = createServiceClient()
 
-  const [{ data: kuponlar }, { data: kampanyalar }] = await Promise.all([
+  const [kuponSonuc, kampanyaSonuc] = await Promise.all([
     supabase
       .from('campaign_coupons')
       .select(
@@ -30,6 +31,10 @@ export default async function PanelKuponlarPage() {
       .eq('requires_code', true)
       .order('created_at', { ascending: false }),
   ])
+
+  okunmusOlmali(kuponSonuc, kampanyaSonuc)
+  const kuponlar = kuponSonuc.data
+  const kampanyalar = kampanyaSonuc.data
 
   // Kullanıldıysa hangi sipariş — numara panelde okunur olsun.
   const siparisIdleri = [

@@ -11,6 +11,9 @@
  * hesabın iki yerde ayrı yazılmasından çıkmıştı.
  */
 
+import { cogulBulunma, tl } from '@/lib/metin/ekler'
+import { getCategory, kategoriyeUyuyor } from '@/lib/catalog/categories'
+
 /** Kampanyanın hangi kalemlere dokunduğu. */
 /**
  * Kampanya kapsamı.
@@ -43,6 +46,7 @@ export type SepetKalemi = {
   adet: number
   /** products.trendyol_category — kategori kapsamı bunun üzerinden eşleşir. */
   kategori?: string | null
+  cinsiyet?: string | null
   /** Ürünün ait olduğu koleksiyon slug'ları. */
   koleksiyonlar?: string[]
   barkod?: string | null
@@ -79,6 +83,8 @@ export type HesapKampanyasi = {
   ilkAlisverisMi: boolean
   /** Yalnız üyelere mi? */
   sadeceUyelere: boolean
+  /** Aynı kişi en çok kaç siparişte yararlanır (panel: "Kişi başı hak"); boşsa sınırsız. */
+  kisiBasi?: number | null
   /** Kod ile mi uygulanır (otomatik değil)? */
   koduVar: boolean
 }
@@ -86,8 +92,10 @@ export type HesapKampanyasi = {
 /** Hesap sırasında müşterinin durumu — koşullu kampanyalar için. */
 export type MusteriDurumu = {
   uyeMi: boolean
-  /** Daha önce teslim edilmiş siparişi var mı? (ilk alışveriş koşulu) */
+  /** Daha önce ödenmiş siparişi var mı? (ilk alışveriş koşulu) */
   oncekiTeslimatVar: boolean
+  /** Ödenmiş siparişlerinde hangi kampanya kaç kez uygulandı (kişi başı hak için). */
+  kampanyaKullanimi?: Record<string, number>
 }
 
 export type UygulananIndirim = {
@@ -167,8 +175,11 @@ function temelKapsamda(kalem: SepetKalemi, k: HesapKampanyasi): boolean {
 
   if (k.kapsam === 'kategori') {
     const kat = (kalem.kategori ?? '').toLocaleLowerCase('tr-TR')
-    // Kategori hedefi desen olarak eşleşir: "kolye" → "Çelik Kolye", "Bijuteri Kolye".
-    return hedefler.some((h) => kat.includes(h))
+    const urun = { gender: kalem.cinsiyet, display_title: kalem.ad, trendyol_category: kalem.kategori }
+    return hedefler.some((h) => {
+      const def = getCategory(h)
+      return def ? kategoriyeUyuyor(def, urun) : kat.includes(h)
+    })
   }
   if (k.kapsam === 'koleksiyon') {
     const slugs = (kalem.koleksiyonlar ?? []).map((s) => s.toLocaleLowerCase('tr-TR'))
@@ -288,6 +299,9 @@ export function kampanyaUygunMu(
   if (k.ilkAlisverisMi && musteri.oncekiTeslimatVar) {
     return { uygun: false, sebep: 'Yalnız ilk alışverişte geçerli' }
   }
+  if (k.kisiBasi && (musteri.kampanyaKullanimi?.[k.id] ?? 0) >= k.kisiBasi) {
+    return { uygun: false, sebep: 'Kişi başı hak doldu' }
+  }
 
   const araToplam = kalemToplami(kalemler)
   const minSepet = Number(k.minSepet) || 0
@@ -331,7 +345,7 @@ export function sepetHesabi(params: {
   const tavanTutari = kurus((araToplam * INDIRIM_TAVANI_ORANI) / 100)
 
   const adaylar: UygulananIndirim[] = []
-  const yaklasanlar: HesapSonucu['yaklasanlar'] = []
+  const yaklasanlar: (HesapSonucu['yaklasanlar'][number] & { birlesebilir: boolean })[] = []
   let ucretsizKargo = false
 
   for (const k of params.kampanyalar ?? []) {
@@ -345,6 +359,7 @@ export function sepetHesabi(params: {
           ad: k.ad,
           kalanTutar: uygunluk.eksikTutar,
           oran: k.tip.endsWith('yuzde') ? Number(k.deger) || null : null,
+          birlesebilir: k.birlesebilir,
         })
       }
       continue
@@ -416,7 +431,12 @@ export function sepetHesabi(params: {
     tavanUygulandi,
     tavanTutari,
     ucretsizKargo,
-    yaklasanlar: yaklasanlar.sort((a, b) => a.kalanTutar - b.kalanTutar).slice(0, 3),
+    // Bugünkü indirimden iyi olmayan ve onunla birleşmeyen kampanya "daha ekleyin" diye önerilmez.
+    yaklasanlar: yaklasanlar
+      .filter((y) => indirimToplami === 0 || (y.birlesebilir && uygulananlar.every((u) => u.birlesebilir)) || (y.oran ?? 0) > (indirimToplami / araToplam) * 100)
+      .sort((a, b) => a.kalanTutar - b.kalanTutar)
+      .slice(0, 3)
+      .map(({ kampanyaId, ad, kalanTutar, oran }) => ({ kampanyaId, ad, kalanTutar, oran })),
     toplam,
   }
 }
@@ -433,14 +453,21 @@ export function sepetHesabi(params: {
 export function kartFiyatiGosterilsinMi(k: HesapKampanyasi): boolean {
   if (k.koduVar) return false
   if (k.ilkAlisverisMi || k.sadeceUyelere) return false
-  if (k.kapsam !== 'sepet') return false
+  if (k.kapsam !== 'sepet' || k.stokAzami || k.fiyatMin || k.fiyatMax) return false
   if ((Number(k.minSepet) || 0) > 0) return false
   if ((Number(k.minAdet) || 0) > 0) return false
   return k.tip === 'sepet_yuzde'
 }
 
+/** Kampanya kime: üyelere, ilk siparişe ya da herkese (boş). */
+export function kimeOneki(k: Pick<HesapKampanyasi, 'sadeceUyelere' | 'ilkAlisverisMi'>): string {
+  if (k.sadeceUyelere && k.ilkAlisverisMi) return 'Üyelere ilk siparişte '
+  if (k.sadeceUyelere) return 'Üyelere '
+  return k.ilkAlisverisMi ? 'İlk siparişte ' : ''
+}
+
 /** Koşullu kampanyalar için kısa rozet metni. */
-export function kosulRozeti(k: HesapKampanyasi): string | null {
+export function kosulRozeti(k: HesapKampanyasi, kategoriAdi?: (slug: string) => string | undefined): string | null {
   const oran = Number(k.deger)
   const minSepet = Number(k.minSepet) || 0
 
@@ -449,22 +476,27 @@ export function kosulRozeti(k: HesapKampanyasi): string | null {
   }
   if (k.tip === 'kademeli') {
     const en = (k.kademeler ?? []).slice().sort((a, b) => Number(a.minTutar) - Number(b.minTutar))[0]
-    return en ? `${Math.round(Number(en.minTutar))}₺ üzeri %${Math.round(Number(en.oran))}` : null
+    return en ? `₺${Math.round(Number(en.minTutar))} üzeri %${Math.round(Number(en.oran))}` : null
   }
   if (k.kapsam !== 'sepet' && Number.isFinite(oran) && oran > 0) {
-    const hedef = (k.hedefler ?? [])[0]
-    const etiket = hedef ? hedef.charAt(0).toLocaleUpperCase('tr-TR') + hedef.slice(1) : 'Seçili ürünler'
-    return k.tip.endsWith('sabit') ? `${etiket}: ${oran}₺ indirim` : `${etiket}de %${Math.round(oran)}`
+    // "Yüzükde", "Halhalde" ve ham koleksiyon adı çıkmasın: kategori adı menüden, ek kütüphaneden.
+    const hedef = k.kapsam === 'kategori' && k.hedefler.length === 1 ? k.hedefler[0] : null
+    const ad = hedef && (kategoriAdi?.(hedef) ?? hedef.charAt(0).toLocaleUpperCase('tr-TR') + hedef.slice(1))
+    const etiket = hedef === 'erkek' ? 'Erkek takılarında' : hedef === 'setler' ? 'Setlerde' : ad ? cogulBulunma(ad) : 'Seçili ürünlerde'
+    const kime = kimeOneki(k)
+    const sinir = minSepet > 0 ? ` · ${tl(minSepet)} üzeri` : k.minAdet > 1 ? ` · ${k.minAdet} üründe` : ''
+    const deger = k.tip.endsWith('sabit') ? `${tl(oran)} indirim` : `%${Math.round(oran)}`
+    return `${kime}${kime ? etiket.charAt(0).toLocaleLowerCase('tr-TR') + etiket.slice(1) : etiket} ${deger}${sinir}`
   }
   if (minSepet > 0 && Number.isFinite(oran) && oran > 0) {
-    return `${Math.round(minSepet)}₺ üzeri %${Math.round(oran)}`
+    return `₺${Math.round(minSepet)} üzeri %${Math.round(oran)}`
   }
   // Üyelere / ilk alışverişe özel kampanya (6 Ara 2026): kartta indirimli fiyat
   // basılmaz (herkes o fiyata ulaşamaz) ama koşul satırı ve vitrin bandı
   // görünür. Eskiden rozet üretilmediği için böyle bir kampanya sitede hiçbir
   // yerde duyurulmuyordu (yalnız kayıt/sepet/ödeme satırı).
   if (!k.koduVar && (k.sadeceUyelere || k.ilkAlisverisMi) && Number.isFinite(oran) && oran > 0) {
-    const deger = k.tip.endsWith('sabit') ? `${Math.round(oran)}₺` : `%${Math.round(oran)}`
+    const deger = k.tip.endsWith('sabit') ? `₺${Math.round(oran)}` : `%${Math.round(oran)}`
     if (k.sadeceUyelere && k.ilkAlisverisMi) return `Üyelere ilk siparişte ${deger}`
     if (k.sadeceUyelere) return `Üyelere ${deger}`
     return `İlk siparişte ${deger}`

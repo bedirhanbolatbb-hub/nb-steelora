@@ -3,6 +3,8 @@ import { kartTahsilatiniGeriVer } from '@/lib/odeme/kartIadesi'
 import { increaseStock } from '@/lib/trendyol/stockUpdate'
 import { kuyrugaEkle, kuyrugaIsle } from '@/lib/trendyol/stokKuyrugu'
 import { validateOrderStatusTransition } from '@/lib/orders/statusTransitions'
+import { indirimHakkiniGeriVer } from '@/lib/kuponlar/geriVer'
+import { geriEklenecekAdet } from '@/lib/orders/stokEksigi'
 
 function lineProductId(item: any): string | null {
   const id = item?.productId ?? item?.product_id
@@ -39,15 +41,17 @@ export async function executeAdminOrderCancellation(
     return { ok: true }
   }
 
-  // Faz 30: kargo gönderisi oluşturulmuşsa iptal edilemez. Geçiş matrisi
-  // 'shipped → cancelled'ı zaten kapatıyor ama sipariş 'preparing' iken de
-  // gönderi oluşturulmuş olabiliyor — o aralık açıktı. Paket kargodayken
-  // siparişi iptal etmek, parayı iade edip malı da göndermek demekti.
+  // Faz 30: kargo gönderisi oluşturulmuşsa iptal edilemez. Paket kargodayken
+  // siparişi iptal etmek, parayı iade edip malı da göndermek demekti. Geçiş
+  // matrisi 'shipped → cancelled'a izin verdiği için tek engel burasıdır.
   const { data: acikGonderi } = await serviceClient
     .from('shipments')
     .select('id, provider_shipment_id, status')
     .eq('order_id', orderId)
     .is('cancelled_at', null)
+    // Kayıp ya da bize dönen pakette tek çözüm para iadesi ya da yeni gönderi.
+    .not('status', 'in', '(kayip,iade_surecinde)')
+    .limit(1)
     .maybeSingle()
   if (acikGonderi) {
     return {
@@ -70,8 +74,7 @@ export async function executeAdminOrderCancellation(
   }
 
   const needsRefund =
-    (existing.status === 'paid' || existing.status === 'preparing') &&
-    Boolean(existing.iyzico_payment_id)
+    ['paid', 'preparing', 'shipped'].includes(existing.status) && Boolean(existing.iyzico_payment_id)
 
   // Double-refund guard: payment_refunded_at set → skip card refund.
   if (needsRefund && !existing.payment_refunded_at) {
@@ -116,12 +119,25 @@ export async function executeAdminOrderCancellation(
   // Double stock-restore guard: stock_restored_at set → skip increaseStock loop.
   if (existing.stock_deducted_at && !existing.stock_restored_at) {
     console.log('[admin-order-cancel] stock restore start', { orderId })
-    const items = Array.isArray(existing.items) ? (existing.items as any[]) : []
+    // Kayıp paketteki ürün elde değildir: stoğa eklenirse olmayan parça iki mağazada
+    // yeniden satışa çıkardı (22 Ara 2026).
+    const { data: kayipPaket } = await serviceClient
+      .from('shipments')
+      .select('id')
+      .eq('order_id', orderId)
+      .eq('status', 'kayip')
+      .is('cancelled_at', null)
+      .limit(1)
+      .maybeSingle()
+    // Satılırken stokta olmayan adet de geri eklenmez (lib/orders/stokEksigi).
+    const items = (Array.isArray(existing.items) && !kayipPaket ? (existing.items as any[]) : []).flatMap((item) => {
+      const productId = lineProductId(item)
+      if (!productId) return []
+      const quantity = geriEklenecekAdet(existing, productId, Math.max(1, Number(item.quantity) || 1))
+      return quantity > 0 ? [{ productId, quantity }] : []
+    })
     let restoredLines = 0
-    for (const item of items) {
-      const pid = lineProductId(item)
-      if (!pid) continue
-      const qty = Math.max(1, Number(item.quantity) || 1)
+    for (const { productId: pid, quantity: qty } of items) {
       const inc = await increaseStock(pid, qty)
       console.log('[admin-order-cancel] stock restore line', {
         orderId,
@@ -144,22 +160,21 @@ export async function executeAdminOrderCancellation(
       }
       restoredLines += 1
     }
-    if (restoredLines === 0 && items.length > 0) {
+    if (restoredLines === 0) {
       console.warn('[admin-order-cancel] stock restore: no product lines to restore', { orderId })
     }
-    updateData.stock_restored_at = new Date().toISOString()
+    if (restoredLines > 0) updateData.stock_restored_at = new Date().toISOString()
     console.log('[admin-order-cancel] stock restore complete', { orderId, restoredLines })
+
+    try {
+      await indirimHakkiniGeriVer(serviceClient, existing)
+    } catch (e) {
+      console.error('[admin-order-cancel] kupon geri verilemedi (iptal etkilenmedi):', e instanceof Error ? e.message : e)
+    }
 
     // Trendyol'a ters kayıt: aynı kuyruktan, delta pozitif (Faz 16B).
     try {
-      await kuyrugaEkle({
-        orderId,
-        items: items.map((k) => ({
-          productId: lineProductId(k),
-          quantity: Math.max(1, Number(k?.quantity) || 1),
-        })),
-        yon: 'iade',
-      })
+      await kuyrugaEkle({ orderId, items, yon: 'iade' })
       await kuyrugaIsle()
     } catch (kuyrukHata: any) {
       console.error('[admin-order-cancel] stok kuyruğu hatası (iptal etkilenmedi):', kuyrukHata?.message)

@@ -1,8 +1,9 @@
 import type { Metadata } from 'next'
 import { createServiceClient } from '@/lib/supabase/service'
+import { okunmusOlmali } from '@/lib/panel/veri'
 import KurasyonClient, { type KurasyonUrun, type PanelSlayt } from './KurasyonClient'
 import VitrinKadrajiGenel from './VitrinKadrajiGenel'
-import { KADRAJ_ANAHTARI, KADRAJ_KAPALI_ANAHTARI, kadrajAyariniOku } from '@/lib/gorsel/kadrajAyari'
+import { KADRAJ_ANAHTARI, ODAK_ANAHTARI, gorselKimligi, odakHaritasi } from '@/lib/gorsel/vitrinOdagi'
 
 export const metadata: Metadata = { title: 'Kürasyon' }
 export const dynamic = 'force-dynamic'
@@ -22,12 +23,20 @@ const BOLUMLER = [
 export default async function PanelKurasyonPage() {
   const supabase = createServiceClient()
 
-  const [{ data: settings }, { data: slidesRow }, { data: koleksiyonlar }, { data: igRow }] = await Promise.all([
+  const [bolumSonuc, slaytSonuc, koleksiyonSonuc, igSonuc] = await Promise.all([
     supabase.from('homepage_settings').select('section, product_ids, payload').in('section', BOLUMLER),
     supabase.from('homepage_settings').select('payload').eq('section', 'hero_slides').maybeSingle(),
     supabase.from('collections').select('slug, name').eq('is_active', true).order('sort_order'),
     supabase.from('homepage_settings').select('payload').eq('section', 'instagram').maybeSingle(),
   ])
+
+  // Boş okunan ekran kaydedilirse ana sayfa seçimleri silinirdi; okunamayan
+  // veriyle form açılmaz.
+  okunmusOlmali(bolumSonuc, slaytSonuc, koleksiyonSonuc, igSonuc)
+  const settings = bolumSonuc.data
+  const slidesRow = slaytSonuc.data
+  const koleksiyonlar = koleksiyonSonuc.data
+  const igRow = igSonuc.data
 
   const bolumler: Record<string, string[]> = Object.fromEntries(BOLUMLER.map((b) => [b, []]))
   const kategoriGorselleri: Record<string, string | null> = {}
@@ -68,16 +77,25 @@ export default async function PanelKurasyonPage() {
     ? slidesRow!.payload.slides
     : []
 
-  // Faz 35: vitrin kadrajı genel anahtarı
-  const { data: kadrajSatirlari } = await supabase
-    .from('site_content')
-    .select('key, value')
-    .in('key', [KADRAJ_ANAHTARI, KADRAJ_KAPALI_ANAHTARI])
-  const kadraj = kadrajAyariniOku(Object.fromEntries((kadrajSatirlari ?? []).map((r) => [r.key, r.value])))
+  // Vitrin kadrajı: genel anahtar + ilk fotoğrafı henüz hesaplanmamış ürünler.
+  const [{ data: kadrajSatirlari }, { data: satistakiler }] = await Promise.all([
+    supabase.from('site_content').select('key, value').in('key', [KADRAJ_ANAHTARI, ODAK_ANAHTARI]),
+    supabase.from('products_display').select('display_images').limit(2000),
+  ])
+  const kadraj = Object.fromEntries((kadrajSatirlari ?? []).map((r) => [r.key, r.value ?? '']))
+  const odaklar = odakHaritasi(kadraj[ODAK_ANAHTARI])
+  const ilkFotograflar = new Map(
+    (satistakiler ?? []).map((u) => [gorselKimligi(u.display_images?.[0]), u.display_images?.[0] as string])
+  )
+  const eksikler = [...ilkFotograflar].filter(([k]) => k && !(k in odaklar)).map(([, url]) => url)
 
   return (
     <div className="space-y-4">
-    <VitrinKadrajiGenel acik={kadraj.acik} kapaliSayisi={kadraj.kapaliIdler.length} />
+    <VitrinKadrajiGenel
+      acik={kadraj[KADRAJ_ANAHTARI] !== 'kapali'}
+      kapaliSayisi={Object.values(odaklar).filter((o) => o === null).length}
+      eksikler={eksikler}
+    />
     <KurasyonClient
       bolumler={bolumler}
       urunler={urunler}

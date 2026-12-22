@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { isAdminRequest } from '@/lib/admin/requireAdmin'
 import { createServiceClient } from '@/lib/supabase/service'
-import { iadeTalebiAc } from '@/lib/iade/talepAc'
+import { talepAc, type TalepSiparisi } from '@/lib/iade/talepAc'
 import { ORDER_REQUEST_REASON_MAX_LEN } from '@/lib/account/orderRequestsApi'
 
 export const dynamic = 'force-dynamic'
@@ -35,7 +35,7 @@ export async function POST(request: Request) {
   const service = createServiceClient()
   const { data: siparis } = await service
     .from('orders')
-    .select('id, order_number, status, guest_email, total, updated_at')
+    .select('*')
     .eq('id', siparisId)
     .maybeSingle()
 
@@ -43,12 +43,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Sipariş bulunamadı.' }, { status: 404 })
   }
 
-  const sonuc = await iadeTalebiAc({
-    siparis,
-    gerekce,
-    kaynak: 'panel',
-    sureyiUygula: false,
-  })
+  const sonuc = await talepAc({ siparis: siparis as TalepSiparisi, tip: 'return', gerekce, kaynak: 'panel' })
   if (!sonuc.ok) {
     return NextResponse.json({ error: sonuc.hata }, { status: sonuc.durum })
   }

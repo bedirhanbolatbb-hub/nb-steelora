@@ -26,6 +26,9 @@ export type VitrinBandi = {
   bitis: string | null
 }
 
+/** Metin tarihi zaten yazıyorsa bitiş ikinci kez basılmaz ("11 Aralık – 31 Ocak" + "31 Ocak'a kadar"). */
+const AY = /Ocak|Şubat|Mart|Nisan|Mayıs|Haziran|Temmuz|Ağustos|Eylül|Ekim|Kasım|Aralık/
+
 export default function PromoStrip({ bant }: { bant: VitrinBandi | null }) {
   if (!bant?.metin) return null
 
@@ -43,9 +46,9 @@ export default function PromoStrip({ bant }: { bant: VitrinBandi | null }) {
         <p className="font-body text-[13px] font-medium tracking-[0.06em] text-ink sm:text-[14px]">
           {bant.metin}
         </p>
-        {bant.bitis && <GeriSayim bitis={bant.bitis} />}
+        {bant.bitis && !AY.test(bant.metin) && <GeriSayim bitis={bant.bitis} />}
         <span className="font-body text-[12px] font-semibold uppercase tracking-[0.1em] text-accent-deep underline underline-offset-4">
-          {bant.hedef.startsWith('/kayit') ? 'Üye olun' : 'Keşfet'}
+          {bant.hedef.startsWith('/kayit') ? 'Üye ol' : 'Keşfet'}
         </span>
       </Link>
     </section>

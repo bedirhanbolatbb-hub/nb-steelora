@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react'
 import { useRecentlyViewed } from '@/hooks/useRecentlyViewed'
+import { izle } from '@/lib/analytics/izle'
 
 /**
  * Ürün sayfası açıldığında: "son baktıklarınız" listesine ekler ve ürün
@@ -20,22 +21,7 @@ export default function RecentlyViewedTracker({ slug, productId }: { slug: strin
   }, [slug, addItem])
 
   useEffect(() => {
-    if (!productId) return
-    const govde = JSON.stringify({ event: 'product_view', path: window.location.pathname, productId })
-    try {
-      if (navigator.sendBeacon) {
-        navigator.sendBeacon('/api/analytics/track', new Blob([govde], { type: 'application/json' }))
-        return
-      }
-      void fetch('/api/analytics/track', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: govde,
-        keepalive: true,
-      }).catch(() => {})
-    } catch {
-      // Ölçüm hiçbir koşulda kullanıcı akışını bozmaz.
-    }
+    if (productId) izle('product_view', { productId })
   }, [productId])
 
   return null

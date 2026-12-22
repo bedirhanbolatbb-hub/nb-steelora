@@ -1,3 +1,4 @@
+import { kuponKodu } from './kuponKodu'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { HesapKampanyasi, KampanyaTipi, Kapsam } from './hesap'
 
@@ -128,7 +129,18 @@ export async function kampanyalariYukle(
   supabase: SupabaseClient,
   simdi: Date = new Date()
 ): Promise<YuklemeSonucu> {
-  const { data: hamlar } = await supabase.from('campaigns').select('*').eq('is_active', true)
+  // Sıra sabit: öncelik (küçük önce), sonra yeni olan. Sırasız okumada her ödenen
+  // sipariş (kullanım sayacı) satırların yerini değiştiriyor, vitrinde duyurulan
+  // kampanya rastlantıya kalıyordu (22 Ara 2026).
+  // Okuma düşerse "kampanya yok" sayılmaz: sepet indirimsiz tutar, önbelleğe
+  // yazılan sayfa da tekliflerini kaybetmiş hâlini günlerce gösterirdi.
+  const { data: hamlar, error } = await supabase
+    .from('campaigns')
+    .select('*')
+    .eq('is_active', true)
+    .order('priority', { ascending: true })
+    .order('created_at', { ascending: false })
+  if (error) throw new Error(`Kampanyalar okunamadı: ${error.message}`)
 
   const yururlukte = ((hamlar ?? []) as HamKampanya[]).filter((h) => yururlukteHam(h, simdi))
   if (yururlukte.length === 0) return { otomatikler: [], kodlular: [], v2Hazir: false }
@@ -148,6 +160,9 @@ export async function kampanyalariYukle(
   ])
 
   const v2Hazir = !hedefRes.error && !kademeRes.error
+  // Tablo hiç kurulmadıysa (PGRST205 / 42P01) hedefsiz sürülür; geri kalan hata okuma hatasıdır.
+  const okunamayan = [hedefRes.error, kademeRes.error].find((e) => e && !['PGRST205', '42P01'].includes(e.code))
+  if (okunamayan) throw new Error(`Kampanya kapsamı okunamadı: ${okunamayan.message}`)
 
   // Koleksiyon kimliği → slug (motor slug ile eşleştirir).
   const koleksiyonKimlikleri = (hedefRes.data ?? [])
@@ -159,6 +174,7 @@ export async function kampanyalariYukle(
       .from('collections')
       .select('id, slug')
       .in('id', koleksiyonKimlikleri)
+      .throwOnError()
     for (const k of kols ?? []) koleksiyonSlug.set(k.id, k.slug)
   }
 
@@ -212,6 +228,7 @@ export async function kampanyalariYukle(
       oncelik: Number(ham.priority ?? 100),
       ilkAlisverisMi: Boolean(ham.first_order_only),
       sadeceUyelere: Boolean(ham.members_only),
+      kisiBasi: ham.per_user_limit ? Number(ham.per_user_limit) : null,
       koduVar: Boolean(ham.requires_code) || ham.type === 'discount_code',
     }
 
@@ -241,10 +258,10 @@ export async function kampanyalariYukle(
 
 /** Koda göre kampanya bulur (kupon uygulama yolu). */
 export function kodaGoreBul(kodlular: HesapKampanyasi[], kod: string, hamKodlar: Map<string, string>) {
-  const temiz = (kod || '').trim().toLocaleUpperCase('tr-TR')
+  const temiz = kuponKodu(kod)
   if (!temiz) return null
   for (const k of kodlular) {
-    const kampanyaKodu = (hamKodlar.get(k.id) ?? '').trim().toLocaleUpperCase('tr-TR')
+    const kampanyaKodu = kuponKodu(hamKodlar.get(k.id))
     if (kampanyaKodu && kampanyaKodu === temiz) return k
   }
   return null

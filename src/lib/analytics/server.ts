@@ -37,7 +37,7 @@ export async function sunucuOlayi(
     const sessionId = oturumKimligi(istekIp(h), ua, h.get('accept-language'))
     // Tuz yoksa kimlik üretilemez; şişmiş sayı yazmaktansa ölçümü atlarız.
     if (!sessionId) return
-    const { visitorId } = istektenKimlik(h.get('cookie'))
+    const { visitorId, consentVar } = istektenKimlik(h.get('cookie'))
     // Yolu proxy başlığa yazar (src/proxy.ts).
     const path = ek?.path ?? h.get('x-nb-path') ?? null
     const referrer = h.get('referer')
@@ -56,7 +56,7 @@ export async function sunucuOlayi(
 
     after(async () => {
       // Yanıt gönderildikten SONRA: oturum doğrulaması sayfayı geciktirmez.
-      const userId = await uyeKimligi()
+      const userId = consentVar ? await uyeKimligi() : null
       await olayYaz({
         event,
         sessionId,

@@ -37,7 +37,23 @@ esit('cevap yoksa dokunulmaz', [s.items.length, s.degisti], [1, false])
 s = sepetiEsitle([k('a', 449.9)], [{ productId: 'a', fiyat: 0 }], [])
 esit('sıfır fiyat kabul edilmez', s.items[0].product.display_price, 449.9)
 
-// 5) Müşteri notu.
+// 5) Stok (22 Ara 2026): adet stoğa iner, stoğu biten çıkar, bilinmeyen stok sepete dokunmaz.
+s = sepetiEsitle([k('a', 100, 5), k('b', 100, 1)], [{ productId: 'a', fiyat: 100, stok: 2 }, { productId: 'b', fiyat: 100, stok: 1 }], [])
+esit('adet stoğa iner', s.items.map((i) => i.quantity), [2, 1])
+esit('adet: sayaç', [s.adediAzalan.length, s.fiyatiDegisen, s.cikarilan, s.degisti], [1, 0, 0, true])
+s = sepetiEsitle([k('a', 100, 1), k('b', 100, 2)], [{ productId: 'a', fiyat: 100, stok: 0 }, { productId: 'b', fiyat: 100, stok: null }], [])
+esit('stoğu biten çıkar', [s.items.map((i) => i.product.id), s.cikarilan], [['b'], 1])
+s = sepetiEsitle([k('a', 100, 9)], [{ productId: 'a', fiyat: 100 }], [])
+esit('stok bilinmiyorsa dokunulmaz', [s.items[0].quantity, s.degisti], [9, false])
+s = sepetiEsitle([k('a', 100, 3)], [{ productId: 'a', fiyat: 120, stok: 1 }], [])
+esit('fiyat ve adet birlikte', [s.items[0].product.display_price, s.items[0].quantity], [120, 1])
+esit('not: ad ile çıkarma', esitlemeNotu({ fiyatiDegisen: 0, cikarilan: 1, cikarilanAdlar: ['Güneş Kolye'] }), '“Güneş Kolye” artık satışta olmadığı için sepetinizden çıkarıldı.')
+esit('not: adet', esitlemeNotu({ fiyatiDegisen: 0, cikarilan: 0, adediAzalan: [{ ad: 'Vida Yüzük', stok: 1 }] }), '“Vida Yüzük” ürününden stokta 1 adet var; adet güncellendi.')
+
+s = sepetiEsitle([{ product: { id: 'a', display_price: 100, trendyol_stock: 1 }, quantity: 1 }], [{ productId: 'a', fiyat: 100, stok: 4 }], [])
+esit('kalemdeki stok sessizce güncellenir', [s.items[0].product.trendyol_stock, s.degisti, s.yazilacak], [4, false, true])
+
+// 6) Müşteri notu.
 esit('not: fiyat', esitlemeNotu({ fiyatiDegisen: 1, cikarilan: 0 }), 'Sepetinizdeki bir ürünün fiyatı güncellendi; tutar güncel fiyatla gösteriliyor.')
 esit('not: ikisi', esitlemeNotu({ fiyatiDegisen: 2, cikarilan: 1 }), 'Sepetinizdeki bir ürün artık satışta olmadığı için sepetten çıkarıldı. Sepetinizdeki 2 ürünün fiyatı güncellendi; tutar güncel fiyatla gösteriliyor.')
 esit('not: yok', esitlemeNotu({ fiyatiDegisen: 0, cikarilan: 0 }), null)

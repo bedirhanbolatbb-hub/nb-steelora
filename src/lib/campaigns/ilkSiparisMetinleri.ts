@@ -19,7 +19,7 @@ export const ILK_SIPARIS_VARSAYILANLARI: Record<string, string> = {
   [ILK_SIPARIS_ANAHTARLARI.kod]: 'HOSGELDIN10',
   [ILK_SIPARIS_ANAHTARLARI.serit]: 'İlk siparişinize özel %{oran} — kod: {kod}',
   [ILK_SIPARIS_ANAHTARLARI.sepet]: 'İlk siparişinize özel %{oran} indirim — kupon kutusuna {kod} yazın',
-  [ILK_SIPARIS_ANAHTARLARI.bulten]: 'Hoş geldiniz! İlk siparişinizde %{oran} indirim: {kod}',
+  [ILK_SIPARIS_ANAHTARLARI.bulten]: 'Hoş geldiniz. İlk siparişinizde %{oran} indirim: {kod}',
 }
 
 export function ilkSiparisMetni(

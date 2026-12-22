@@ -30,7 +30,9 @@ export function dugmeSinifi(
   return cn(
     'basis inline-flex items-center justify-center text-center font-body font-semibold uppercase tracking-[0.1em] rounded-[4px] disabled:opacity-50 disabled:cursor-not-allowed',
     {
-      'bg-ink text-white hover:bg-accent-deep': variant === 'primary',
+      // Aynı renkte çerçeve: telefonun "siteleri karart" kuralı koyu zemini sayfa
+      // zeminiyle eşitliyor, çizgiyi açıyor; düğme kutusu belli kalıyor (22 Ara 2026).
+      'border border-ink bg-ink text-white hover:border-accent-deep hover:bg-accent-deep': variant === 'primary',
       'border border-ink text-ink hover:bg-ink hover:text-bg': variant === 'outline',
       'text-ink-soft hover:text-ink': variant === 'ghost',
     },

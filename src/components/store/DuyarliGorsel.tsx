@@ -2,8 +2,8 @@
 
 import Image from 'next/image'
 import { BLUR_PLACEHOLDER, IMAGE_QUALITY, isRemoteMedia, trendyolCdnMi, trendyolYukleyici } from '@/lib/images'
-import { kadrajYukleyici, trendyolOzgun, type KadrajOrani } from '@/lib/gorsel/kadraj'
-import { useKadrajGenel } from '@/components/store/KadrajContext'
+import { useOdakBul } from '@/components/store/GorselContext'
+import { kareOdagi, odakStili } from '@/lib/gorsel/vitrinOdagi'
 
 type Props = {
   src: string
@@ -11,8 +11,8 @@ type Props = {
   sizes: string
   className?: string
   priority?: boolean
-  /** Faz 35: Trendyol görselini takıya göre bu oranda kadrajla (genel anahtar açıksa). */
-  kadraj?: KadrajOrani
+  /** Kutunun biçimi; verilirse ürün fotoğrafı takıya yakınlaştırılır (lib/gorsel/vitrinOdagi). */
+  odakli?: 'dikey' | 'kare'
 }
 
 /**
@@ -24,14 +24,13 @@ type Props = {
  * Bu sarmalayıcı Trendyol görsellerinde `sizes`'a göre basamak seçer; panel
  * medyasında olduğu gibi bırakır.
  */
-export default function DuyarliGorsel({ src, alt, sizes, className, priority, kadraj }: Props) {
-  const genelAcik = useKadrajGenel()
+export default function DuyarliGorsel({ src, alt, sizes, className, priority, odakli }: Props) {
+  const odak = useOdakBul()(odakli ? src : null)
   const duyarli = trendyolCdnMi(src)
-  const kadrajli = duyarli && Boolean(kadraj) && genelAcik
   return (
     <Image
-      src={kadrajli ? trendyolOzgun(src) : src}
-      loader={kadrajli ? kadrajYukleyici(kadraj as KadrajOrani) : duyarli ? trendyolYukleyici : undefined}
+      src={src}
+      loader={duyarli ? trendyolYukleyici : undefined}
       unoptimized={duyarli ? false : isRemoteMedia(src)}
       alt={alt}
       fill
@@ -42,6 +41,7 @@ export default function DuyarliGorsel({ src, alt, sizes, className, priority, ka
       priority={priority}
       fetchPriority={priority ? 'high' : undefined}
       className={className}
+      style={odakStili(odakli === 'kare' ? kareOdagi(odak) : odak)}
     />
   )
 }

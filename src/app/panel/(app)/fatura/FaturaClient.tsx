@@ -40,6 +40,7 @@ export default function FaturaClient() {
     try {
       const r = await fetch('/api/fatura', { cache: 'no-store' })
       if (r.status === 401) throw new Error('Panel oturumu kapanmış; yeniden giriş yapın.')
+      if (!r.ok) throw new Error('Fatura durumu okunamadı; birkaç dakika sonra yeniden deneyin.')
       const j = await r.json()
       setDurum({
         kesilecek: j.kesilecek?.length ?? 0,
@@ -101,7 +102,10 @@ export default function FaturaClient() {
     oku()
   }
 
-  const sayi = (n: number | undefined) => (okunuyor && !durum ? '…' : String(n ?? 0))
+  // Trendyol ya da GİB yanıt vermediyse "0" yanıltır: faturası kesilmemiş sipariş
+  // yokmuş gibi görünür. Hata varken 0 yerine "?" basılır.
+  const okunamadi = !durum || durum.hatalar.length > 0
+  const sayi = (n: number | undefined) => (okunuyor && !durum ? '…' : okunamadi && !n ? '?' : String(n ?? 0))
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">

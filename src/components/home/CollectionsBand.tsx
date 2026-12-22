@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { aciklamaBol, type CollectionCard } from '@/lib/collections'
+import { aciklamaGirisi, type CollectionCard } from '@/lib/collections'
 import { cn } from '@/lib/utils'
 import DuyarliGorsel from '@/components/store/DuyarliGorsel'
 import BolumBasligi from '@/components/home/BolumBasligi'
@@ -52,7 +52,14 @@ function duzen(adet: number): { izgara: string; sik: boolean; sizes: string } {
   }
 }
 
-export default function CollectionsBand({ collections }: { collections: CollectionCard[] }) {
+/** 1440 px'te altı sütunda üç satıra sığan uzunluk; 97 harflik cümle kesiliyordu. */
+const SIGAN_CUMLE = 80
+
+/** Ana sayfada yer alan seçki sayısı; kalanı alt bilgide. Sıra panelden (Koleksiyonlar → Sıra). */
+const EN_COK = 6
+
+export default function CollectionsBand({ collections: hepsi }: { collections: CollectionCard[] }) {
+  const collections = hepsi.slice(0, EN_COK)
   if (collections.length === 0) return null
 
   const { izgara, sik, sizes } = duzen(collections.length)
@@ -64,9 +71,12 @@ export default function CollectionsBand({ collections }: { collections: Collecti
       <div className="-mx-4 overflow-x-auto px-4 pb-1 sm:mx-0 sm:overflow-visible sm:px-0" style={{ scrollbarWidth: 'none' }}>
         <ul className={cn('flex snap-x snap-mandatory gap-3 sm:grid', izgara)}>
           {collections.map((collection, i) => {
-            // Uzun açıklamada şeride yalnız giriş cümlesi düşer (koleksiyon
-            // sayfasıyla aynı kural); paragraf cümle ortasında kesilmez.
-            const giris = aciklamaBol(collection.description).giris
+            // Kesik cümle bilgi taşımıyordu (22 Ara 2026: telefonda altısı da
+            // "…" ile bitiyordu). Telefonda ürün sayısı; geniş ekranda cümle
+            // yalnız sığıyorsa.
+            const giris = aciklamaGirisi(collection.description)
+            const sigar = giris.length > 0 && giris.length <= SIGAN_CUMLE
+            const sayi = collection.productCount > 0 ? `${collection.productCount} ürün` : null
             return (
             <li
               key={collection.slug}
@@ -84,6 +94,7 @@ export default function CollectionsBand({ collections }: { collections: Collecti
                       alt=""
                       className="object-cover transition-transform duration-700 group-hover:scale-[1.04]"
                       sizes={sizes}
+                      odakli="dikey"
                     />
                   )}
                 </div>
@@ -95,11 +106,14 @@ export default function CollectionsBand({ collections }: { collections: Collecti
                 >
                   {collection.name}
                 </h3>
-                {giris && (
+                {sayi && (
+                  <p className={cn('mt-1 font-body text-[13px] text-ink-soft', sigar && 'sm:hidden')}>{sayi}</p>
+                )}
+                {sigar && (
                   <p
                     className={cn(
-                      'mt-1 line-clamp-2 font-body text-[13px] leading-snug text-ink-soft',
-                      sik ? 'lg:line-clamp-3 xl:text-[14px]' : 'lg:text-[14px]'
+                      'mt-1 hidden font-body text-[13px] leading-snug text-ink-soft sm:block',
+                      sik ? 'xl:text-[14px]' : 'lg:text-[14px]'
                     )}
                   >
                     {giris}

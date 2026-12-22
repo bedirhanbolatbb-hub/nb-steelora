@@ -88,6 +88,18 @@ const KATEGORI_METINLERI: Record<string, string[]> = {
     'Sade formlardan belirgin tasarımlara erkek takıları.',
     'Özel gün ve gündelik kullanım için erkek parçaları.',
   ],
+  // 22 Ara 2026: halhal kendi sayfasında; ilk cümle varsayılan tanıtımıdır.
+  halhal: [
+    'Boncuklu halhallar: deniz yıldızı, deniz kabuğu, balık ve göz figürlü ayak bileklikleri.',
+    'Boncuk ve figür detaylı halhal modelleri.',
+    'Ayak bileğine takılan boncuklu halhal seçkisi.',
+    'Deniz temalı, boncuklu halhal modelleri.',
+  ],
+  'gobek-piercing': [
+    '316L paslanmaz çelik göbek piercing modelleri: kelebek, yıldız, çiçek ve sallantılı.',
+    'Çelik gövdeli göbek piercing seçkisi: taşlı, figürlü ve sallantılı modeller.',
+    'Zirkon taşlı ve sallantılı göbek piercing modelleri, gövdesi 316L paslanmaz çelik.',
+  ],
   // 21 Ara 2026: malzeme sayfaları (lib/catalog/categories MALZEME_SAYFALARI).
   // İlk cümle sayfanın varsayılan tanıtımıdır; meta açıklamaya hizmet cümlesiyle
   // birlikte sığması için 95 karakteri geçmez.
@@ -136,12 +148,15 @@ const KATEGORI_SEO_BASLIKLARI: Record<string, string> = {
   // "çelik" yazması hem yanlış beyan riskiydi hem de aynı aramada iki
   // sayfamızı birbirine rakip yapıyordu.
   kolye: 'Kolye Modelleri ve Fiyatları',
-  kupe: 'Küpe Modelleri ve Fiyatları',
+  kupe: 'Küpe Modelleri: Halka, Çivi, Sallantılı, Vintage',
   bileklik: 'Bileklik Modelleri: Charm ve Zincir Bileklik',
   yuzuk: 'Yüzük Modelleri ve Fiyatları',
-  piercing: 'Çelik Piercing Modelleri ve Fiyatları',
-  erkek: 'Erkek Takı: Çelik Kolye, Bileklik ve Küpe',
-  setler: 'Takı Setleri ve Kombin Setler',
+  piercing: 'Çelik Piercing Modelleri: Göbek, Tragus, Labret',
+  'gobek-piercing': 'Göbek Piercing Modelleri: 316L Çelik',
+  // Çelik kolye, bileklik ve küpe araması erkek seçkisinin (/koleksiyon/erkek-celik-takilar).
+  erkek: 'Erkek Takı Modelleri ve Fiyatları',
+  halhal: 'Halhal Modelleri: Boncuklu Ayak Bilekliği',
+  setler: 'Takı Setleri: Kolye, Bileklik ve Küpe Seti',
   'celik-kolye': 'Çelik Kolye Modelleri ve Fiyatları',
   'celik-bileklik': 'Çelik Bileklik Modelleri ve Fiyatları',
   'celik-kupe': 'Çelik Küpe Modelleri ve Fiyatları',

@@ -12,7 +12,7 @@ const K = (o: any) => ({ id: o.id ?? 'k1', ad: o.ad ?? 'Kampanya', tip: o.tip, k
   deger: o.deger ?? null, minSepet: o.minSepet ?? 0, minAdet: o.minAdet ?? 0,
   alAdet: o.alAdet ?? null, odeAdet: o.odeAdet ?? null, kademeler: o.kademeler ?? null,
   birlesebilir: o.birlesebilir ?? false, oncelik: o.oncelik ?? 100, ilkAlisverisMi: o.ilkAlisverisMi ?? false,
-  sadeceUyelere: o.sadeceUyelere ?? false, koduVar: o.koduVar ?? false })
+  sadeceUyelere: o.sadeceUyelere ?? false, kisiBasi: o.kisiBasi ?? null, koduVar: o.koduVar ?? false })
 const kolye = { productId: 'p1', fiyat: 449.90, adet: 1, kategori: 'Çelik Kolye', koleksiyonlar: ['gunluk-zarafet'], barkod: 'NBK199' }
 const kupe  = { productId: 'p2', fiyat: 299.90, adet: 2, kategori: 'Bijuteri Küpe', koleksiyonlar: [], barkod: 'BKP090' }
 const bileklik = { productId: 'p3', fiyat: 499.90, adet: 1, kategori: 'Çelik Bileklik', koleksiyonlar: [], barkod: 'NBB133' }
@@ -70,6 +70,14 @@ esit('kademeli eşik altı', kampanyaIndirimi([kolye], K({tip:'kademeli', kademe
   esit('eşik altı indirim yok', s.indirimToplami, 0)
   esit('yaklaşan: 50,10₺ kaldı', [s.yaklasanlar[0]?.kalanTutar, s.yaklasanlar[0]?.oran], [50.10, 30])
 }
+// 14b) Kişi başı hak (22 Ara 2026: panelde vardı, hesapta okunmuyordu)
+{
+  const k = K({ id: 'a', tip: 'sepet_yuzde', deger: 10, kisiBasi: 2 })
+  const indirim = (kullanim?: Record<string, number>) =>
+    sepetHesabi({ kalemler: [kolye], kampanyalar: [k], musteri: { uyeMi: true, oncekiTeslimatVar: true, kampanyaKullanimi: kullanim } }).indirimToplami
+  esit('kişi başı 2 hak: hiç, bir ve iki kez kullanan', [indirim(), indirim({ a: 1 }), indirim({ a: 2 })], [44.99, 44.99, 0])
+  esit('başka kampanyanın kullanımı sayılmaz', indirim({ b: 5 }), 44.99)
+}
 // 15) İlk alışveriş koşulu
 {
   const kamp = [K({id:'a', ad:'Hoş geldin %10', tip:'sepet_yuzde', deger:10, ilkAlisverisMi:true, koduVar:true})]
@@ -90,7 +98,14 @@ esit('min 500 → kartta fiyat YOK', kartFiyatiGosterilsinMi(K({tip:'sepet_yuzde
 esit('kategori kapsamı → kartta fiyat YOK', kartFiyatiGosterilsinMi(K({tip:'kapsam_yuzde', kapsam:'kategori', hedefler:['kolye'], deger:20})), false)
 esit('X al Y öde → kartta fiyat YOK', kartFiyatiGosterilsinMi(K({tip:'x_al_y_ode', alAdet:3, odeAdet:2})), false)
 esit('kupon → kartta fiyat YOK', kartFiyatiGosterilsinMi(K({tip:'sepet_yuzde', deger:10, koduVar:true})), false)
-esit('rozet: 500₺ üzeri %30', kosulRozeti(K({tip:'sepet_yuzde', deger:30, minSepet:500})), '500₺ üzeri %30')
+esit('rozet: 500₺ üzeri %30', kosulRozeti(K({tip:'sepet_yuzde', deger:30, minSepet:500})), '₺500 üzeri %30')
+const menude = (slug: string) => ({ kupe: 'Küpe', yuzuk: 'Yüzük' })[slug]
+esit('rozet: kategori adı ve eki', [
+  kosulRozeti(K({tip:'kapsam_yuzde', kapsam:'kategori', hedefler:['kolye'], deger:20}), menude),
+  kosulRozeti(K({tip:'kapsam_yuzde', kapsam:'kategori', hedefler:['yuzuk'], deger:20}), menude),
+  kosulRozeti(K({tip:'kapsam_sabit', kapsam:'kategori', hedefler:['kupe'], deger:50}), menude),
+], ['Kolyelerde %20', 'Yüzüklerde %20', 'Küpelerde ₺50 indirim'])
+esit('rozet: koleksiyonun ham adı yazılmaz', kosulRozeti(K({tip:'kapsam_yuzde', kapsam:'koleksiyon', hedefler:['yaz-secki'], deger:15})), 'Seçili ürünlerde %15')
 esit('rozet: 3 al 2 öde', kosulRozeti(K({tip:'x_al_y_ode', alAdet:3, odeAdet:2})), '3 al 2 öde')
 // 18) Toplam = ara toplam − indirim (+kargo)
 {

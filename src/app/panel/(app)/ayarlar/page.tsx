@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { createServiceClient } from '@/lib/supabase/service'
+import { okunmusOlmali } from '@/lib/panel/veri'
 import { SHIPPING_COST } from '@/lib/shipping'
 import { formatPrice } from '@/lib/utils'
 import { PCard, PSayfaNotu } from '../_components/ui'
@@ -14,11 +15,15 @@ export const dynamic = 'force-dynamic'
 export default async function PanelAyarlarPage() {
   const supabase = createServiceClient()
 
-  const [{ count: aktif }, { count: siparis }, havaleAyari] = await Promise.all([
+  const [aktifSonuc, siparisSonuc, havaleAyari] = await Promise.all([
     supabase.from('products').select('id', { count: 'exact', head: true }).eq('is_active', true),
     supabase.from('orders').select('id', { count: 'exact', head: true }),
     havaleAyariOku(),
   ])
+
+  okunmusOlmali(aktifSonuc, siparisSonuc)
+  const aktif = aktifSonuc.count
+  const siparis = siparisSonuc.count
 
   const satirlar = [
     { ad: 'Aktif ürün', deger: String(aktif ?? 0) },

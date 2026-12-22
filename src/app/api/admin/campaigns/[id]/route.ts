@@ -1,10 +1,21 @@
-import { NextResponse } from 'next/server'
+import { NextResponse, after } from 'next/server'
+import { urunleriTazele } from '@/lib/cache/vitrin'
 import { createServiceClient } from '@/lib/supabase/service'
 import { isAdminRequest } from '@/lib/admin/requireAdmin'
 import { recalcProductReviewStats } from '@/lib/admin/reviewAggregates'
+import { sendMail } from '@/lib/emails/send'
+import { yorumYayinlanmadiEmail } from '@/lib/emails/templates'
+import { satinAlimVarMi } from '@/lib/yorum/yorumlar'
 
 // Yorum moderasyonunda yalnız bu alan değiştirilebilir.
 const REVIEW_FIELDS = ['is_approved'] as const
+
+/** Ürün sayfası 7 gün önbellekte: yıldız ve puan işareti onaydan sonra hemen görünsün. */
+async function urunuTazele(supabase: ReturnType<typeof createServiceClient>, urunId: string) {
+  const { data } = await supabase.from('products').select('slug').eq('id', urunId).maybeSingle()
+  const slug = (data as { slug?: string } | null)?.slug
+  if (slug) after(() => urunleriTazele([slug]))
+}
 
 export async function PATCH(
   request: Request,
@@ -30,6 +41,27 @@ export async function PATCH(
       return NextResponse.json({ error: 'Güncellenecek alan yok' }, { status: 400 })
     }
 
+    // Satın alımı doğrulanmayan değerlendirme yayınlanamaz (Ticari Reklam Yön.
+    // m.28/B). Yazıldığı gün sipariş henüz teslim edilmemişse doğrulama şimdi
+    // yeniden denenir.
+    if (update.is_approved) {
+      const { data: yorum } = await supabase
+        .from('reviews')
+        .select('product_id, guest_email, is_verified_purchase')
+        .eq('id', id)
+        .maybeSingle()
+      if (!yorum) return NextResponse.json({ error: 'Yorum bulunamadı' }, { status: 404 })
+      if (!yorum.is_verified_purchase) {
+        if (!(await satinAlimVarMi(supabase, yorum.guest_email, yorum.product_id))) {
+          return NextResponse.json(
+            { error: 'Satın alımı doğrulanmayan değerlendirme yayınlanamaz.' },
+            { status: 400 }
+          )
+        }
+        update.is_verified_purchase = true
+      }
+    }
+
     const { data, error } = await supabase
       .from('reviews')
       .update(update)
@@ -40,7 +72,10 @@ export async function PATCH(
     if (error) return NextResponse.json({ error: error.message }, { status: 500 })
 
     // Onay durumu değiştiyse ürünün yorum özeti tazelenir (kart yıldızı buradan okur).
-    if (data?.product_id) await recalcProductReviewStats(supabase, data.product_id)
+    if (data?.product_id) {
+      await recalcProductReviewStats(supabase, data.product_id)
+      await urunuTazele(supabase, data.product_id)
+    }
 
     return NextResponse.json({ success: true })
   }
@@ -64,25 +99,35 @@ export async function DELETE(
 
   if (type === 'review') {
     // Faz 11D: fotoğraflı yorum silinirken depo dosyası da temizlenir —
-    // reddedilen (uygunsuz) görsel herkese açık kovada kalmasın. Kolon
-    // henüz yoksa kolonsuz seçime düşülür.
-    let { data: existing } = await supabase
+    // reddedilen (uygunsuz) görsel herkese açık kovada kalmasın.
+    const { data: existing } = await supabase
       .from('reviews')
-      .select('product_id, photo_url')
+      .select('product_id, photo_url, guest_name, guest_email, products(override_title, trendyol_title)')
       .eq('id', id)
       .maybeSingle()
-    if (!existing) {
-      ;({ data: existing } = await supabase
-        .from('reviews')
-        .select('product_id')
-        .eq('id', id)
-        .maybeSingle())
-    }
 
     const { error } = await supabase.from('reviews').delete().eq('id', id)
     if (error) return NextResponse.json({ error: error.message }, { status: 500 })
 
-    const foto = (existing as { photo_url?: string | null } | null)?.photo_url
+    // Panelde gerekçe yazıldıysa değerlendirmenin sahibine haber verilir (22 Ara 2026).
+    const govde = await request.json().catch(() => null)
+    const gerekce = String(govde?.gerekce ?? '').trim().slice(0, 500)
+    let bildirildi = false
+    if (gerekce && existing?.guest_email) {
+      const urun = existing.products as unknown as { override_title: string | null; trendyol_title: string | null } | null
+      const gonderim = await sendMail({
+        to: existing.guest_email,
+        ...yorumYayinlanmadiEmail({
+          ad: String(existing.guest_name ?? '').trim().split(/\s+/)[0] || '',
+          urun: urun?.override_title || urun?.trendyol_title || 'Ürün',
+          gerekce,
+        }),
+        label: 'Review rejected',
+      })
+      bildirildi = !gonderim.error
+    }
+
+    const foto = existing?.photo_url
     if (foto) {
       const yol = foto.split('/storage/v1/object/public/media/')[1]
       if (yol?.startsWith('yorumlar/')) {
@@ -91,8 +136,11 @@ export async function DELETE(
       }
     }
 
-    if (existing?.product_id) await recalcProductReviewStats(supabase, existing.product_id)
-    return NextResponse.json({ success: true })
+    if (existing?.product_id) {
+      await recalcProductReviewStats(supabase, existing.product_id)
+      await urunuTazele(supabase, existing.product_id)
+    }
+    return NextResponse.json({ success: true, bildirildi })
   }
 
   const { error } = await supabase.from('campaigns').delete().eq('id', id)

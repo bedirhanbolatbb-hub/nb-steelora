@@ -12,7 +12,7 @@ export const metadata: Metadata = sayfaUstVerisi({
   aciklama: '6698 sayılı Kanun kapsamında kişisel verilerin hangi amaçla işlendiği, kimlere aktarıldığı, saklama süreleri ve veri sahibinin başvuru yolları.',
   yol: '/kvkk',
 })
-export const dynamic = 'force-dynamic'
+export const revalidate = 86400
 
 /**
  * KVKK Aydınlatma Metni (Faz 12 hukuki tamamlama).
@@ -56,7 +56,7 @@ veri sorumlusu sıfatıyla tarafımızca işlenmesine ilişkin sizleri bilgilend
 <li><strong>İşlem güvenliği:</strong> Bağlantı kayıtları, tarayıcı ve cihaz bilgisi</li>
 <li><strong>Pazarlama:</strong> Bülten aboneliği (yalnız kendiniz kaydolduysanız)</li>
 <li><strong>Google ile giriş (yalnız bu yolu seçerseniz):</strong> Google hesabınızdaki ad soyad, e-posta adresi ve profil fotoğrafı bağlantısı. Google şifreniz tarafımıza iletilmez ve saklanmaz.</li>
-<li><strong>Üyelik hareketleri:</strong> Üyeyseniz ve giriş yapmışsanız; hangi ürünleri görüntülediğiniz, favorilediğiniz, sepete eklediğiniz ve site içi arama sorgularınız</li>
+<li><strong>Üyelik hareketleri (yalnız çerez tercihlerinde gelişmiş analitiğe izin verdiyseniz):</strong> Üyeyseniz ve giriş yapmışsanız; hangi ürünleri görüntülediğiniz, favorilediğiniz, sepete eklediğiniz ve site içi arama sorgularınız</li>
 </ul>
 <p>
 Kartla ödeme seçeneği sunulduğunda kart bilgileriniz, elektronik para kuruluşu Aköde Elektronik
@@ -71,6 +71,12 @@ Havale/EFT ile ödemede kart bilgisi istenmez. Gönderdiğiniz ödemede göndere
 bilgisi bankanın hesap hareketinde görünür; bu bilgi yalnız ödemenin siparişle eşleştirilmesi
 ve olası iadenin aynı hesaba yapılması için kullanılır.
 </p>`,
+    `<h2>Verilerin Toplanma Yöntemi</h2>
+<p>
+Verileriniz; sipariş, üyelik, iletişim, iade ve değerlendirme formlarını doldurduğunuzda, bize
+e-posta ya da WhatsApp ile yazdığınızda ve siteyi kullanırken oluşan sunucu kayıtlarıyla, tamamen
+ya da kısmen otomatik yollarla toplanır.
+</p>`,
     `<h2>İşleme Amaçları ve Hukuki Sebepler</h2>
 <ul>
 <li><strong>Siparişin alınması, ödemenin yürütülmesi ve teslimat:</strong> Sözleşmenin kurulması ve ifası (m.5/2-c).</li>
@@ -81,7 +87,7 @@ ve olası iadenin aynı hesaba yapılması için kullanılır.
 <li><strong>Site güvenliği ve kötüye kullanımın önlenmesi:</strong> Meşru menfaat (m.5/2-f).</li>
 <li><strong>Bülten ve tanıtım iletileri:</strong> Açık rıza (m.5/1).</li>
 <li><strong>Gelişmiş site içi ölçüm (kalıcı ziyaretçi numarası):</strong> Açık rıza (m.5/1).</li>
-<li><strong>Üyelerin site içi hareketlerinin üyelik hesabıyla ilişkilendirilmesi:</strong> Hizmetin iyileştirilmesi, ürün ve koleksiyon kararlarının verilerle alınması amacıyla meşru menfaat (m.5/2-f).</li>
+<li><strong>Üyelerin site içi hareketlerinin üyelik hesabıyla ilişkilendirilmesi:</strong> Hizmetin iyileştirilmesi, ürün ve koleksiyon kararlarının verilerle alınması amacıyla açık rıza (m.5/1); çerez tercihlerinde gelişmiş analitiğe izin vermediyseniz yapılmaz.</li>
 </ul>`,
     `<h2>Site İçi Ölçüm</h2>
 <p>
@@ -92,9 +98,10 @@ bir kayıt tutulmaz. Tekrar gelen ziyaretçileri tanıyabilmemizi sağlayan kal�
 yalnızca açık rızanızla oluşturulur ve rızanızı geri aldığınızda silinir.
 </p>
 <p>
-<strong>Üyeler için:</strong> Üye girişi yaptığınızda, yukarıda sayılan site içi hareketleriniz
-(görüntülediğiniz ve favorilediğiniz ürünler, sepet hareketleri, arama sorguları) üyelik
-hesabınızla ilişkilendirilerek kaydedilir. Bu kayıtlar <strong>13 ay</strong> saklanır ve süre
+<strong>Üyeler için:</strong> Üye girişi yaptıysanız ve çerez tercihlerinde gelişmiş analitiğe
+izin verdiyseniz, yukarıda sayılan site içi hareketleriniz (görüntülediğiniz ve favorilediğiniz
+ürünler, sepet hareketleri, arama sorguları) üyelik hesabınızla ilişkilendirilerek kaydedilir.
+İzin vermediyseniz hesabınıza hareket kaydı düşülmez. Bu kayıtlar <strong>13 ay</strong> saklanır ve süre
 sonunda otomatik olarak silinir. <strong>Hesabınızı sildiğinizde bu kayıtlar da silinir.</strong>
 Dilediğiniz zaman bize yazarak, hesabınızı silmeden yalnızca bu hareket kayıtlarının silinmesini
 de isteyebilirsiniz. Bu ilişkilendirme reklam amacıyla kullanılmaz ve üçüncü taraflarla
@@ -105,8 +112,9 @@ paylaşılmaz. Ayrıntılar için
 <ul>
 <li><strong>Aköde Elektronik Para ve Ödeme Hizmetleri A.Ş. (Tosla):</strong> Kartla ödeme seçeneği sunulduğunda kartla ödemenin alınması, doğrulanması ve olası iadenin yapılması; tarafımızdan yalnız sipariş numarası ve tutar iletilir (yurt içi).</li>
 <li><strong>Bankalar:</strong> Havale/EFT ödemesinin alınması ve olası iadenin yapılması (yurt içi).</li>
-<li><strong>Anlaşmalı kargo firmaları:</strong> Gönderinin teslim edilmesi; yalnız ad, adres ve telefon bilgisi (yurt içi).</li>
-<li><strong>Barındırma, veritabanı ve e-posta hizmet sağlayıcıları:</strong> Sitenin ve bildirim e-postalarının çalışabilmesi (aşağıdaki bölüme bakınız).</li>
+<li><strong>Kargonomi (kargo yönetim yazılımı) ve anlaşmalı kargo firmaları:</strong> Gönderinin açılması, takibi ve teslim edilmesi; yalnız ad, adres ve telefon bilgisi (yurt içi).</li>
+<li><strong>Barındırma, veritabanı, e-posta ve hata izleme hizmet sağlayıcıları:</strong> Sitenin ve bildirim e-postalarının çalışabilmesi (aşağıdaki bölüme bakınız).</li>
+<li><strong>Google:</strong> Yalnız Google ile girişi seçerseniz, girişte kimliğinizin doğrulanması (aşağıdaki bölüme bakınız).</li>
 <li><strong>Yetkili kamu kurum ve kuruluşları:</strong> Mevzuattan doğan talep hâlinde.</li>
 </ul>`,
     YURTDISI_HTML,
@@ -116,7 +124,8 @@ Kişisel verileriniz, işlenme amacının gerektirdiği süre boyunca ve ilgili 
 zamanaşımı süreleri kadar saklanır. Sipariş ve fatura kayıtları Türk Ticaret Kanunu ile Vergi Usul
 Kanunu uyarınca <strong>10 yıl</strong>; site içi ölçüm kayıtları <strong>13 ay</strong>; çerez
 tercihi (rıza) kayıtları rızanın geri alınmasından itibaren <strong>10 yıl</strong> süreyle tutulur.
-Süre sonunda verileriniz silinir, yok edilir veya anonim hâle getirilir.
+Süre sonunda verileriniz silinir, yok edilir veya anonim hâle getirilir. Silinen kayıtların
+haftalık yedeklerdeki kopyaları en geç <strong>8 hafta</strong> içinde kendiliğinden silinir.
 </p>`,
     HAKLAR_HTML,
     hesapSilmeBlok,

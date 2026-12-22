@@ -4,7 +4,7 @@ import { sonYazilanBarkodlar } from './stokKuyrugu'
 import { modelKoduKolonuVar, modelKoduTemizle } from '@/lib/catalog/urunKodlari'
 import { renkTemizle } from '@/lib/catalog/renk'
 import { renkKolonuVar } from '@/lib/catalog/renkVerisi'
-import { karsilastirilanAlanlar, vitrinFarki } from './vitrinFarki'
+import { icerikDegisti, karsilastirilanAlanlar, vitrinFarki } from './vitrinFarki'
 import { createClient as createSupabaseClient } from '@supabase/supabase-js'
 
 function getServiceClient() {
@@ -149,6 +149,8 @@ type SayfaFarki = {
    * karşılaştırma ya da düşen toplu yazım (7 Ara 2026).
    */
   tam: boolean
+  /** İçeriği değişmeyen satırların eski `updated_at` değeri (barkod → tarih, 22 Ara 2026). */
+  eskiTarih: Map<string, unknown>
 }
 
 /**
@@ -165,19 +167,22 @@ async function sayfaVitrinFarki(
   supabase: ReturnType<typeof getServiceClient>,
   payload: UpsertRow[]
 ): Promise<SayfaFarki> {
-  if (payload.length === 0) return { degisti: false, alanlar: {}, sluglar: [], tam: false }
+  if (payload.length === 0) {
+    return { degisti: false, alanlar: {}, sluglar: [], tam: false, eskiTarih: new Map() }
+  }
   const okunamadi: SayfaFarki = {
     degisti: true,
     alanlar: { '(karşılaştırma okunamadı)': 1 },
     sluglar: [],
     tam: true,
+    eskiTarih: new Map(),
   }
   try {
     // Yükteki bütün satırlar aynı alanları taşır (model kodu ve renk koşulu
     // sayfa başına sabittir); kolon listesi ilk satırdan alınır.
     const { data, error } = await supabase
       .from('products')
-      .select(karsilastirilanAlanlar(payload[0]).join(', '))
+      .select([...karsilastirilanAlanlar(payload[0]), 'updated_at'].join(', '))
       .in('trendyol_barcode', payload.map((p) => String(p.trendyol_barcode)))
     if (error || !data) return okunamadi
 
@@ -186,9 +191,13 @@ async function sayfaVitrinFarki(
     )
     const alanlar: Record<string, number> = {}
     const sluglar: string[] = []
+    const eskiTarih = new Map<string, unknown>()
     let tam = false
     for (const yazilan of payload) {
       const mevcut = mevcutlar.get(String(yazilan.trendyol_barcode))
+      if (mevcut?.updated_at && !icerikDegisti(mevcut, yazilan)) {
+        eskiTarih.set(String(yazilan.trendyol_barcode), mevcut.updated_at)
+      }
       const farklar = vitrinFarki(mevcut, yazilan)
       for (const alan of farklar) {
         alanlar[alan] = (alanlar[alan] ?? 0) + 1
@@ -199,7 +208,7 @@ async function sayfaVitrinFarki(
       if (!mevcut || !yazilan.slug) tam = true
       else sluglar.push(String(yazilan.slug))
     }
-    return { degisti: Object.keys(alanlar).length > 0, alanlar, sluglar, tam }
+    return { degisti: Object.keys(alanlar).length > 0, alanlar, sluglar, tam, eskiTarih }
   } catch {
     return okunamadi
   }
@@ -337,6 +346,14 @@ export async function syncTrendyolPage(page: number, size = 100, runStartedAt?: 
   // Vitrin farkı — yazmadan ÖNCE: yazımdan sonra veritabanı yüke eşitlenir ve
   // karşılaştıracak bir şey kalmaz.
   const fark = await sayfaVitrinFarki(supabase, payload)
+  // Site haritasındaki tarih buradan okunur: içerik değişmediyse tarih de değişmez.
+  // Koşunun damgası `last_synced_at`tir, o her satırda yenilenir.
+  for (const satir of payload) {
+    const eski = fark.eskiTarih.get(String(satir.trendyol_barcode))
+    if (eski) satir.updated_at = eski
+    // Fotoğrafı, adı ya da açıklaması değişen ürün de arama motorlarına bildirilir.
+    else if (satir.slug && fark.sluglar.includes(String(satir.slug))) degisenSluglar.push(String(satir.slug))
+  }
 
   if (payload.length > 0) {
     const { error } = await supabase

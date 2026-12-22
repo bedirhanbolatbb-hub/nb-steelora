@@ -1,8 +1,9 @@
 'use client'
 
-
 import { useEffect, useState } from 'react'
+import { Check } from 'lucide-react'
 import Link from 'next/link'
+import Input from '@/components/ui/Input'
 import { createClient } from '@/lib/supabase/client'
 import { useRouter } from 'next/navigation'
 
@@ -16,34 +17,39 @@ export default function SifreSifirlaFormu() {
   // kullanıcıyı yeni bağlantı istemeye yönlendiririz (Faz 11).
   const [oturum, setOturum] = useState<'bekliyor' | 'var' | 'yok'>('bekliyor')
   const router = useRouter()
-  const supabase = createClient()
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      setOturum(data.session ? 'var' : 'yok')
-    })
+    // İstemci çizimde değil burada kurulur: çerezleri engelleyen tarayıcıda
+    // kurulum fırlatıyor ve sayfanın tamamı çöküyordu (22 Ara 2026).
+    const oturumuOku = async () => (await createClient().auth.getSession()).data.session
+    oturumuOku().then(
+      (acik) => setOturum(acik ? 'var' : 'yok'),
+      () => setOturum('yok')
+    )
   }, [])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (password !== confirm) {
-      setError('Şifreler eşleşmiyor')
+      setError('Yazdığınız iki şifre aynı değil.')
       return
     }
     if (password.length < 6) {
-      setError('En az 6 karakter')
+      setError('Şifreniz en az 6 karakter olmalı.')
       return
     }
 
     setLoading(true)
-    const { error } = await supabase.auth.updateUser({ password })
+    const { error } = await createClient().auth.updateUser({ password })
 
     if (error) {
-      // Gerçek sebep gösterilir; "Hata oluştu" tek satırı sorunu gizliyordu.
+      // Sağlayıcının İngilizce cümlesi müşteriye basılmaz; ne yapacağı söylenir.
       setError(
-        /session|Auth session missing/i.test(error.message)
+        /fetch|network|load failed/i.test(error.message)
+          ? 'Bağlantı kurulamadı. Lütfen yeniden deneyin.'
+          : /session|Auth session missing/i.test(error.message)
           ? 'Bağlantının süresi dolmuş görünüyor. Lütfen yeni bir sıfırlama bağlantısı isteyin.'
-          : `Şifre güncellenemedi: ${error.message}`
+          : 'Şifreniz kaydedilemedi. Eskisinden farklı bir şifre deneyin; olmazsa yeni bir sıfırlama bağlantısı isteyin.'
       )
       setLoading(false)
       return
@@ -57,10 +63,10 @@ export default function SifreSifirlaFormu() {
     return (
       <div className="min-h-[60vh] flex items-center justify-center">
         <div className="text-center">
-          <div className="text-4xl mb-4">✅</div>
-          <p className="font-heading text-[24px]">Şifreniz güncellendi!</p>
+          <Check size={32} strokeWidth={1.4} className="mx-auto mb-4 text-accent-line" aria-hidden />
+          <p className="font-heading text-[24px]">Şifreniz güncellendi.</p>
           <p className="text-ink-soft text-[12px] font-body mt-2">
-            Giriş sayfasına yönlendiriliyorsunuz...
+            Giriş sayfasına yönlendiriliyorsunuz…
           </p>
         </div>
       </div>
@@ -103,31 +109,32 @@ export default function SifreSifirlaFormu() {
         </h1>
         <div className="w-16 h-px bg-accent mx-auto mb-10" />
         <form onSubmit={handleSubmit} className="space-y-4">
-          <input
+          <Input
             type="password"
-            placeholder="Yeni Şifre *"
+            etiket="Yeni şifre"
+            ipucu="En az 6 karakter."
+            autoComplete="new-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required
-            className="w-full px-4 py-3 border border-line bg-white font-body text-sm text-ink placeholder:text-muted focus:border-accent-line focus:outline-none transition-colors"
           />
-          <input
+          <Input
             type="password"
-            placeholder="Şifre Tekrar *"
+            etiket="Yeni şifre (tekrar)"
+            autoComplete="new-password"
             value={confirm}
             onChange={(e) => setConfirm(e.target.value)}
             required
-            className="w-full px-4 py-3 border border-line bg-white font-body text-sm text-ink placeholder:text-muted focus:border-accent-line focus:outline-none transition-colors"
           />
           {error && (
-            <p className="text-red-500 text-sm font-body">{error}</p>
+            <p role="alert" className="font-body text-[14px] text-red-700">{error}</p>
           )}
           <button
             type="submit"
             disabled={loading}
             className="w-full py-4 bg-ink text-bg font-body text-[12px] tracking-[0.15em] uppercase hover:bg-accent transition-colors disabled:opacity-50"
           >
-            {loading ? 'Kaydediliyor...' : 'Şifreyi Güncelle'}
+            {loading ? 'Kaydediliyor…' : 'Şifreyi güncelle'}
           </button>
         </form>
       </div>

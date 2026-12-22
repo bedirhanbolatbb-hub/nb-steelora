@@ -1,10 +1,12 @@
 import { NextResponse } from 'next/server'
 import { cronIstegiMi } from '@/lib/admin/requireAdmin'
-import { vitriniYenile } from '@/lib/cache/vitrin'
+import { anaSayfaTazele, vitriniYenile } from '@/lib/cache/vitrin'
+import { kartSupurgesiniBaslat } from '@/lib/odeme/kartSupurgesi'
 import { createServiceClient } from '@/lib/supabase/service'
 
 export const dynamic = 'force-dynamic'
-export const maxDuration = 10
+// Tazeleme bir saniye sürmez; süre, bekleyen kart ödemesi varsa Tosla'ya soruluyor diye.
+export const maxDuration = 60
 
 /**
  * Gece yarısı vitrin tazelemesi (15 Kas 2026).
@@ -23,6 +25,7 @@ export async function GET(request: Request) {
   if (!cronIstegiMi(request)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
+  kartSupurgesiniBaslat('[vitrin-tazele]')
   // 7 Ara 2026: yalnız son 25 saatte başlayan ya da biten bir kampanya varsa.
   // Eskiden her gece koşulsuz tazeleniyordu; kampanyanın başlamadığı ve
   // bitmediği gecelerde bu, bütün ürün sayfalarını boşuna yeniden ürettiriyordu
@@ -41,6 +44,8 @@ export async function GET(request: Request) {
   } catch {
     gerekli = true
   }
+  // Ana sayfa her gece: günü başlayan ya da biten slayt (lib/home/slaytGunu) o gün değişsin.
   if (gerekli) vitriniYenile()
+  else anaSayfaTazele()
   return NextResponse.json({ ok: true, tazelendi: gerekli, ts: new Date().toISOString() })
 }

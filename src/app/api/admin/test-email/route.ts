@@ -10,6 +10,7 @@ import {
   shippingNotificationEmail,
 } from '@/lib/emails/templates'
 import { sendMail } from '@/lib/emails/send'
+import { siparisEkiGetir } from '@/lib/emails/siparisEki'
 
 /**
  * Admin korumalı gönderim testi: üç müşteri mailini de gerçek şablonlarıyla
@@ -32,37 +33,33 @@ export async function POST(request: Request) {
   const supabase = createServiceClient()
   const { data: products } = await supabase
     .from('products_display')
-    .select('slug, display_title, display_images')
+    .select('id, display_title')
     .limit(2)
-
-  const sampleProducts = (products ?? []).map((p: any) => ({
-    slug: p.slug,
-    display_title: p.display_title,
-    image: (p.display_images as string[] | null)?.[0] ?? null,
-  }))
 
   const order = {
     order_number: 'NBS-TEST-MAIL',
-    items: sampleProducts.map((p) => ({ name: p.display_title, price: 499.9, quantity: 1 })),
+    items: (products ?? []).map((p) => ({ productId: p.id, name: p.display_title, price: 499.9, quantity: 1 })),
     total: 999.8,
     shipping_cost: 0,
     shipping_address: { full_name: 'Test Alıcı', address: 'Test Adres 1', city: 'İstanbul' },
   }
+  const ek = await siparisEkiGetir(order)
 
-  const confirmation = orderConfirmationEmail(order)
-  const shipping = shippingNotificationEmail(order, 'TEST123456789')
-  const invite = reviewInviteEmail(order, sampleProducts)
+  const confirmation = orderConfirmationEmail(order, ek)
+  const shipping = shippingNotificationEmail(order, ek, { takipNo: 'TEST123456789' })
+  const invite = reviewInviteEmail(order, ek)
 
   // Faz 29: YÖNETİCİ bildirimleri de sınanabiliyor. İlk gerçek siparişte
   // bildirim gitmemişti ve bunu önceden yakalayacak bir kontrol yoktu.
   const yalnizYonetici = body?.kapsam === 'yonetici'
-  const yeniSiparis = adminNewOrderEmail(order)
+  const yeniSiparis = adminNewOrderEmail(order, ek)
   const iadeTalebi = adminOrderRequestEmail(order, 'return', 'Test iade gerekçesi')
   const yeniYorum = adminNewReviewEmail({
-    urun: sampleProducts[0]?.display_title ?? 'Örnek ürün',
+    urun: products?.[0]?.display_title ?? 'Örnek ürün',
     puan: 5,
     govde: 'Test yorum metni.',
     yazar: 'Test Müşteri',
+    dogrulandi: true,
   })
 
   const results: Record<string, unknown> = {

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { sabitZamanEsit } from '@/lib/admin/requireAdmin'
 import { panelCerezDegeri } from '@/lib/admin/panelOturumu'
+import { OLCUM_KAPALI, OLCUM_TERCIH_COOKIE, OLCUM_TERCIH_MAX_AGE } from '@/lib/analytics/kendiTrafik'
 import { cokFazlaIstek, hizSiniri, istekKimligi } from '@/lib/guvenlik/hizSiniri'
 
 /**
@@ -52,6 +53,13 @@ export async function POST(request: Request) {
     sameSite: 'lax',
     path: '/',
     ...(hatirla ? { maxAge: 60 * 60 * 24 * 30 } : {}),
+  })
+  // Panele girilen tarayıcı oturum bittikten sonra da ziyaretçi sayılmaz.
+  response.cookies.set(OLCUM_TERCIH_COOKIE, OLCUM_KAPALI, {
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    path: '/',
+    maxAge: OLCUM_TERCIH_MAX_AGE,
   })
   return response
 }

@@ -3,19 +3,46 @@ import { createServiceClient } from '@/lib/supabase/service'
 import { isAdminRequest } from '@/lib/admin/requireAdmin'
 import { executeAdminOrderCancellation } from '@/lib/admin/executeOrderCancellation'
 import { executeAdminOrderRefund } from '@/lib/admin/executeOrderRefund'
-import {
-  orderCancelledEmail,
-  iadeTalimatiEmail,
-  iadeTamamlandiEmail,
-} from '@/lib/emails/templates'
+import { iadeTalimatiEmail, iadeTamamlandiEmail } from '@/lib/emails/templates'
+import { siparisEkiGetir } from '@/lib/emails/siparisEki'
+import { iptalPostasiGonder } from '@/lib/emails/siparisPostasi'
+import { havaleMi, type SiparisSatiri } from '@/lib/orders/siparisTipi'
 import { adimKaydet, paraIadesineHazirMi, sonGonderimGunu } from '@/lib/iade/akis'
-import { GERI_GONDERME_GUN, GERI_ODEME_GUN } from '@/lib/legal/sozlesme'
+import { stokSonucu } from '@/lib/iade/stok'
+import { GERI_GONDERME_GUN } from '@/lib/legal/sozlesme'
 import { getSiteContent } from '@/lib/supabase/content'
 import { firmaBul } from '@/lib/shipping/firmalar'
 import { kunyeGetir } from '@/lib/legal/veriSorumlusu'
 import { kritikUyari } from '@/lib/izleme/uyari'
-import { musteriMailiGonder } from '@/lib/emails/musteriMaili'
+import { musteriMailiGonder, type MusteriMailSonucu } from '@/lib/emails/musteriMaili'
 import { isLikelyUuid } from '@/lib/admin/isUuid'
+
+/** Müşteriye "paranız geri gönderildi" postası; gönderilemezse işlem geçerli kalır. */
+async function iadeTamamlandiGonder(
+  order: SiparisSatiri,
+  tutar: number | null
+): Promise<MusteriMailSonucu | null> {
+  try {
+    return await musteriMailiGonder({
+      eposta: order.guest_email,
+      orderNumber: order.order_number,
+      ...iadeTamamlandiEmail({
+        orderNumber: order.order_number,
+        tutar,
+        yontem: havaleMi(order) ? 'havale' : 'kart',
+      }),
+      label: 'Return completed',
+    })
+  } catch (e) {
+    console.error('[admin-order-requests] iade tamamlandı maili gönderilemedi', e)
+    return null
+  }
+}
+
+const mailIzi = (m: MusteriMailSonucu | null) => ({
+  mailId: m?.gonderildi ? m.id : null,
+  mailNotu: m && !m.gonderildi ? m.sebep : null,
+})
 
 export async function PATCH(
   request: Request,
@@ -106,11 +133,12 @@ export async function PATCH(
 
   // ── PARA SİSTEM DIŞINDA İADE EDİLDİ ───────────────────────────────────
   // Para ödeme kuruluşunun panelinden ya da bankadan elle iade edildiyse
-  // "Parayı iade et" kuruluşa İKİNCİ bir iade isteği gönderir ve müşteriye
-  // "iadeniz tamamlandı" maili atardı. Bu eylem yalnız kaydı kapatır:
-  // kuruluşa istek gitmez, müşteriye mail gitmez; stok yalnız yönetici
-  // isterse geri eklenir (ürün satılamaz durumda ya da stoka elle eklenmiş
-  // olabilir).
+  // "Parayı iade et" kuruluşa İKİNCİ bir iade isteği gönderirdi. Bu eylem
+  // yalnız kaydı kapatır: kuruluşa istek gitmez; stok yalnız yönetici isterse
+  // geri eklenir (ürün satılamaz durumda ya da stoka elle eklenmiş olabilir).
+  // HAVALEDE iadenin tek yolu budur: para bankadan gönderilip işaretlenince
+  // müşteriye "İadeniz gönderildi" yazılır (22 Ara 2026). Kartta posta gitmez:
+  // orada bu düğme, kuruluşun panelinden daha önce yapılmış bir iadeyi kaydeder.
   if (action === 'refund_manual') {
     if (!paraIadesineHazirMi(row.status)) {
       return NextResponse.json(
@@ -141,16 +169,19 @@ export async function PATCH(
       .eq('status', 'inspecting')
       .select('id')
 
+    const { data: siparis } = await service.from('orders').select('*').eq('id', row.order_id).maybeSingle()
+    const havale = Boolean(siparis && havaleMi(siparis as SiparisSatiri))
+    const mail = havale ? await iadeTamamlandiGonder(siparis as SiparisSatiri, sonuc.tutar) : null
+
     await adimKaydet(service, row.order_id, 'iade_edildi', {
-      not: `para sistem dışında elle iade edildi — kuruluşa istek ve müşteriye mail gitmedi; ${
-        sonuc.stokEklendi ? 'ürünler stoka geri eklendi' : 'stok değişmedi'
-      }`,
+      ...mailIzi(mail),
+      not: `${havale ? 'tutar müşterinin hesabına bankadan gönderildi' : 'para sistem dışında elle iade edildi — kuruluşa istek ve müşteriye mail gitmedi'}; ${stokSonucu(sonuc)}`,
     })
 
     return NextResponse.json({
       success: true,
       durum: upd?.length ? 'approved' : row.status,
-      iade: { iadeEdildi: false, elle: true, stokEklendi: sonuc.stokEklendi },
+      iade: { iadeEdildi: false, elle: true, stok: stokSonucu(sonuc) },
     })
   }
 
@@ -170,20 +201,18 @@ export async function PATCH(
       )
     }
 
-    const refundResult = await executeAdminOrderRefund(service, row.order_id)
+    const refundResult = await executeAdminOrderRefund(service, row.order_id, { stokIade: body.stokIade !== false })
     if (!refundResult.ok) {
-      console.error('[admin-order-requests] kart iadesi başarısız', {
-        requestId,
-        orderId: row.order_id,
-        error: refundResult.error,
-      })
-      // Sessiz kalmaz: para müşteriye gitmedi, birinin haberi olmalı.
-      await kritikUyari({
-        tip: 'odeme_baslatma',
-        baslik: 'Kart iadesi başarısız',
-        mesaj: refundResult.error ?? 'bilinmeyen hata',
-        detay: { talep_id: requestId, siparis_id: row.order_id },
-      })
+      // Sessiz kalmaz: para müşteriye gitmedi, birinin haberi olmalı. (Kart
+      // tahsilatı olmayan siparişte arıza yok; ne yapılacağını ekran söyler.)
+      if (refundResult.code !== 'KART_TAHSILATI_YOK') {
+        await kritikUyari({
+          tip: 'odeme_baslatma',
+          baslik: 'Kart iadesi başarısız',
+          mesaj: refundResult.error ?? 'bilinmeyen hata',
+          detay: { talep_id: requestId, siparis_id: row.order_id },
+        })
+      }
       return NextResponse.json(
         { success: false, error: refundResult.error, ...(refundResult.code ? { code: refundResult.code } : {}) },
         { status: refundResult.status }
@@ -197,41 +226,18 @@ export async function PATCH(
       .eq('status', 'inspecting')
       .select('id')
 
-    let mailSonucu: unknown = null
-    try {
-      const { data: order } = await service
-        .from('orders')
-        .select('order_number, guest_email, total')
-        .eq('id', row.order_id)
-        .maybeSingle()
-      if (order) {
-        const mail = iadeTamamlandiEmail({
-          orderNumber: order.order_number,
-          tutar: refundResult.tutar ?? order.total ?? null,
-          geriOdemeGun: GERI_ODEME_GUN,
-        })
-        mailSonucu = await musteriMailiGonder({
-          eposta: order.guest_email,
-          orderNumber: order.order_number,
-          subject: mail.subject,
-          html: mail.html,
-          label: 'Return completed',
-        })
-      }
-    } catch (mailErr) {
-      console.error('[admin-order-requests] iade tamamlandı maili gönderilemedi', mailErr)
-    }
+    const { data: order } = await service.from('orders').select('*').eq('id', row.order_id).maybeSingle()
+    const mailSonucu = order ? await iadeTamamlandiGonder(order as SiparisSatiri, refundResult.tutar) : null
 
     await adimKaydet(service, row.order_id, 'iade_edildi', {
-      mailId: (mailSonucu as any)?.id ?? null,
-      mailNotu: (mailSonucu as any)?.sebep ?? null,
-      not: refundResult.iadeEdildi ? 'kart iadesi yapıldı' : 'kart ödemesi yok (havale ise para bankadan elle iade edilir), yalnız durum güncellendi',
+      ...mailIzi(mailSonucu),
+      not: `kart iadesi yapıldı; ${stokSonucu(refundResult)}`,
     })
 
     return NextResponse.json({
       success: true,
       durum: upd?.length ? 'approved' : row.status,
-      iade: { iadeEdildi: refundResult.iadeEdildi, tutar: refundResult.tutar },
+      iade: { iadeEdildi: refundResult.iadeEdildi, tutar: refundResult.tutar, stok: stokSonucu(refundResult) },
       mail: mailSonucu,
     })
   }
@@ -271,6 +277,21 @@ export async function PATCH(
   }
 
   if (row.request_type === 'cancel') {
+    // Müşteri paket yola çıkmadan istemiş, onay sonra verilmiş olabilir: para döner,
+    // paket de müşteriye giderdi. Gerçekten yola çıkmadıysa sipariş kendi sayfasından
+    // iptal edilir; uyarı orada yazıyor (22 Ara 2026).
+    const { data: siparis } = await service.from('orders').select('status').eq('id', row.order_id).maybeSingle()
+    if (['shipped', 'delivered'].includes(String(siparis?.status))) {
+      return NextResponse.json(
+        {
+          success: false,
+          code: 'KARGODA',
+          error:
+            'Sipariş kargoya verilmiş; iptal talebi artık onaylanamaz. Paket müşteriye ulaşınca iade talebiyle ilerleyin. Paket gerçekte yola çıkmadıysa siparişi kendi sayfasından iptal edin.',
+        },
+        { status: 409 }
+      )
+    }
     const cancelResult = await executeAdminOrderCancellation(service, row.order_id)
     if (!cancelResult.ok) {
       console.error('[admin-order-requests] cancel approve: executeAdminOrderCancellation failed', {
@@ -357,19 +378,17 @@ export async function PATCH(
       )
     }
 
-    let kodMaili: unknown = null
+    let kodMaili: MusteriMailSonucu | null = null
     try {
-      const [{ data: order }, kunye] = await Promise.all([
-        service
-          .from('orders')
-          .select('order_number, guest_email')
-          .eq('id', row.order_id)
-          .maybeSingle(),
+      const [{ data }, kunye] = await Promise.all([
+        service.from('orders').select('*').eq('id', row.order_id).maybeSingle(),
         kunyeGetir(),
       ])
+      const order = data as SiparisSatiri | null
       if (order) {
         const mail = iadeTalimatiEmail({
-          orderNumber: order.order_number,
+          order,
+          ek: await siparisEkiGetir(order),
           kargoFirmasi,
           iadeKodu: iadeKodu || null,
           // Süre, müşterinin TALEBİ oluşturduğu (cayma bildirimini yönelttiği)
@@ -390,9 +409,8 @@ export async function PATCH(
     }
 
     await adimKaydet(service, row.order_id, 'kod_gonderildi', {
-      mailId: (kodMaili as any)?.id ?? null,
-      mailNotu: (kodMaili as any)?.sebep ?? null,
-      not: `${kargoFirmasi} · ${iadeKodu}`,
+      ...mailIzi(kodMaili),
+      not: [kargoFirmasi, iadeKodu || 'kodsuz, karşı ödemeli'].join(' · '),
     })
 
     return NextResponse.json({
@@ -442,30 +460,12 @@ export async function PATCH(
 
   // Müşteriye bilgilendirme: iptal/iade akışında hiç mail gitmiyordu, müşteri
   // parasının iade edildiğini yalnız ekranda görüyordu (Faz 15).
-  let mailSonucu: unknown = null
-  try {
-    const { data: order } = await service
-      .from('orders')
-      .select('order_number, guest_email, total, payment_refunded_at, iyzico_payment_id, metadata')
-      .eq('id', row.order_id)
-      .maybeSingle()
-    if (order) {
-      // Para gerçekten iade edildi mi: iptal akışı damgayı siparişe yazıyor.
-      const { subject, html } = orderCancelledEmail(order as any, Boolean(order.payment_refunded_at))
-      // Alıcı ve sipariş numarası güvenlik ağından geçer: boş alıcı, yönetici
-      // adresi ve test siparişleri müşteri maili üretmez.
-      mailSonucu = await musteriMailiGonder({
-        eposta: order.guest_email,
-        orderNumber: order.order_number,
-        subject,
-        html,
-        label: row.request_type === 'return' ? 'Return approved' : 'Cancel approved',
-      })
-    }
-  } catch (mailErr) {
+  // Panelden doğrudan iptalle aynı kapı: damgalı, iki kez gitmez.
+  const mailSonucu = await iptalPostasiGonder(row.order_id).catch((mailErr) => {
     // Mail gönderilemezse işlem geçerli kalır; yalnız loglanır.
     console.error('[admin-order-requests] bilgilendirme maili gönderilemedi', mailErr)
-  }
+    return null
+  })
 
   // Mail sonucu yanıtta da döner: gönderim gerçekten yapıldı mı, yapılmadıysa
   // hangi kural engelledi — panelden ve testten log okumadan görülebilsin.

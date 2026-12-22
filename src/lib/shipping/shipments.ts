@@ -152,9 +152,8 @@ export async function gonderiGuncelle(
 }
 
 /**
- * Eski akışın bozulmaması için orders.tracking_number'ı gönderiyle senkron
- * tutar. Sipariş durumu ve mail tetikleri BURADA çalışmaz — onlar mevcut
- * /api/admin/orders/[id] ucunda kalır.
+ * orders.tracking_number'ı gönderiyle senkron tutar. Sipariş durumu ve mail
+ * tetikleri BURADA çalışmaz (lib/orders/otomatikDurum).
  */
 export async function siparisTakipNoSenkronla(orderId: string, takipKodu: string): Promise<void> {
   const supabase = createServiceClient()

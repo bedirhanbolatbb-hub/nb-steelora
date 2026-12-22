@@ -1,3 +1,7 @@
+// Göreli yol şart: bu dosyayı next.config.ts de okur, orada '@/' çözülmez.
+import { ACILIS_BEKCISI_OZETI } from '../izleme/acilisBekcisi'
+import { ERKEN_DOKUNUS_OZETI } from '../ui/erkenDokunus'
+
 /**
  * Güvenlik başlıklarının TEK KAYNAĞI (Faz 27).
  *
@@ -76,12 +80,8 @@ export const GIZLI_YOL_BASLIKLARI = [
  *  - style-src 'unsafe-inline': React sunucuda `style="..."` niteliği basıyor
  *    (34 yerde). Nitelik stilleri için ayrı bir nonce mekanizması yok.
  *  - frame-src/frame-ancestors 'none': sitede gömülü içerik yok.
- *  - form-action 'self': formlarımızın hepsi kendi uçlarımıza gider.
- *
- * `/api/3ds-redirect` bu politikanın DIŞINDADIR: proxy `/api` yollarını
- * eşleştirmez. Orası iyzico'nun ürettiği banka formunu basar; inline script
- * ve bankaya form gönderimi gerektirir, katı politika ödemeyi kırardı.
- * O uç kendi imza doğrulamasıyla korunur (lib/iyzico/redirectImza.ts).
+ *  - form-action 'self': formlarımızın hepsi kendi uçlarımıza gider. Kart
+ *    ödemesi Tosla'nın sayfasına adresle gidilir, form gönderilmez.
  */
 /**
  * Sentry olaylarının gideceği kaynak — DSN'den TÜRETİLİR, elle yazılmaz.
@@ -140,9 +140,12 @@ function cspKur(scriptKaynaklari: string, gelistirme: boolean, google = false): 
   return kurallar.join('; ')
 }
 
-/** Nonce'lu sıkı politika — panel, hesabım, ödeme, sipariş, giriş yolları (src/proxy.ts). */
+/**
+ * Nonce'lu sıkı politika — panel, hesabım, ödeme, sipariş, giriş yolları (src/proxy.ts).
+ * Özetler kök yerleşimdeki iki satır içi betiğindir: metinleri sabit, nonce taşımazlar.
+ */
 export function cspUret(nonce: string, gelistirme: boolean): string {
-  return cspKur(`'self' 'nonce-${nonce}' 'strict-dynamic'`, gelistirme, true)
+  return cspKur(`'self' 'nonce-${nonce}' '${ACILIS_BEKCISI_OZETI}' '${ERKEN_DOKUNUS_OZETI}' 'strict-dynamic'`, gelistirme, true)
 }
 
 /**

@@ -1,27 +1,57 @@
+import { cache } from 'react'
 import Image from 'next/image'
-import { isRemoteMedia } from '@/lib/images'
+import { gorselBoyutu, isRemoteMedia } from '@/lib/images'
 import Link from 'next/link'
 import { dugmeSinifi } from '@/components/ui/Button'
 import { notFound } from 'next/navigation'
 import { createServiceClient } from '@/lib/supabase/service'
 import type { Metadata } from 'next'
+import BolumBasligi from '@/components/home/BolumBasligi'
 import JsonLd from '@/components/seo/JsonLd'
-import { articleJsonLd, breadcrumbJsonLd, sayfaUstVerisi } from '@/lib/seo'
+import KirintiYolu from '@/components/seo/KirintiYolu'
+import { yaziTarihi } from '@/lib/blog/tarih'
+import { articleJsonLd, sayfaUstVerisi } from '@/lib/seo'
 import ProductGrid from '@/components/store/ProductGrid'
-import { yaziKategorisi, railUrunleri } from '@/lib/blog/kategori'
+import {
+  digerYazilar,
+  elleSecilenler,
+  icerigiBol,
+  konudakiYeri,
+  konununUrunleri,
+  okumaSuresi,
+  rehberKatalogu,
+  yaziKonusu,
+} from '@/lib/blog/kategori'
 
-/**
- * Yazı sayfaları önbellekten verilir (1 saat; panel kaydı hemen tazeler —
- * lib/cache/vitrin). 14 Kas 2026: ölçüm tarayıcıya taşındı (SayfaGoruntuleme)
- * ve vitrin nonce'suz sabit güvenlik politikasında; önceki "istek anında
- * render" gerekçesi kalmadı.
- */
 // En fazla 24 saat; panelden blog kaydı önbelleği hemen tazeler (lib/cache/vitrin).
 export const revalidate = 86400
 
+/**
+ * Yayındaki yazılar derlemede üretilir (22 Ara 2026): her yayından sonra ilk
+ * okur sayfanın kurulmasını bekliyor, iş ücretsiz planın sunucu süresinden
+ * düşüyordu. Yeni yazı ilk açılışta üretilir.
+ */
 export async function generateStaticParams() {
-  return []
+  const { data, error } = await createServiceClient().from('blog_posts').select('slug').eq('published', true)
+  if (error) throw new Error(`Rehber listesi okunamadı: ${error.message}`)
+  return data.map((y) => ({ slug: String(y.slug) }))
 }
+
+/**
+ * Yayındaki yazı; yoksa null. Okuma hatası "yazı yok" sayılmaz (22 Ara 2026):
+ * 404 olarak 24 saat önbellekte kalıyordu. Hata fırlatılınca Next son sağlam
+ * sayfayı sunmayı sürdürür. `cache`: üst veri ile sayfa aynı sorguyu paylaşır.
+ */
+const yaziGetir = cache(async (slug: string) => {
+  const { data, error } = await createServiceClient()
+    .from('blog_posts')
+    .select('*')
+    .eq('slug', slug)
+    .eq('published', true)
+    .maybeSingle()
+  if (error) throw new Error(`Rehber okunamadı (${slug}): ${error.message}`)
+  return data
+})
 
 export async function generateMetadata({
   params,
@@ -29,12 +59,7 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>
 }): Promise<Metadata> {
   const { slug } = await params
-  const supabase = createServiceClient()
-  const { data } = await supabase
-    .from('blog_posts')
-    .select('meta_title, meta_description, title, excerpt, cover_image')
-    .eq('slug', slug)
-    .single()
+  const data = await yaziGetir(slug)
   if (!data) return {}
   // Yazının KENDİ kapağı paylaşım kartına girer; yoksa marka kartı basılır.
   // Önceden yazı sayfaları paylaşım bilgisi hiç tanımlamıyordu ve kökün ana
@@ -55,30 +80,32 @@ export default async function BlogPostPage({
   params: Promise<{ slug: string }>
 }) {
   const { slug } = await params
-  const supabase = createServiceClient()
-
-  const { data: post } = await supabase
-    .from('blog_posts')
-    .select('*')
-    .eq('slug', slug)
-    .eq('published', true)
-    .single()
-
+  const post = await yaziGetir(slug)
   if (!post) notFound()
 
-  const { data: related } = await supabase
-    .from('blog_posts')
-    .select('id, title, slug, excerpt, cover_image, published_at, read_time')
-    .eq('published', true)
-    .neq('slug', slug)
-    .order('published_at', { ascending: false })
-    .limit(3)
-
-  // Arama trafiğini ürüne çeviren bağ: yazının konusuna en yakın kategoriden
-  // üç ürün. Eşleşme çıkmazsa çok satanlarla doldurulur (bkz. lib/blog/kategori).
-  const konu = yaziKategorisi(`${post.title} ${post.excerpt ?? ''} ${post.content ?? ''}`)
-  const railUrunler = await railUrunleri(konu?.kategori ?? null, 3)
-  const kesfetYolu = konu ? `/urunler?kategori=${encodeURIComponent(konu.kategori)}` : '/urunler'
+  // Arama trafiğini ürüne çeviren bağ: yazının konusuna uyan ürünler — ikisi
+  // ilk bölümün sonunda, kalanı yazının altında (kurallar: lib/blog/kategori).
+  const konu = yaziKonusu(post.title)
+  const [{ data }, katalog] = await Promise.all([
+    createServiceClient()
+      .from('blog_posts')
+      .select('id, title, slug, cover_image')
+      .eq('published', true)
+      .order('published_at', { ascending: false }),
+    rehberKatalogu(),
+  ])
+  const yazilar = data ?? []
+  const related = digerYazilar(yazilar, slug, 3)
+  const { icerik, kodlar } = elleSecilenler(post.content ?? '')
+  const urunler = konununUrunleri(katalog, konu, 6, { sira: konudakiYeri(yazilar, slug), kodlar })
+  const [ilkBolum, devami] = icerigiBol(icerik)
+  const yaziIcinde = devami ? urunler.slice(0, 2) : []
+  const yaziAltinda = urunler.slice(yaziIcinde.length, yaziIcinde.length + 4)
+  // Elle seçilen ürün kaplama pirinç olabilir (kaplama rehberleri): "316L çelik
+  // takılar" başlığının altında dört pirinç ürün duruyordu (22 Ara 2026).
+  const karisik =
+    konu.celik && !konu.tur && [...yaziIcinde, ...yaziAltinda].some((u) => u.material_type !== 'stainless_steel')
+  const kutuBasligi = karisik ? 'Bu yazıyla ilgili ürünler' : konu.baslik
 
   return (
     <>
@@ -93,19 +120,13 @@ export default async function BlogPostPage({
           updatedAt: post.updated_at || null,
         })}
       />
-      <JsonLd
-        data={breadcrumbJsonLd([
-          { name: 'Ana Sayfa', path: '/' },
-          { name: 'Blog', path: '/blog' },
-          { name: post.title, path: `/blog/${slug}` },
-        ])}
-      />
-      <main>
+      <div>
         {post.cover_image && (
           <div className="max-w-4xl mx-auto px-4 lg:px-8 pt-8">
             <div className="relative aspect-[16/9] sm:aspect-[2/1] w-full overflow-hidden rounded-[4px] bg-surface-muted">
               <Image
-                src={post.cover_image}
+                // Özgün dosya 1200×1800 (180 KB); telefonda bu boy yeter.
+                src={gorselBoyutu(post.cover_image, 828)}
                 unoptimized={isRemoteMedia(post.cover_image)}
                 alt={post.title}
                 fill
@@ -119,33 +140,21 @@ export default async function BlogPostPage({
         )}
 
         <div className="max-w-[68ch] mx-auto px-4 py-12">
-          {/* Breadcrumb */}
-          <nav className="flex items-center gap-1.5 text-[12px] font-body text-muted mb-8 flex-wrap">
-            <Link prefetch={false} href="/" className="hover:text-accent-deep transition-colors">
-              Ana Sayfa
-            </Link>
-            <span>/</span>
-            <Link prefetch={false} href="/blog" className="hover:text-accent-deep transition-colors">
-              Blog
-            </Link>
-            <span>/</span>
-            <span className="text-ink truncate max-w-[200px]">{post.title}</span>
-          </nav>
+          <KirintiYolu
+            className="mb-8"
+            adimlar={[
+              { ad: 'Ana Sayfa', path: '/' },
+              { ad: 'Takı Rehberi', path: '/blog' },
+              { ad: post.title, path: `/blog/${slug}` },
+            ]}
+          />
 
           {/* Header */}
           <div className="mb-10">
             <div className="flex items-center gap-2 mb-4 flex-wrap text-[12px] font-body text-muted uppercase tracking-[0.06em]">
-              {post.published_at && (
-                <span>
-                  {new Date(post.published_at).toLocaleDateString('tr-TR', {
-                    day: 'numeric',
-                    month: 'long',
-                    year: 'numeric',
-                  })}
-                </span>
-              )}
+              <time dateTime={yaziTarihi(post)?.gun}>{yaziTarihi(post)?.metin}</time>
               <span className="text-line">·</span>
-              <span>{post.read_time} dk okuma</span>
+              <span>{okumaSuresi(post.content)} dk okuma</span>
             </div>
             <h1 className="font-heading text-[36px] sm:text-[46px] font-medium text-ink leading-[1.1]">
               {post.title}
@@ -158,59 +167,52 @@ export default async function BlogPostPage({
           </div>
 
           {/* Content */}
-          <div
-            className="prose-blog"
-            dangerouslySetInnerHTML={{ __html: post.content }}
-          />
+          <div className="prose-blog" dangerouslySetInnerHTML={{ __html: ilkBolum }} />
 
-          {/* Yazı sonu — vitrine dönüş (yazının konusuna göre süzülmüş) */}
-          <div className="mt-12 pt-8 border-t border-line text-center">
-            <p className="text-[12px] font-body text-ink-soft mb-4">
-              Okuduklarını takıya dönüştür.
-            </p>
-            <Link
-              prefetch={false}
-              href={kesfetYolu}
-              className={dugmeSinifi('primary', 'md')}
-            >
-              {konu ? `${konu.etiket} Koleksiyonunu Keşfet` : 'Koleksiyonu Keşfet'}
-            </Link>
-          </div>
-        </div>
-
-        {/* Ürün rail'i — mevcut kart bileşeniyle, vitrindekiyle aynı dil */}
-        {railUrunler.length > 0 && (
-          <section className="border-t border-line py-14">
-            <div className="max-w-7xl mx-auto px-4 lg:px-8">
-              <div className="mb-8 flex flex-wrap items-end justify-between gap-3" data-reveal>
-                <div>
-                  <p className="eyebrow">Bu yazıdan ilham</p>
-                  <h2 className="font-heading text-[28px] lg:text-[32px] font-medium text-ink mt-2">
-                    {konu ? `${konu.etiket} Önerileri` : 'Çok Satanlar'}
-                  </h2>
-                </div>
+          {yaziIcinde.length > 0 && (
+            <aside aria-label={kutuBasligi} className="my-8 border-y border-line py-6">
+              <div className="mb-3 flex items-center justify-between gap-4">
+                <p className="font-heading text-[18px] font-medium text-ink">{kutuBasligi}</p>
                 <Link
                   prefetch={false}
-                  href={kesfetYolu}
-                  className="text-[12px] uppercase tracking-[0.1em] font-body font-semibold text-accent-deep hover:text-ink transition-colors"
+                  href={konu.adres}
+                  className="-my-2.5 flex min-h-[44px] shrink-0 items-center whitespace-nowrap font-body text-[14px] text-ink underline decoration-accent underline-offset-4 transition-colors hover:text-accent-deep"
                 >
-                  Tümünü gör
+                  {karisik ? konu.dugme : 'Tümünü görün'}
                 </Link>
               </div>
-              <ProductGrid products={railUrunler} columns={3} />
+              <div className="sm:max-w-md">
+                <ProductGrid products={yaziIcinde} columns={2} priority={false} />
+              </div>
+            </aside>
+          )}
+
+          {devami && <div className="prose-blog" dangerouslySetInnerHTML={{ __html: devami }} />}
+        </div>
+
+        {/* Yazı sonu — konusuna uyan ürünler ve tam listesi */}
+        <section className="border-t border-line py-12 lg:py-14">
+          <div className="mx-auto max-w-[1400px] px-4 lg:px-8">
+            {yaziAltinda.length > 0 && (
+              <>
+                <BolumBasligi baslik={kutuBasligi} />
+                <ProductGrid products={yaziAltinda} priority={false} />
+              </>
+            )}
+            <div className="mt-8 text-center">
+              <Link prefetch={false} href={konu.adres} className={dugmeSinifi('primary', 'md')}>
+                {konu.dugme}
+              </Link>
             </div>
-          </section>
-        )}
+          </div>
+        </section>
 
         {/* Related posts */}
-        {related && related.length > 0 && (
+        {related.length > 0 && (
           <section className="bg-surface-muted border-t border-line py-14">
             <div className="max-w-7xl mx-auto px-4 lg:px-8">
               <div className="mb-8" data-reveal>
-                <p className="eyebrow">Devamı</p>
-                <h2 className="font-heading text-[28px] lg:text-[32px] font-medium text-ink mt-2">
-                  Diğer Yazılar
-                </h2>
+                <h2 className="font-heading text-[24px] font-medium text-ink lg:text-[32px]">Diğer yazılar</h2>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-5 lg:gap-6">
                 {related.map((p, i) => (
@@ -225,7 +227,7 @@ export default async function BlogPostPage({
                     <div className="relative aspect-[3/2] bg-surface-muted overflow-hidden">
                       {p.cover_image ? (
                         <Image
-                          src={p.cover_image}
+                          src={gorselBoyutu(p.cover_image, 828)}
                           unoptimized={isRemoteMedia(p.cover_image)}
                           alt={p.title}
                           fill
@@ -234,7 +236,7 @@ export default async function BlogPostPage({
                         />
                       ) : (
                         <div className="w-full h-full flex items-center justify-center">
-                          <span className="font-heading text-[30px] text-line">NB</span>
+                          <span className="font-heading text-[30px] text-muted">NB</span>
                         </div>
                       )}
                     </div>
@@ -242,9 +244,6 @@ export default async function BlogPostPage({
                       <h3 className="font-heading text-[17px] font-semibold text-ink group-hover:text-accent-deep transition-colors leading-snug">
                         {p.title}
                       </h3>
-                      <span className="text-[12px] font-body text-muted uppercase tracking-[0.06em] mt-1.5 block">
-                        {p.read_time} dk okuma
-                      </span>
                     </div>
                   </Link>
                 ))}
@@ -252,7 +251,7 @@ export default async function BlogPostPage({
             </div>
           </section>
         )}
-      </main>
+      </div>
     </>
   )
 }

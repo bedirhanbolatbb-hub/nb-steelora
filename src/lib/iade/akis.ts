@@ -98,3 +98,30 @@ export function sonGonderimGunu(bildirimTarihi: string | Date, gun: number): Dat
   d.setDate(d.getDate() + gun)
   return d
 }
+
+export type TalepTipi = 'cancel' | 'return'
+
+/** Sonuçlanmamış talep; bunlardan biri varken yenisi açılamaz. */
+export const ACIK_TALEP_DURUMLARI = ['pending', 'cargo_pending', 'cargo_sent', 'inspecting']
+
+/**
+ * Talebin müşteriye söylenen hâli — Hesabım ve kargo takip (22 Ara 2026).
+ * Ekran yalnız "bekliyor"u biliyordu; kod gönderilmiş talepte müşteriye
+ * "cargo_sent" yazıyordu.
+ */
+export function talepEtiketi(tip: string, durum: string): string {
+  // Ret postası yok; "Sonuçlandı" iptalin kabul edildiğini sandırıyordu (22 Ara 2026).
+  if (durum === 'rejected') return 'Onaylanmadı. Ayrıntı için bize yazın.'
+  if (tip === 'cancel') return durum === 'approved' ? 'Onaylandı, siparişiniz iptal edildi' : 'Talebiniz alındı'
+  switch (durum) {
+    case 'cargo_pending':
+    case 'cargo_sent':
+      return 'Onaylandı, kargo bilgisi gönderildi'
+    case 'inspecting':
+      return 'Ürün bize ulaştı'
+    case 'approved':
+      return 'Ödemeniz iade edildi'
+    default:
+      return 'Talebiniz alındı'
+  }
+}

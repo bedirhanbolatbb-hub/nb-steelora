@@ -18,11 +18,12 @@ export type YazimSatiri = {
 }
 
 const MOD_ACIKLAMA: Record<string, string> = {
-  off: 'Kapalı — Trendyol’a hiç yazılmıyor, yalnız kendi stoğumuz güncelleniyor.',
-  shadow: 'Gölge mod — ne yazılacağı hesaplanıp kaydediliyor, Trendyol’a gönderilmiyor.',
-  whitelist: 'Beyaz liste — yalnız seçili barkodlara yazılıyor.',
-  on: 'Açık — tüm katalog için Trendyol’a yazılıyor.',
+  off: 'Trendyol’a hiç yazılmıyor, yalnız kendi stoğumuz güncelleniyor.',
+  shadow: 'ne yazılacağı hesaplanıp kaydediliyor, Trendyol’a gönderilmiyor.',
+  whitelist: 'yalnız seçili barkodlara yazılıyor.',
+  on: 'tüm katalog için Trendyol’a yazılıyor.',
 }
+const MOD_ADI: Record<string, string> = { off: 'Kapalı', shadow: 'Deneme', whitelist: 'Seçili ürünler', on: 'Açık' }
 
 export default function StokSenkronClient({
   mod,
@@ -58,10 +59,9 @@ export default function StokSenkronClient({
       </PSayfaNotu>
       <PCard title="Trendyol stok yazımı">
         <p className="mb-3 text-[12px] leading-relaxed text-[var(--p-muted)]">
-          Kademe: <strong className="text-[var(--p-ink)]">{mod}</strong> — {MOD_ACIKLAMA[mod] ?? ''}
-          {' '}Yazılacak değer her seferinde <strong>Trendyol’daki canlı stok</strong> okunup üstüne
-          satılan/iade edilen adet uygulanarak bulunur; bizim bayat değerimiz mutlak olarak
-          yazılmaz.
+          Durum: <strong className="text-[var(--p-ink)]">{MOD_ADI[mod] ?? mod}</strong> — {MOD_ACIKLAMA[mod] ?? ''}
+          {' '}Her yazımda önce <strong>Trendyol’daki güncel stok</strong> okunur, satılan ya da iade
+          edilen adet ona uygulanır.
         </p>
 
         {tabloYok && (
@@ -92,10 +92,9 @@ export default function StokSenkronClient({
                   <th className="px-2 py-2 text-left">Zaman</th>
                   <th className="px-2 py-2 text-left">Barkod</th>
                   <th className="px-2 py-2 text-right">Önceki</th>
-                  <th className="px-2 py-2 text-right">Delta</th>
+                  <th className="px-2 py-2 text-right">Değişim</th>
                   <th className="px-2 py-2 text-right">Yazılan</th>
                   <th className="px-2 py-2 text-left">Durum</th>
-                  <th className="px-2 py-2 text-left">Batch</th>
                 </tr>
               </thead>
               <tbody>
@@ -117,12 +116,9 @@ export default function StokSenkronClient({
                       <td className="px-2 py-2 text-right tabular-nums">{k.yazilanDeger ?? '—'}</td>
                       <td className="px-2 py-2">
                         <span className={hatali ? 'text-[var(--p-danger)]' : ''}>
-                          {k.durum === 'GOLGE' ? 'gölge (yazılmadı)' : (k.durum ?? '—')}
+                          {k.durum === 'GOLGE' ? 'deneme (yazılmadı)' : (k.durum ?? '—')}
                         </span>
                         {k.hata && <span className="block text-[11px] text-[var(--p-danger)]">{k.hata}</span>}
-                      </td>
-                      <td className="px-2 py-2 text-[11px] text-[var(--p-muted)]">
-                        {k.batch ? k.batch.slice(0, 12) + '…' : '—'}
                       </td>
                     </tr>
                   )

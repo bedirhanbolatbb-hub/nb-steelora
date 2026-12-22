@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { usePathname } from 'next/navigation'
+import { useVitrinYolu } from '@/hooks/useVitrinYolu'
 import { WHATSAPP_URL } from '@/lib/contact'
 
 /**
@@ -23,7 +23,10 @@ import { WHATSAPP_URL } from '@/lib/contact'
  *     değiştirmek düzen kaymasıydı (ölçüldü: CLS 0.0070'in tamamı bu
  *     düğmeydi, çerez bandı açılınca 766 → 627'ye sıçrıyordu).
  *  3) Ödeme sayfasında hiç görünmez: ödeme akışının ortasında sohbete
- *     çağırmak dikkat dağıtıyor.
+ *     çağırmak dikkat dağıtıyor. 22 Ara 2026: sipariş sonu ve kargo takip
+ *     sayfalarında da görünmez; çerez bandı açıkken "Açıklama kopyala"
+ *     düğmesinin üstüne biniyor, kopyalamak isteyen WhatsApp'a gidiyordu.
+ *     O sayfalarda WhatsApp metin bağlantısı olarak durur.
  *
  * Faz 12: balon WhatsApp yeşilindeydi — fildişi/altın paletin içinde tek
  * yabancı renkti ve her ekranda göze o giriyordu. Marka mürekkebine alındı,
@@ -31,12 +34,13 @@ import { WHATSAPP_URL } from '@/lib/contact'
  * kaldırıldı; imza hareket dili yalnız basışta küçülme.
  */
 export default function FloatingWhatsApp() {
-  const yol = usePathname()
+  const yol = useVitrinYolu()
   // 24 Kas 2026 tasarım denetimi: balon telefonda okunan satırların sonuna
   // biniyordu (ana sayfa, yardım sayfaları). Aşağı kayarken — yani okurken —
-  // çekilir; yukarı kayınca ya da sayfanın başında geri gelir. Yalnız
-  // transform + opacity (globals.css); geniş ekranda bu durum yok sayılır.
-  const [cekildi, setCekildi] = useState(false)
+  // çekilir, yukarı kayınca geri gelir. 22 Ara 2026: sayfanın başında da
+  // çekilidir; ana sayfanın ilk ekranında iade güvencesinin üstüne biniyordu.
+  // Yalnız transform + opacity (globals.css); geniş ekranda yok sayılır.
+  const [cekildi, setCekildi] = useState(true)
   useEffect(() => {
     let son = window.scrollY
     let kare = 0
@@ -44,7 +48,7 @@ export default function FloatingWhatsApp() {
       kare = 0
       const y = window.scrollY
       if (Math.abs(y - son) < 8) return
-      setCekildi(y > son && y > 240)
+      setCekildi(y <= 240 || y > son)
       son = y
     }
     const dinle = () => {
@@ -56,13 +60,18 @@ export default function FloatingWhatsApp() {
       if (kare) cancelAnimationFrame(kare)
     }
   }, [])
-  if (yol?.startsWith('/odeme')) return null
+  // Sınıfla gizlenir, `return null` ile değil: ortak 404 belgesi ilk gelen adresle
+  // önbelleğe girer; HTML adrese göre değişirse öbür adreslerde React #418 verir.
+  const hicGosterme = /^\/(odeme|siparis-tamamlandi|kargo-takip)/.test(yol)
   // 24 Kas 2026 tasarım denetimi: telefonda balon liste sayfalarında sağ
   // sütundaki kartların "sepete ekle" düğmesinin, fiyatların ve iletişim
   // formunun ilk alanının üstüne biniyordu. Ürün sayfasındaki kural bu
   // sayfalara da genişledi; kanal kapanmıyor — menüde "WhatsApp'tan yazın"
   // satırı, ürün sayfasında düğme, alt bilgide bağlantı var. Masaüstü aynı.
-  const urunSayfasi = /^\/(urun\/|urunler|kategori\/|koleksiyon\/|arama|favorilerim|sepet|iletisim)/.test(yol ?? '')
+  // 22 Ara 2026: üyelik sayfaları da; balon "Giriş yap" düğmesini ve şifre
+  // alanını örtüyordu.
+  const telefondaGizli =
+    /^\/(urun\/|urunler|kategori\/|koleksiyon\/|arama|favorilerim|sepet|iletisim|giris|kayit|sifremi-unuttum|hesabim)/.test(yol)
 
   return (
     // whatsapp-fab: yapışkan satın alma çubuğu göründüğünde buton yukarı kayar
@@ -72,8 +81,8 @@ export default function FloatingWhatsApp() {
       target="_blank"
       rel="noopener noreferrer"
       data-cekildi={cekildi ? 'true' : undefined}
-      className={`whatsapp-fab fixed bottom-5 right-4 z-40 h-12 w-12 items-center justify-center rounded-full bg-ink text-bg shadow-lg transition-colors hover:bg-accent-deep hover:shadow-xl sm:bottom-6 sm:right-6 sm:flex sm:h-14 sm:w-14 ${
-        urunSayfasi ? 'hidden' : 'flex'
+      className={`whatsapp-fab fixed bottom-5 right-4 z-40 h-12 w-12 items-center justify-center rounded-full bg-ink text-bg shadow-lg transition-colors hover:bg-accent-deep hover:shadow-xl sm:bottom-6 sm:right-6 sm:h-14 sm:w-14 ${
+        hicGosterme ? 'hidden' : telefondaGizli ? 'hidden sm:flex' : 'flex'
       }`}
       aria-label="WhatsApp ile iletişim"
     >

@@ -1,6 +1,7 @@
 import { createServiceClient } from '@/lib/supabase/service'
-import { kaynakGrubu, KAYNAK_ADI, type KaynakGrubu } from './kaynak'
-import { sepetKaynagiMi, type SepetKaynagi } from './olayMeta'
+import { kaynakAdi, kaynakGrubu, KAYNAK_ADI, type KaynakGrubu } from './kaynak'
+import { kisiHunisi, type KisiHunisi } from './kisiHunisi'
+import { sepetKaynagiMi, yeniEklemeMi, type SepetKaynagi } from './olayMeta'
 import { makineleriBul } from './makine'
 
 /**
@@ -117,12 +118,19 @@ export function donemCoz(anahtar: string, ozelBas?: string, ozelBit?: string): D
   }
 }
 
-/** Bir önceki eşit uzunlukta dönem (değişim yüzdesi için). */
+/**
+ * Bir önceki eşit uzunlukta dönem (değişim yüzdesi için).
+ *
+ * TAM GÜN kadar geri gidilir (22 Ara 2026). Süre kadar gidildiğinde "Bugün
+ * 00.00–12.00" dünün 12.00–24.00'ı ile karşılaşıyor, trafik hiç değişmese de ok
+ * yanlış yönü gösteriyordu.
+ */
 export function oncekiDonem(d: Donem): Donem {
-  const uzunluk = d.bitis.getTime() - d.baslangic.getTime()
+  const gun = 86400000
+  const geri = Math.max(1, Math.ceil((d.bitis.getTime() - d.baslangic.getTime()) / gun)) * gun
   return {
-    baslangic: new Date(d.baslangic.getTime() - uzunluk),
-    bitis: new Date(d.baslangic.getTime()),
+    baslangic: new Date(d.baslangic.getTime() - geri),
+    bitis: new Date(d.bitis.getTime() - geri),
     etiket: 'önceki dönem',
   }
 }
@@ -153,6 +161,15 @@ type HamOlay = {
  */
 function tarayiciIsaretiMi(o: { event: string; meta: any }): boolean {
   return o.event === 'page_view' && Number(o.meta?.js) === 1
+}
+
+/**
+ * Satın alma satırının oturumu 'order:NBS-…' (lib/odeme/odemeSonrasi): bir
+ * ziyaret değil, siparişin kendisidir. Ziyaretçi sayılınca her sipariş panelde
+ * fazladan bir "masaüstü, doğrudan" ziyaretçi üretiyordu (22 Ara 2026).
+ */
+function siparisSatiriMi(o: { session_id: string }): boolean {
+  return o.session_id.startsWith('order:')
 }
 
 const KOLONLAR =
@@ -234,17 +251,17 @@ export type Metrikler = {
   sepeteEklemeOrani: number
   sepettenOdemeOrani: number
   /**
-   * Tek harekette ayrılan ziyaretçi oranı. Tek sayfa açıp çıkan biri ürünü
-   * görmemiş demektir; bu oranın yüksekliği giriş sayfasının ya da trafiğin
-   * niteliğinin sorunlu olduğunu söyler.
+   * Tek sayfa görüp ayrılan ziyaretçi oranı: ikinci sayfaya geçmemiş, arama,
+   * sepet ya da favori de kullanmamış olanlar. Yüksekliği giriş sayfasının ya
+   * da trafiğin niteliğinin sorunlu olduğunu söyler.
    */
-  tekHareketOrani: number
+  tekSayfaOrani: number
   /**
-   * JavaScript çalıştıran gerçek tarayıcıdan geldiği DOĞRULANMIŞ ziyaretçi.
-   * Sayfa görüntüleme sunucuda yazıldığı için robotlar da kayda giriyor;
-   * bu sayı onları dışarıda bırakır. Reklam engelleyici kullanan gerçek
-   * müşteriler de doğrulanamayabileceği için sayı ihtiyatlıdır: gerçek
-   * ziyaretçi bu sayı ile toplam arasındadır.
+   * Siteyi o gün YENİ AÇTIĞI doğrulanan ziyaretçi (TarayiciDogrula işareti,
+   * sekme başına bir kez). 14 Kas 2026'dan beri sayfa görüntüleme de tarayıcıda
+   * yazılıyor; toplamla aradaki fark artık robot değil, önceki günden ya da
+   * başka bir ağdan süren ziyarettir. Daha eski dönemlerde fark robotları da
+   * içerir (sayfa görüntüleme sunucuda yazılıyordu).
    */
   dogrulanmisZiyaretci: number
 }
@@ -253,39 +270,53 @@ export type Metrikler = {
 const AKTIFLIK_TAVANI_SN = 30 * 60
 
 /**
+ * Purchase olaylarına bağlı siparişlerin bugünkü hâli.
+ *
+ * `iptal`: ölçüm olayı satın alma anında yazılır; siparişin sonradan iptal ya
+ * da iade edilmesi olayı geri almaz, bu yüzden durum sipariş tablosundan okunur.
+ * `kalemler`, `uyeli`: satın alma satırı ürün ve üye taşımaz; panelin "Satış"
+ * sütunu ile "Üye siparişi" kartı bu yüzden hep 0'dı. İkisi de siparişin
+ * kendisinden okunur (22 Ara 2026).
+ */
+async function siparisleriOku(olaylar: HamOlay[]) {
+  const iptal = new Set<string>()
+  const uyeli = new Set<string>()
+  const kalemler = new Map<string, { productId: string; adet: number }[]>()
+  const kimlikler = [...new Set(olaylar.filter((o) => o.event === 'purchase' && o.order_id).map((o) => o.order_id as string))]
+  if (kimlikler.length > 0) {
+    try {
+      const { data } = await createServiceClient()
+        .from('orders')
+        .select('id, user_id, status, payment_refunded_at, items')
+        .in('id', kimlikler)
+      for (const o of data ?? []) {
+        if (o.status === 'cancelled' || o.status === 'refunded' || o.payment_refunded_at) iptal.add(o.id)
+        if (o.user_id) uyeli.add(o.id)
+        const satirlar = (Array.isArray(o.items) ? o.items : []) as { productId?: string; quantity?: number }[]
+        kalemler.set(
+          o.id,
+          satirlar
+            .filter((k) => k?.productId && k.productId !== 'KARGO')
+            .map((k) => ({ productId: String(k.productId), adet: Math.max(1, Number(k.quantity) || 1) }))
+        )
+      }
+    } catch {
+      // Durum okunamazsa ciro OLDUĞU GİBİ kalır; sessizce sıfırlamak daha kötü.
+    }
+  }
+  return { iptal, uyeli, kalemler }
+}
+
+/**
  * @param iptalEdilenSiparisler İptal/iade edilmiş sipariş kimlikleri. Ciro ve
  *   sipariş sayısı bunları saymaz — panel iptal edilmiş tek siparişi ciro diye
  *   gösteriyordu (₺664,86), oysa parası iade edilmişti.
  */
-/**
- * Purchase olaylarına bağlı siparişlerden İPTAL ya da İADE edilmiş olanların
- * kimlikleri. Ölçüm olayı satın alma anında yazılır; siparişin sonradan iptal
- * edilmesi olayı geri almaz, bu yüzden durum sipariş tablosundan okunur.
- */
-async function iptalEdilenSiparisKimlikleri(olaylar: HamOlay[]): Promise<Set<string>> {
-  const kimlikler = [...new Set(olaylar.filter((o) => o.event === 'purchase' && o.order_id).map((o) => o.order_id as string))]
-  if (kimlikler.length === 0) return new Set()
-  try {
-    const supabase = createServiceClient()
-    const { data } = await supabase
-      .from('orders')
-      .select('id, status, payment_refunded_at')
-      .in('id', kimlikler)
-    return new Set(
-      (data ?? [])
-        .filter((o: any) => o.status === 'cancelled' || o.status === 'refunded' || o.payment_refunded_at)
-        .map((o: any) => o.id as string)
-    )
-  } catch {
-    // Durum okunamazsa ciro OLDUĞU GİBİ kalır; sessizce sıfırlamak daha kötü.
-    return new Set()
-  }
-}
-
 function metrikHesapla(olaylar: HamOlay[], iptalEdilenSiparisler: Set<string> = new Set()): Metrikler {
   const ziyaretciler = new Set<string>()
   const aktiflik = new Map<string, { ilk: number; son: number }>()
-  const oturumHareketi = new Map<string, number>()
+  const sayfalar = new Map<string, number>()
+  const eylemli = new Set<string>()
   const dogrulanmis = new Set<string>()
   let sayfa = 0, urun = 0, sepet = 0, favori = 0, uyelik = 0, odeme = 0
   let siparis = 0, iptalIade = 0, ciro = 0, brutCiro = 0
@@ -298,24 +329,30 @@ function metrikHesapla(olaylar: HamOlay[], iptalEdilenSiparisler: Set<string> = 
     // (canlı veride 355 > 350; 9 oturumda her iki tür olay birden vardı).
     // Artık herkes session_id ile sayılır — Katman A'da kimlik zaten günlük
     // tekil kişidir; visitor_id yalnız üye kırılımı için kullanılır.
-    ziyaretciler.add(o.session_id)
+    const ziyaret = !siparisSatiriMi(o)
+    if (ziyaret) ziyaretciler.add(o.session_id)
     if (tarayiciIsaretiMi(o)) {
       // İşaret satırı: oturumu doğrular ama hareket olarak sayılmaz — yoksa
       // "tek sayfada ayrılan" oranı ve sayfa sayısı yanlış olurdu.
       dogrulanmis.add(o.session_id)
       continue
     }
-    oturumHareketi.set(o.session_id, (oturumHareketi.get(o.session_id) || 0) + 1)
+    if (ziyaret) {
+      // Ürün sayfası iki satır bırakır (sayfa + ürün görüntüleme); satır
+      // sayılınca ürüne inip çıkan kişi "tek sayfa" sayılmıyordu (22 Ara 2026).
+      if (o.event === 'page_view') sayfalar.set(o.session_id, (sayfalar.get(o.session_id) || 0) + 1)
+      else if (o.event !== 'product_view') eylemli.add(o.session_id)
 
-    const t = new Date(o.occurred_at).getTime()
-    const mevcut = aktiflik.get(o.session_id)
-    if (!mevcut) aktiflik.set(o.session_id, { ilk: t, son: t })
-    else aktiflik.set(o.session_id, { ilk: Math.min(mevcut.ilk, t), son: Math.max(mevcut.son, t) })
+      const t = new Date(o.occurred_at).getTime()
+      const mevcut = aktiflik.get(o.session_id)
+      if (!mevcut) aktiflik.set(o.session_id, { ilk: t, son: t })
+      else aktiflik.set(o.session_id, { ilk: Math.min(mevcut.ilk, t), son: Math.max(mevcut.son, t) })
+    }
 
     switch (o.event) {
       case 'page_view': sayfa++; break
       case 'product_view': urun++; break
-      case 'add_to_cart': sepet++; break
+      case 'add_to_cart': if (yeniEklemeMi(o.meta)) sepet++; break
       case 'favorite_add': favori++; break
       case 'signup': uyelik++; break
       case 'begin_checkout': odeme++; break
@@ -339,7 +376,7 @@ function metrikHesapla(olaylar: HamOlay[], iptalEdilenSiparisler: Set<string> = 
   const ortSure = sureler.length ? sureler.reduce((a, b) => a + b, 0) / sureler.length : 0
 
   const ziyaretciSayisi = ziyaretciler.size
-  const tekHareket = [...oturumHareketi.values()].filter((n) => n === 1).length
+  const tekSayfa = [...ziyaretciler].filter((z) => (sayfalar.get(z) || 0) <= 1 && !eylemli.has(z)).length
   return {
     ziyaretci: ziyaretciSayisi,
     sayfaGoruntuleme: sayfa,
@@ -357,9 +394,7 @@ function metrikHesapla(olaylar: HamOlay[], iptalEdilenSiparisler: Set<string> = 
     donusumOrani: ziyaretciSayisi ? Math.round((siparis / ziyaretciSayisi) * 10000) / 100 : 0,
     sepeteEklemeOrani: urun ? Math.round((sepet / urun) * 10000) / 100 : 0,
     sepettenOdemeOrani: sepet ? Math.round((odeme / sepet) * 10000) / 100 : 0,
-    tekHareketOrani: ziyaretciSayisi
-      ? Math.round((tekHareket / ziyaretciSayisi) * 10000) / 100
-      : 0,
+    tekSayfaOrani: ziyaretciSayisi ? Math.round((tekSayfa / ziyaretciSayisi) * 10000) / 100 : 0,
     dogrulanmisZiyaretci: dogrulanmis.size,
   }
 }
@@ -383,8 +418,7 @@ export type Rapor = {
   urunler: UrunSatiri[]
   firsatlar: UrunSatiri[]
   favoriler: UrunSatiri[]
-  cihazlar: { ad: string; adet: number }[]
-  /** Ham alan adı listesi — "hangi Instagram bağlantısı" gibi detay için. */
+  /** Kaynakların tek tek adı (Instagram, ChatGPT, Google …); tanınmayan alan adı ham yazılır. */
   kaynaklar: { ad: string; adet: number }[]
   /** Arama / sosyal / doğrudan kırılımı (Faz 23-B). Site içi dönüşler hariç. */
   kaynakGruplari: { ad: string; anahtar: KaynakGrubu; adet: number; oran: number }[]
@@ -406,6 +440,8 @@ export type Rapor = {
   seri: { gun: string; ziyaretci: number; ciro: number }[]
   rizaOrani: number
   katmanBOlay: number
+  /** Kişi bazlı huni (giriş sayfası, kaynak, cihaz) ve yarım kalan sepetler. */
+  kisiHunisi: KisiHunisi
   /**
    * Sayının nasıl oluştuğunu gösteren denetim bilgisi (Faz 32). Panelde
    * "Ölçüm sağlığı" kutusunda basılır: ne kadar makine trafiği ayıklandı,
@@ -469,7 +505,11 @@ export async function raporUret(d: Donem): Promise<Rapor> {
 
   // İptal/iade edilmiş siparişler ciroyu ve dönüşümü şişirmesin (Faz 23).
   // Panel iptal edilmiş tek siparişi ₺664,86 ciro diye gösteriyordu.
-  const iptalEdilenler = await iptalEdilenSiparisKimlikleri([...olaylar, ...oncekiOlaylar])
+  const {
+    iptal: iptalEdilenler,
+    uyeli: uyeSiparisleri,
+    kalemler: siparisKalemleri,
+  } = await siparisleriOku([...olaylar, ...oncekiOlaylar])
   const metrikler = metrikHesapla(olaylar, iptalEdilenler)
   const onceki = metrikHesapla(oncekiOlaylar, iptalEdilenler)
 
@@ -481,7 +521,6 @@ export async function raporUret(d: Donem): Promise<Rapor> {
     }
     return urunHarita.get(id)!
   }
-  const cihazlar = new Map<string, number>()
   /**
    * Trafik kaynağı artık SAYFA değil ZİYARETÇİ sayar (Faz 32).
    *
@@ -506,7 +545,8 @@ export async function raporUret(d: Donem): Promise<Rapor> {
   const gunluk = new Map<string, { oturumlar: Set<string>; ciro: number }>()
 
   for (const o of olaylar) {
-    if (o.event === 'add_to_cart') {
+    const yeniEkleme = o.event === 'add_to_cart' && yeniEklemeMi(o.meta)
+    if (yeniEkleme) {
       sepeteEkleyenler.add(o.session_id)
       const ad = sepetKaynakAdi(o.meta?.kaynak, o.path)
       sepetKaynak.set(ad, (sepetKaynak.get(ad) || 0) + 1)
@@ -514,8 +554,12 @@ export async function raporUret(d: Donem): Promise<Rapor> {
     if (o.product_id) {
       const s = al(o.product_id)
       if (o.event === 'product_view') s.goruntuleme++
-      if (o.event === 'add_to_cart') s.sepeteEkleme++
+      if (yeniEkleme) s.sepeteEkleme++
       if (o.event === 'favorite_add') s.favori++
+    }
+    if (o.event === 'purchase' && o.order_id && !iptalEdilenler.has(o.order_id)) {
+      for (const k of siparisKalemleri.get(o.order_id) ?? []) al(k.productId).satis += k.adet
+      if (uyeSiparisleri.has(o.order_id)) uyeSiparis++
     }
     // Oturumun kaynağı bir kez belirlenir. Kampanya etiketi (utm_source)
     // yönlendiren adresten ÖNCE gelir: bağlantıyı biz etiketlediysek kaynağı
@@ -531,8 +575,6 @@ export async function raporUret(d: Donem): Promise<Rapor> {
     }
 
     if (o.event === 'page_view' && !tarayiciIsaretiMi(o)) {
-      cihazlar.set(o.device || 'bilinmiyor', (cihazlar.get(o.device || 'bilinmiyor') || 0) + 1)
-
       // Yoğunluk haritası yalnız sayfa görüntülemeden — diğer olaylar
       // sayfa başına birden çok kez düşüp saati şişirirdi.
       const yerel = new Date(
@@ -541,12 +583,8 @@ export async function raporUret(d: Donem): Promise<Rapor> {
       saatlik[(yerel.getDay() + 6) % 7][yerel.getHours()]++
     }
 
-    if (o.user_id) {
-      uyeZiyaretciler.add(o.session_id)
-      if (o.event === 'purchase' && !(o.order_id && iptalEdilenler.has(o.order_id))) uyeSiparis++
-    } else {
-      misafirZiyaretciler.add(o.session_id)
-    }
+    if (o.user_id) uyeZiyaretciler.add(o.session_id)
+    else if (!siparisSatiriMi(o)) misafirZiyaretciler.add(o.session_id)
     if (o.event === 'search' && o.search_query) {
       const mevcut = aramalar.get(o.search_query) || { adet: 0, sonucsuz: 0 }
       mevcut.adet++
@@ -560,7 +598,7 @@ export async function raporUret(d: Donem): Promise<Rapor> {
     const g = gunluk.get(gun)!
     // Kart metrikleriyle AYNI kimlik uzayı — burada da `visitor_id || session_id`
     // kullanılıyordu, günlük grafik kartlardan farklı ziyaretçi sayıyordu.
-    g.oturumlar.add(o.session_id)
+    if (!siparisSatiriMi(o)) g.oturumlar.add(o.session_id)
     // Grafikteki ciro da net: iptal/iade edilen sipariş çizgiyi şişirmesin.
     if (o.event === 'purchase' && !(o.order_id && iptalEdilenler.has(o.order_id))) {
       g.ciro += Number(o.value) || 0
@@ -568,13 +606,10 @@ export async function raporUret(d: Donem): Promise<Rapor> {
   }
 
   // Her oturum bir kez sayılır: kaynağı bilinmeyenler "doğrudan".
-  for (const oturum of new Set(olaylar.map((o) => o.session_id))) {
-    const k = oturumKaynagi.get(oturum) || 'doğrudan'
-    kaynaklar.set(k, (kaynaklar.get(k) || 0) + 1)
-    kaynakGrup.set(
-      kaynakGrubu(oturumKaynagi.get(oturum) ?? null),
-      (kaynakGrup.get(kaynakGrubu(oturumKaynagi.get(oturum) ?? null)) || 0) + 1
-    )
+  for (const oturum of new Set(olaylar.filter((o) => !siparisSatiriMi(o)).map((o) => o.session_id))) {
+    const ham = oturumKaynagi.get(oturum)
+    kaynaklar.set(kaynakAdi(ham), (kaynaklar.get(kaynakAdi(ham)) || 0) + 1)
+    kaynakGrup.set(kaynakGrubu(ham), (kaynakGrup.get(kaynakGrubu(ham)) || 0) + 1)
   }
 
   const urunler = [...urunHarita.values()]
@@ -622,7 +657,6 @@ export async function raporUret(d: Donem): Promise<Rapor> {
     urunler,
     firsatlar,
     favoriler,
-    cihazlar: [...cihazlar.entries()].map(([ad, adet]) => ({ ad, adet })).sort((a, b) => b.adet - a.adet),
     kaynaklar: [...kaynaklar.entries()].map(([ad, adet]) => ({ ad, adet })).sort((a, b) => b.adet - a.adet).slice(0, 10),
     kaynakGruplari: (() => {
       const toplam = [...kaynakGrup.values()].reduce((a, b) => a + b, 0)
@@ -656,13 +690,15 @@ export async function raporUret(d: Donem): Promise<Rapor> {
     sepeteEkleyenZiyaretci: sepeteEkleyenler.size,
     aramalar: [...aramalar.entries()]
       .map(([sorgu, v]) => ({ sorgu, adet: v.adet, sonucsuz: v.sonucsuz > 0 }))
-      .sort((a, b) => b.adet - a.adet)
+      // Bulunamayan sözcük önce: 15 satırın dışında kalırsa kimse görmez.
+      .sort((a, b) => Number(b.sonucsuz) - Number(a.sonucsuz) || b.adet - a.adet)
       .slice(0, 15),
     seri: [...gunluk.entries()]
       .map(([gun, v]) => ({ gun, ziyaretci: v.oturumlar.size, ciro: Math.round(v.ciro * 100) / 100 }))
       .sort((a, b) => a.gun.localeCompare(b.gun)),
     rizaOrani: toplamRiza ? Math.round((kabul / toplamRiza) * 1000) / 10 : 0,
     katmanBOlay: olaylar.filter((o) => o.visitor_id).length,
+    kisiHunisi: kisiHunisi(olaylar),
     olcumSagligi: {
       hamOlay: hamOlaylar.length,
       hamOturum: hamOturumSayisi,

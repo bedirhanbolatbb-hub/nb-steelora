@@ -9,8 +9,9 @@ export const dynamic = 'force-dynamic'
  *
  * HERKESE AÇIK bir yükleme ucu — o yüzden sınırlar sıkı:
  *  · hız sınırı 5/saat (yorum ucununkiyle aynı kimlikte)
- *  · ham dosya en çok 6 MB; tip beyanına GÜVENİLMEZ — sharp gerçekten
- *    görüntü olarak çözemezse 400
+ *  · ham dosya en çok 6 MB; tip beyanına GÜVENİLMEZ — ilk baytlarına bakılır,
+ *    yalnız JPEG, PNG ve WebP çözücüye verilir (22 Ara 2026: öteki biçimlerin
+ *    çözücüsü ara ara güvenlik açığı veriyor, tarayıcı zaten WebP gönderiyor)
  *  · sunucuda yeniden kodlanır: EXIF döndürme, en uzun kenar ≤1200px, webp;
  *    kalite 300 KB hedefine inene kadar düşürülür (vitrin görsel bütçesi)
  *  · rastgele adla media/yorumlar/ altına yazılır; yorum onaylanana kadar
@@ -19,9 +20,18 @@ export const dynamic = 'force-dynamic'
  */
 const MAX_HAM = 6 * 1024 * 1024
 const HEDEF = 300 * 1024
+/** Küçük dosyaya sığdırılmış dev görüntü belleği doldurmasın. */
+const EN_COK_PIKSEL = 50_000_000
+
+function fotografMi(b: Buffer): boolean {
+  const jpeg = b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff
+  const png = b.subarray(0, 4).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47]))
+  const webp = b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP'
+  return jpeg || png || webp
+}
 
 export async function POST(request: Request) {
-  const sinir = await hizSiniri(`yorum:${istekKimligi(request)}`, 5, 3600)
+  const sinir = await hizSiniri(`yorum-foto:${istekKimligi(request)}`, 10, 3600)
   if (!sinir.gecer) return cokFazlaIstek(sinir.bekleSaniye)
 
   let dosya: File | null = null
@@ -37,14 +47,17 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Fotoğraf en fazla 6 MB olabilir' }, { status: 400 })
   }
 
+  const ham = Buffer.from(await dosya.arrayBuffer())
+  if (!fotografMi(ham)) {
+    return NextResponse.json({ error: 'Fotoğraf JPEG, PNG ya da WebP olmalı' }, { status: 400 })
+  }
+
   try {
     const { default: sharp } = await import('sharp')
-    const ham = Buffer.from(await dosya.arrayBuffer())
-
     let kalite = 80
     let cikti: Buffer
     do {
-      cikti = await sharp(ham)
+      cikti = await sharp(ham, { limitInputPixels: EN_COK_PIKSEL })
         .rotate()
         .resize(1200, 1200, { fit: 'inside', withoutEnlargement: true })
         .webp({ quality: kalite })
