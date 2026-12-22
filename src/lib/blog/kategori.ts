@@ -3,6 +3,8 @@ import { aramaNormalize } from '@/lib/catalog/aramaMetni'
 import {
   ALT_KATEGORILER,
   CATEGORIES,
+  CIP_SAYFALARI,
+  ERKEK_SAYFALARI,
   MALZEME_SAYFALARI,
   kategoriyeUyuyor,
   type CategoryChip,
@@ -48,24 +50,40 @@ export function yaziKonusu(yaziBasligi: string): YaziKonusu {
   // "Halka, Çivi ve Sallantı" gibi birkaç modeli sayan başlık tek modele daralmaz.
   const cipler = tur?.chips?.filter((c) => c.desen.test(metin)) ?? []
   const cip = cipler.length === 1 ? cipler[0] : null
+  const erkek = /\berkek/.test(metin)
 
   let baslik = 'Seçkiden modeller'
   let dugme = 'Tüm ürünleri görün'
   let adres = '/urunler'
-  if (tur) {
+  // Modelin (şahmeran bileklik) ya da erkek türünün (erkek kolye) kendi sayfası
+  // varsa süzgeçli adres yerine oraya gidilir.
+  const kendiSayfasi = !tur
+    ? undefined
+    : erkek
+      ? ERKEK_SAYFALARI.find((s) => s.patterns![0] === tur.patterns![0])
+      : CIP_SAYFALARI.find((s) => s.ust === tur.slug && s.cip === cip?.value)
+  if (kendiSayfasi) {
+    baslik = `${kendiSayfasi.title.charAt(0)}${kendiSayfasi.title.slice(1).toLocaleLowerCase('tr-TR')} modelleri`
+    dugme = `${baslik}ni görün`
+    adres = `/kategori/${kendiSayfasi.slug}`
+  } else if (tur) {
     const celikSayfasi = celik ? MALZEME_SAYFALARI.find((m) => m.ust === tur.slug && m.malzeme === 'celik') : undefined
     const ad = [cip?.label, (celikSayfasi ?? tur).title].filter(Boolean).join(' ')
     // "Çelik küpe modelleri": yalnız ilk harf büyük.
     baslik = `${ad.charAt(0)}${ad.slice(1).toLocaleLowerCase('tr-TR')} modelleri`
     dugme = `${baslik}ni görün`
-    adres = `/kategori/${(celikSayfasi ?? tur).slug}${cip ? `?tip=${cip.value}` : ''}`
+    // Charm modellerinin sayfası seçkidir; süzgeçli adres arama motoruna kapalı.
+    adres =
+      cip?.value === 'charm'
+        ? '/koleksiyon/charm-bileklikler'
+        : `/kategori/${(celikSayfasi ?? tur).slug}${cip ? `?tip=${cip.value}` : ''}`
   } else if (celik) {
     baslik = '316L çelik takılar'
     dugme = '316L çelik takıları görün'
     adres = '/koleksiyon/316l-celik-takilar'
   }
 
-  return { tur, celik, cip, erkek: /\berkek/.test(metin), harf: /\bharf/.test(metin), baslik, dugme, adres }
+  return { tur, celik, cip, erkek, harf: /\bharf/.test(metin), baslik, dugme, adres }
 }
 
 export type RehberUrunu = ListeUrunu & { trendyol_barcode?: string | null }
@@ -91,6 +109,16 @@ export function elleSecilenler(html: string): { icerik: string; kodlar: string[]
     return ''
   })
   return { icerik, kodlar }
+}
+
+/**
+ * Yazıya gömülen araç (22 Ara 2026): "[arac: yuzuk-olcer]" yazılan yerde sayfa o
+ * aracı basar (app/(store)/blog/[slug] ARACLAR). Tanınmayan ad hiçbir şey basmaz.
+ */
+export function aracaBol(html: string): { once: string; arac: string | null; sonra: string } {
+  const m = html.match(/(?:<p[^>]*>\s*)?\[ara[cç]:\s*([a-z-]+)\s*\](?:\s*<\/p>)?/i)
+  if (!m || m.index === undefined) return { once: html, arac: null, sonra: '' }
+  return { once: html.slice(0, m.index), arac: m[1].toLowerCase(), sonra: html.slice(m.index + m[0].length) }
 }
 
 /**
@@ -171,7 +199,9 @@ export function konudakiYeri(yazilar: { slug: string; title: string }[], slug: s
 /**
  * "Diğer yazılar": önce aynı konudakiler, sonra kalanlar. Sıra bulunulan yazının
  * ardından gelenlerle başlar ve döner; hep en yeni üç yazı gösterildiği için
- * eski yazılara sitede tek bağlantı kalıyordu.
+ * eski yazılara sitede tek bağlantı kalıyordu. Son yer listede hemen ardından
+ * gelen yazınındır (22 Ara 2026): konusunda tek kalan yazı (küpe, yüzük) da her
+ * zaman bir öncekinden bağlantı alır.
  */
 export function digerYazilar<T extends { slug: string; title: string }>(yazilar: T[], slug: string, adet: number): T[] {
   const i = yazilar.findIndex((y) => y.slug === slug)
@@ -182,5 +212,7 @@ export function digerYazilar<T extends { slug: string; title: string }>(yazilar:
     return konu.tur ? k.tur === konu.tur : !k.tur && k.celik === konu.celik
   }
   const sirali = [...yazilar.slice(i + 1), ...yazilar.slice(0, i)]
-  return [...sirali.filter(ayni), ...sirali.filter((y) => !ayni(y))].slice(0, adet)
+  const secilen = [...sirali.filter(ayni), ...sirali.filter((y) => !ayni(y))].slice(0, adet - 1)
+  const ardindan = sirali.find((y) => !secilen.includes(y))
+  return ardindan ? [...secilen, ardindan] : secilen
 }

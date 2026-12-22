@@ -33,6 +33,25 @@ export function renkTemizle(deger: unknown): string | null {
 }
 
 /**
+ * Özellik listesinden ürünün rengi (22 Ara 2026).
+ *
+ * KUSUR: harf ürünlerinde "Renk" adıyla iki özellik geliyor (harfin kendisi ve
+ * web rengi) ve Trendyol sıralarını karıştırıyor. İlk gelen alındığı için iki
+ * senkron arasında 16 üründe değer "B" ile "Altın" arasında gidip geliyordu;
+ * vitrin her gün değişmiş sayılıp yeniden üretiliyordu.
+ *
+ * Harf varsa hep harf seçilir (öneriler aynı harfi oradan bulur); yoksa
+ * değerlerin alfabetik ilki. Sıra değişse de sonuç değişmez.
+ */
+export function renkOzelligi(ozellikler: { attributeName?: string; attributeValue?: unknown }[] | null | undefined): string | null {
+  const degerler = (ozellikler ?? [])
+    .filter((o) => o?.attributeName === 'Renk')
+    .map((o) => renkTemizle(o.attributeValue))
+    .filter((d): d is string => d !== null)
+  return degerler.find((d) => /^\p{L}$/u.test(d)) ?? degerler.sort((x, y) => x.localeCompare(y, 'tr'))[0] ?? null
+}
+
+/**
  * Addaki AÇIK renk beyanı: "Gold Renk", "Gümüş Renk", "Gümüş Kadın Bileklik".
  * Tek başına "gümüş" yetmez: "925 ayar gümüş çivi" rengi değil parçayı anlatır.
  */

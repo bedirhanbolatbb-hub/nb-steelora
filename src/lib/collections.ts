@@ -1,5 +1,5 @@
 import { createPublicClient } from '@/lib/supabase/public'
-import { CATEGORIES, MALZEME_SAYFALARI, kategoriyeUyuyor } from '@/lib/catalog/categories'
+import { CATEGORIES, ERKEK_SAYFALARI, MALZEME_SAYFALARI, kategoriyeUyuyor } from '@/lib/catalog/categories'
 import { LISTING_COLUMNS, kartAlanlari, malzemeyeGoreSuz } from '@/lib/catalog/listing'
 import { adHarfi, getGroupKey, secenekSayisiEkle, type GroupableProduct } from '@/lib/catalog/variants'
 import { rehberDuzMetin } from '@/lib/metin/kategoriRehberi'
@@ -91,7 +91,14 @@ export function seckiKisayollari(urunler: GroupableProduct[], katalog: Groupable
   const kart = (liste: GroupableProduct[]) => new Set(liste.map(getGroupKey)).size
   if (urunler.length === 0) return []
   if (urunler.every((u) => u.gender === 'men')) {
-    return [{ href: '/kategori/erkek', ad: 'Erkek takıları', adet: kart(katalog.filter((u) => u.gender === 'men')) }]
+    return [
+      ...ERKEK_SAYFALARI.map((k) => ({
+        href: `/kategori/${k.slug}`,
+        ad: k.title,
+        adet: kart(katalog.filter((u) => kategoriyeUyuyor(k, u))),
+      })).filter((k) => k.adet > 1),
+      { href: '/kategori/erkek', ad: 'Erkek takıları', adet: kart(katalog.filter((u) => u.gender === 'men')) },
+    ]
   }
 
   // Küpe seti küpedir; "Setler" yalnız kolye, bileklik ve küpeden oluşan sette.

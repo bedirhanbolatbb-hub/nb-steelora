@@ -82,6 +82,8 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       { source: '/garanti', destination: '/kargo-ve-iade', permanent: true },
+      // Eski site taslağının iade sayfası; Google hâlâ 404 olarak yokluyor (22 Ara 2026).
+      { source: '/iade-politikasi', destination: '/kargo-ve-iade', permanent: true },
       // Kasım 2026 blog birleştirmesi. Aynı aramayı birden çok kısa yazı
       // paylaşıyordu (Google "bijuteri nedir" için ikinci yazıyı seçiyordu);
       // iki "test" yazısı ise yapılmamış denemeleri anlatıyordu. İçerik tek
@@ -99,7 +101,12 @@ const nextConfig: NextConfig = {
       { source: '/blog/50-tl-vs-500-tl-taki-farki', destination: '/blog/premium-kaplama-taki-nedir', permanent: true },
       { source: '/blog/ucuz-taki-mi-premium-kaplama-mi', destination: '/blog/premium-kaplama-taki-nedir', permanent: true },
       { source: '/blog/altin-kaplama-taki-kararir-mi', destination: '/blog/premium-kaplama-taki-nedir', permanent: true },
-      { source: '/blog/en-uzun-omurlu-kolyeler', destination: '/blog/uzun-omurlu-kolye-nasil-secilir', permanent: true },
+      { source: '/blog/en-uzun-omurlu-kolyeler', destination: '/blog/en-iyi-gunluk-takilar', permanent: true },
+      // Aralık 2026: iki kısa yazının anlattığı her şey (terleme, zincir türleri,
+      // kilit) günlük takı rehberinde duruyor; ikisi üç ayda Google'da toplam
+      // bir kez gösterilmişti.
+      { source: '/blog/uzun-omurlu-kolye-nasil-secilir', destination: '/blog/en-iyi-gunluk-takilar', permanent: true },
+      { source: '/blog/terletmeyen-taki-nasil-secilir', destination: '/blog/en-iyi-gunluk-takilar', permanent: true },
       { source: '/blog/en-dayanikli-bileklik-modelleri', destination: '/blog/celik-bileklik-nasil-secilir', permanent: true },
     ]
   },

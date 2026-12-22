@@ -163,7 +163,11 @@ assert.deepEqual(
 )
 const hediye = urunler.filter((u) => u.trendyol_category === 'Bijuteri Set' || ['NBK201', 'NBK105'].includes(u.barkod))
 assert.deepEqual(seckiKisayollari(hediye, urunler).map((k) => [k.href, k.adet]), [['/kategori/setler', 22], ['/kategori/kolye', 92]])
-assert.deepEqual(seckiKisayollari(urunler.filter((u) => u.gender === 'men'), urunler), [{ href: '/kategori/erkek', ad: 'Erkek takıları', adet: 10 }])
+assert.deepEqual(seckiKisayollari(urunler.filter((u) => u.gender === 'men'), urunler), [
+  { href: '/kategori/erkek-bileklik', ad: 'Erkek Bileklik', adet: 4 },
+  { href: '/kategori/erkek-kolye', ad: 'Erkek Kolye', adet: 4 },
+  { href: '/kategori/erkek', ad: 'Erkek takıları', adet: 10 },
+])
 assert.deepEqual(seckiKisayollari([], urunler), [])
 
 // ── 10) Seçki açıklamasında bağlantı ──

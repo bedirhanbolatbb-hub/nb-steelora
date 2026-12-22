@@ -32,7 +32,7 @@ export type CategoryDef = {
   title: string
   /** trendyol_category üzerinde ilike ile eşleşen desenler */
   patterns?: string[]
-  /** gender kolonu eşitliği (erkek segmenti) */
+  /** gender kolonu eşitliği (erkek segmenti). `patterns` ile birlikte: o segmentin yalnız o türü. */
   gender?: string
   /** display_title üzerinde ilike — kategori verisi olmayan gruplar için */
   titlePatterns?: string[]
@@ -65,8 +65,9 @@ export const CATEGORIES: CategoryDef[] = [
       { value: 'harf', label: 'Harf', desen: /\bharf/ },
       { value: 'ay-yildiz', label: 'Ay ve yıldız', desen: /\b(ay|yildiz|gunes)\b/ },
       { value: 'inci', label: 'İnci', desen: /\binci/ },
+      { value: 'tasli', label: 'Taşlı', desen: /\b(tasli|zirkon)/ },
       { value: 'nazar-yonca', label: 'Nazar ve yonca', desen: /\b(nazar|yonca|dort yaprak)/ },
-      { value: 'zincir', label: 'Zincir', desen: /\bzincir kolye/, yalnizAd: true },
+      { value: 'zincir', label: 'Zincir', desen: /\b(zincir|arpa) kolye/, yalnizAd: true },
     ],
   },
   {
@@ -89,6 +90,7 @@ export const CATEGORIES: CategoryDef[] = [
     patterns: ['Bileklik', 'Bilezik', 'Halhal'],
     chips: [
       { value: 'charm', label: 'Charm', desen: /\bcharm/ },
+      { value: 'sahmeran', label: 'Şahmeran', desen: /\bsahmeran/ },
       { value: 'kelepce', label: 'Kelepçe', desen: /\b(kelepce|bilezik)/ },
       { value: 'italyan', label: 'İtalyan', desen: /\bitalyan/ },
       { value: 'halhal', label: 'Halhal', desen: /\bhalhal/ },
@@ -140,9 +142,35 @@ export const ALT_KATEGORILER: CategoryDef[] = [
  * piercing; 27 kartının 15'i göbek modeli, ama "göbek piercing" ne başlıkta ne
  * açıklamada geçiyordu. Süzgeçteki çiple aynı kuralı kullanır; ürünün kategori
  * adı ("Piercing") ve menü değişmez.
+ *
+ * Aynı akşam eklenenler Google'ın kendi arama verisinden seçildi (Merchant
+ * Center arama terimleri + Trendler, Türkiye): inci kolye, zincir kolye, halka
+ * küpe, tragus, taşlı kolye, şahmeran ve kelepçe bileklik, kalpli kolye çok
+ * aranıyor, ürünü var, sayfası yoktu. Arama sonuçlarının ilk sayfasındaki sitelerin hepsinde aramayla aynı
+ * adlı bir liste var. Yeni sayfa açmadan önce iki şart: aranıyor olması ve
+ * stokta en az altı ürün.
  */
 export const CIP_SAYFALARI: CategoryDef[] = [
   { slug: 'gobek-piercing', title: 'Göbek Piercing', patterns: ['Piercing'], ust: 'piercing', cip: 'gobek' },
+  { slug: 'tragus-piercing', title: 'Tragus Piercing', patterns: ['Piercing'], ust: 'piercing', cip: 'tragus' },
+  { slug: 'sahmeran-bileklik', title: 'Şahmeran Bileklik', patterns: ['Bileklik'], ust: 'bileklik', cip: 'sahmeran' },
+  { slug: 'zincir-kolye', title: 'Zincir Kolye', patterns: ['Kolye'], ust: 'kolye', cip: 'zincir' },
+  { slug: 'kalp-kolye', title: 'Kalpli Kolye', patterns: ['Kolye'], ust: 'kolye', cip: 'kalp' },
+  { slug: 'inci-kolye', title: 'İnci Kolye', patterns: ['Kolye'], ust: 'kolye', cip: 'inci' },
+  { slug: 'halka-kupe', title: 'Halka Küpe', patterns: ['Küpe'], ust: 'kupe', cip: 'halka' },
+  { slug: 'kelepce-bileklik', title: 'Kelepçe Bileklik', patterns: ['Bileklik', 'Bilezik'], ust: 'bileklik', cip: 'kelepce' },
+  // Taş en geniş ayrım: kalpli ya da incili taşlı kolyenin üst sayfası kendi modelidir, bu yüzden sonda.
+  { slug: 'tasli-kolye', title: 'Taşlı Kolye', patterns: ['Kolye'], ust: 'kolye', cip: 'tasli' },
+]
+
+/**
+ * Erkek takılarının tür sayfaları (22 Ara 2026). "Erkek bileklik" ve "erkek
+ * kolye", satabildiğimiz takılar içinde Google'da en çok aranan iki ad
+ * (şahmeran bilekliğin 11 ve 6 katı); erkek ürünleri tek karışık listedeydi.
+ */
+export const ERKEK_SAYFALARI: CategoryDef[] = [
+  { slug: 'erkek-bileklik', title: 'Erkek Bileklik', gender: 'men', patterns: ['Bileklik'], ust: 'erkek' },
+  { slug: 'erkek-kolye', title: 'Erkek Kolye', gender: 'men', patterns: ['Kolye'], ust: 'erkek' },
 ]
 
 /** Bütün liste sayfaları — site haritası, llms.txt, alt bilgi ve panel metinleri için. */
@@ -150,6 +178,7 @@ export const LISTE_SAYFALARI: CategoryDef[] = [
   ...CATEGORIES,
   ...ALT_KATEGORILER,
   ...CIP_SAYFALARI,
+  ...ERKEK_SAYFALARI,
   ...MALZEME_SAYFALARI,
 ]
 
@@ -202,7 +231,8 @@ export function kategoriyeUyuyor(
   def: CategoryDef,
   urun: { gender?: unknown; display_title?: unknown; trendyol_title?: unknown; trendyol_category?: unknown }
 ): boolean {
-  if (def.gender) return urun.gender === def.gender
+  if (def.gender && urun.gender !== def.gender) return false
+  if (def.gender && !def.patterns) return true
   const metin = kucuk(def.titlePatterns ? urun.display_title : urun.trendyol_category)
   const uyuyor = (def.titlePatterns ?? def.patterns ?? []).some((d) => metin.includes(kucuk(d)))
   return uyuyor && (!def.cip || cipVar(def.ust, def.cip, urun))
@@ -291,8 +321,8 @@ export type SayfaBagi = { ad: string; path: string }
  *
  *   · Kolye, çelik          → Kolye / Çelik Kolye
  *   · Bileklik, adında charm → Bileklik / Charm Bileklikler
- *   · Göbek piercing         → Piercing / Göbek Piercing
- *   · Erkek                  → Erkek
+ *   · Göbek piercing         → Piercing / Göbek Piercing (CIP_SAYFALARI'nın tümü böyle)
+ *   · Erkek bileklik, kolye  → Erkek / Erkek Bileklik
  */
 export function urunUstSayfalari(urun: {
   trendyol_category?: string | null
@@ -309,19 +339,20 @@ export function urunUstSayfalari(urun: {
   yol: SayfaBagi[]
 } {
   const celik = urun.material_type === 'stainless_steel'
+  const listeBagi = (d: CategoryDef | undefined) => (d ? { ad: d.title, path: `/kategori/${d.slug}` } : null)
   if (urun.gender === 'men') {
     const kategori = { ad: 'Erkek', path: '/kategori/erkek' }
+    const tur = listeBagi(ERKEK_SAYFALARI.find((d) => kategoriyeUyuyor(d, urun)))
     return {
       kategori,
       malzeme: celik ? { ad: 'Erkek Çelik Takılar', path: '/koleksiyon/erkek-celik-takilar' } : null,
-      yol: [kategori],
+      yol: [kategori, ...(tur ? [tur] : [])],
     }
   }
 
   const k = markaKategoriYolu(urun.trendyol_category)
   const slug = k?.href.split('/').pop()
   const kategori = k ? { ad: k.title, path: k.href } : null
-  const listeBagi = (d: CategoryDef | undefined) => (d ? { ad: d.title, path: `/kategori/${d.slug}` } : null)
   const malzemeSayfasi = celik ? listeBagi(MALZEME_SAYFALARI.find((m) => m.ust === slug)) : null
   const alt = cipVar(slug, 'charm', urun)
     ? { ad: 'Charm Bileklikler', path: '/koleksiyon/charm-bileklikler' }

@@ -298,9 +298,14 @@ export default function ProductsClient({
           </p>
         )}
         {baglantilar && baglantilar.length > 0 && (
-          <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+          // Telefonda tek satır, yana kayar: altı bağlantı üç satır tutup ilk
+          // ürünü aşağı itiyordu (22 Ara 2026).
+          <ul
+            className="-mx-4 mt-2 flex gap-x-4 gap-y-1 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0 sm:pb-0 [&::-webkit-scrollbar]:hidden"
+            style={{ scrollbarWidth: 'none' }}
+          >
             {baglantilar.map((b) => (
-              <li key={b.href}>
+              <li key={b.href} className="shrink-0 whitespace-nowrap">
                 <Link
                   prefetch={false}
                   href={b.href}

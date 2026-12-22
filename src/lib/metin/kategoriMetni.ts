@@ -100,6 +100,58 @@ const KATEGORI_METINLERI: Record<string, string[]> = {
     'Çelik gövdeli göbek piercing seçkisi: taşlı, figürlü ve sallantılı modeller.',
     'Zirkon taşlı ve sallantılı göbek piercing modelleri, gövdesi 316L paslanmaz çelik.',
   ],
+  // 22 Ara 2026: çok aranan modellerin sayfaları (CIP_SAYFALARI, ERKEK_SAYFALARI). İlk
+  // cümle rehberdeki girişle aynıdır (lib/metin/kategoriRehberi).
+  'erkek-bileklik': [
+    '316L paslanmaz çelik erkek bileklikler: gurmet, figaro, örgü ve halka zincir, 19 cm.',
+    'Gümüş renkli 316L çelik zincirden erkek bileklik modelleri.',
+    'İnce örgüden kalın gurmete, çelik erkek bileklikler.',
+  ],
+  'erkek-kolye': [
+    '316L paslanmaz çelik erkek kolyeler: gurmet, figaro, başak ve halka zincir, 60 cm.',
+    'Gümüş renkli 316L çelik zincirden erkek kolye modelleri.',
+    'İnce örgüden kalın gurmete, 60 cm çelik erkek kolyeler.',
+  ],
+  'zincir-kolye': [
+    'Uçsuz ve ince uçlu zincir kolyeler: İtalyan, yılan, arpa, gurmet ve figaro.',
+    'Tek başına ya da katmanlı takılan zincir kolye modelleri.',
+    'Yassı İtalyan zincirden yılan zincire, kadın ve erkek modelleri.',
+  ],
+  'kalp-kolye': [
+    'Kalpli kolyeler: taşlı, kanatlı, inci detaylı ve üzerinde harf olan modeller.',
+    'Kalp figürlü kolye modelleri, altın ve gümüş renk seçenekleriyle.',
+    'Sevgiliye, anneye ya da arkadaşa hediye edilebilen kalpli kolyeler.',
+  ],
+  'sahmeran-bileklik': [
+    'Şahmeran bileklikler: bilekten parmağa uzanan yüzüklü el zinciri modelleri.',
+    'Yüzüklü bileklik ve el zinciri modelleri, altın ve gümüş renkte.',
+    'Taşlı, kelebekli ve ince zincirli şahmeran bileklik modelleri.',
+  ],
+  'inci-kolye': [
+    'İnci detaylı kolyeler: inci dizili, tek incili ve mineli çiçek modelleri, 316L çelik zincir.',
+    'İnci dizili ve inci uçlu kolye modelleri, zinciri 316L paslanmaz çelik.',
+    'Tek inciden çift sıralı dizilere, inci detaylı çelik kolyeler.',
+  ],
+  'halka-kupe': [
+    'Halka küpeler: ince, kalın, üçlü, taşlı ve set modeller; 316L çelik ve kaplama pirinç.',
+    'İnce halkadan kalın halkaya, altın ve gümüş renkte halka küpe modelleri.',
+    'Küçük ve büyük boy halka küpeler, tek çift ya da set olarak.',
+  ],
+  'tasli-kolye': [
+    'Zirkon taşlı kolyeler: kalp, yonca, damla, güneş ve kelebek; 316L çelik ve kaplama pirinç.',
+    'Zirkon taş detaylı kolye modelleri, altın ve gümüş renk seçenekleriyle.',
+    'Taşlı uçlu ve sallantılı kolye modelleri.',
+  ],
+  'kelepce-bileklik': [
+    'Kelepçe bileklikler: düz, dalgalı, mineli ve kelebek figürlü; 316L çelik ve kaplama pirinç.',
+    'Zincirsiz, sert formlu kelepçe bileklik ve bilezik modelleri.',
+    'Ucu açık, menteşeli ve kapalı kelepçe bileklik modelleri.',
+  ],
+  'tragus-piercing': [
+    '316L paslanmaz çelik tragus piercing ve küpe modelleri: çiçek, kedi, çengelli iğne.',
+    'Çelik gövdeli, küçük figürlü tragus piercing modelleri.',
+    'Zirkon taşlı ve figürlü tragus küpe modelleri, gövdesi 316L paslanmaz çelik.',
+  ],
   // 21 Ara 2026: malzeme sayfaları (lib/catalog/categories MALZEME_SAYFALARI).
   // İlk cümle sayfanın varsayılan tanıtımıdır; meta açıklamaya hizmet cümlesiyle
   // birlikte sığması için 95 karakteri geçmez.
@@ -147,12 +199,25 @@ const KATEGORI_SEO_BASLIKLARI: Record<string, string> = {
   // küpe ve yüzük kategorileri kaplama pirinci de listeliyor; başlıkta
   // "çelik" yazması hem yanlış beyan riskiydi hem de aynı aramada iki
   // sayfamızı birbirine rakip yapıyordu.
-  kolye: 'Kolye Modelleri ve Fiyatları',
+  // 22 Ara 2026: "kadın kolye", "kadın bileklik" ve "kadın yüzük" Google'da türün
+  // kendisi kadar sık aranıyor; başlıkta hiç geçmiyordu. Yüzüklerin hepsi kadın modeli.
+  kolye: 'Kolye Modelleri ve Fiyatları: Kadın ve Erkek',
   kupe: 'Küpe Modelleri: Halka, Çivi, Sallantılı, Vintage',
-  bileklik: 'Bileklik Modelleri: Charm ve Zincir Bileklik',
-  yuzuk: 'Yüzük Modelleri ve Fiyatları',
+  bileklik: 'Bileklik Modelleri ve Fiyatları: Kadın ve Erkek',
+  yuzuk: 'Kadın Yüzük Modelleri ve Fiyatları',
   piercing: 'Çelik Piercing Modelleri: Göbek, Tragus, Labret',
   'gobek-piercing': 'Göbek Piercing Modelleri: 316L Çelik',
+  'tragus-piercing': 'Tragus Piercing ve Tragus Küpe Modelleri',
+  'sahmeran-bileklik': 'Şahmeran Bileklik Modelleri: Yüzüklü Bileklik',
+  'zincir-kolye': 'Zincir Kolye Modelleri: İtalyan, Yılan, Gurmet',
+  'kalp-kolye': 'Kalpli Kolye Modelleri ve Fiyatları',
+  'inci-kolye': 'İnci Kolye Modelleri: 316L Çelik Zincir',
+  'halka-kupe': 'Halka Küpe Modelleri: İnce, Kalın, Taşlı, Set',
+  'tasli-kolye': 'Taşlı Kolye Modelleri: Zirkon Taşlı Kolye',
+  'kelepce-bileklik': 'Kelepçe Bileklik Modelleri ve Fiyatları',
+  'erkek-bileklik': 'Erkek Bileklik Modelleri: 316L Çelik Zincir',
+  // "Erkek zincir" ayrı bir arama; aynı ürünler.
+  'erkek-kolye': 'Erkek Kolye ve Zincir Modelleri: 316L Çelik',
   // Çelik kolye, bileklik ve küpe araması erkek seçkisinin (/koleksiyon/erkek-celik-takilar).
   erkek: 'Erkek Takı Modelleri ve Fiyatları',
   halhal: 'Halhal Modelleri: Boncuklu Ayak Bilekliği',

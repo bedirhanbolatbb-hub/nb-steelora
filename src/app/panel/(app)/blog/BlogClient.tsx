@@ -271,6 +271,7 @@ export default function BlogClient({ yazilar }: { yazilar: YaziSatiri[] }) {
               <p className="mt-1 text-[11px] text-[var(--p-muted)]">
                 Yazılar vitrinde HTML olarak basılır; önizleme aynı stil sınıfını kullanır. Yazının ürünlerini seçmek için
                 içeriğin herhangi bir yerine [urunler: NBB013, NBK197] yazın; yazılmazsa başlıktaki konuya göre seçilir.
+                Yüzük ölçeri yazının içine koymak için istediğiniz yere [arac: yuzuk-olcer] yazın.
               </p>
             </div>
 

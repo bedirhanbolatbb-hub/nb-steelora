@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { MARKA_ALT_SATIR_BUYUK } from '@/lib/metin/marka'
-import { LISTE_SAYFALARI } from '@/lib/catalog/categories'
+import { ALT_KATEGORILER, CATEGORIES, CIP_SAYFALARI, ERKEK_SAYFALARI, MALZEME_SAYFALARI } from '@/lib/catalog/categories'
 import type { CollectionCard } from '@/lib/collections'
 import { WHATSAPP_URL, YANIT_SAATLERI } from '@/lib/contact'
 import CerezTercihleriDugmesi from './CerezTercihleriDugmesi'
@@ -11,7 +11,12 @@ import { kunyeSatirlari } from '@/lib/layoutData'
 // Menüdeki kategoriler + malzeme sayfaları (21 Ara 2026: "Çelik Kolye",
 // "Çelik Bileklik", "Çelik Küpe" menüde yok; her sayfanın altından bağlanır).
 // Tek kaynak src/lib/catalog/categories.ts
-const categories = LISTE_SAYFALARI.map((c) => ({ href: `/kategori/${c.slug}`, label: c.title }))
+const bag = (c: { slug: string; title: string }) => ({ href: `/kategori/${c.slug}`, label: c.title })
+const categories = [...CATEGORIES, ...ALT_KATEGORILER, ...MALZEME_SAYFALARI].map(bag)
+
+// Çok aranan modellerin sayfaları (22 Ara 2026). Alışveriş sütununa eklenince
+// sütun 19 satıra çıkıyordu; geniş ekranda sütunların altında tek satır.
+const modeller = [...ERKEK_SAYFALARI, ...CIP_SAYFALARI].map(bag)
 
 // 24 Kas 2026 tasarım denetimi: "Yardım" başlığı altında on bir bağlantı
 // vardı; yardım ile yasal metinler karışıktı. İki ayrı grup.
@@ -177,6 +182,7 @@ export default function Footer({
                 baglantilar: [
                   { href: '/urunler', label: 'Tüm Ürünler' },
                   ...categories,
+                  ...modeller,
                   ...collections.map((k) => ({ href: `/koleksiyon/${k.slug}`, label: k.name })),
                 ],
                 hesap: false,
@@ -298,6 +304,20 @@ export default function Footer({
               ))}
             </ul>
           </div>
+        </div>
+
+        <div className="mt-10 hidden flex-wrap items-baseline gap-x-6 gap-y-2 border-t border-line/10 pt-6 md:flex">
+          <h4 className="font-body text-[12px] font-semibold uppercase tracking-[0.14em] text-accent">Çok aranan modeller</h4>
+          {modeller.map((m) => (
+            <Link
+              key={m.href}
+              href={m.href}
+              prefetch={false}
+              className="font-body text-[14px] text-line/80 transition-colors hover:text-accent"
+            >
+              {m.label}
+            </Link>
+          ))}
         </div>
       </div>
 

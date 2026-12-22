@@ -94,13 +94,14 @@ export function urunleriTazele(sluglar: string[], kartiDegisenler: string[] = []
  * NEDEN: blog kaydı eskiden `vitriniYenile` ile bütün sitenin önbelleğini
  * boşaltıyordu; arama motorları ~600 sayfayı yeniden ürettirdiği için sunucu
  * süresi kuralı içerik işini günde 1–2 kayda indirmişti. Yazı yalnız kendi
- * sayfasında, blog listesinde, ana sayfanın "son yazılar" şeridinde,
- * llms.txt'te ve site haritasında görünür.
+ * sayfasında, blog listesinde, ana sayfanın "son yazılar" şeridinde, rehber
+ * akışında (/blog/rss.xml), llms.txt'te ve site haritasında görünür.
  */
 export function blogTazele(slug: string): void {
   try {
     revalidatePath(`/blog/${slug}`)
     revalidatePath('/blog')
+    revalidatePath('/blog/rss.xml')
     revalidatePath('/')
     revalidatePath('/llms.txt')
     revalidatePath('/sitemap.xml')

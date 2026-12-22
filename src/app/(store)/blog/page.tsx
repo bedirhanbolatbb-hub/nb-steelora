@@ -13,11 +13,16 @@ import { webPageJsonLd, sayfaUstVerisi } from '@/lib/seo'
 const BLOG_ACIKLAMA =
   'Takı malzemesi, kararma, ölçü ve bakım rehberleri: çelik, kaplama, bijuteri, charm bileklik, yüzük ölçüsü ve kolye zinciri uzunluğu.'
 
-export const metadata: Metadata = sayfaUstVerisi({
+const ustVeri = sayfaUstVerisi({
   tamBaslik: 'Takı Rehberi: Malzeme, Ölçü ve Bakım Yazıları | NB Steelora',
   aciklama: BLOG_ACIKLAMA,
   yol: '/blog',
 })
+export const metadata: Metadata = {
+  ...ustVeri,
+  // Tarayıcı, haber okuyucu ve Pinterest akışı buradan bulur (22 Ara 2026).
+  alternates: { ...ustVeri.alternates, types: { 'application/rss+xml': [{ url: '/blog/rss.xml', title: 'NB Steelora Takı Rehberi' }] } },
+}
 
 // Yazıların kendisi gibi önbellekten: panel kaydı tazeler (lib/cache/vitrin
 // blogTazele). 22 Ara 2026'ya kadar her ziyarette sunucuda çiziliyordu.

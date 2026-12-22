@@ -9,9 +9,10 @@ import { digerYazilar, elleSecilenler, icerigiBol, konudakiYeri, konununUrunleri
 // 22 Ara 2026'da yayında olan 17 rehber: başlık → liste, düğme.
 const REHBERLER: [string, string, string][] = [
   ['İtalyan Bileklik Anlamı: Ne Demek, Neyi Simgeler?', '/kategori/bileklik?tip=italyan', 'İtalyan bileklik modellerini görün'],
-  ['Charm Bileklik Nedir? Türleri ve Nasıl Seçilir', '/kategori/bileklik?tip=charm', 'Charm bileklik modellerini görün'],
+  ['Charm Bileklik Nedir? Türleri ve Nasıl Seçilir', '/koleksiyon/charm-bileklikler', 'Charm bileklik modellerini görün'],
   ['Yüzük Ölçüsü Nasıl Belirlenir? Evde İp ve Cetvelle', '/kategori/yuzuk', 'Yüzük modellerini görün'],
-  ['Kolye Zinciri Kaç Santim Olmalı? 35-60 cm Rehberi', '/kategori/kolye', 'Kolye modellerini görün'],
+  ['Kolye Zinciri Kaç cm Olmalı? 40, 45, 50 ve 60 cm Nerede Durur?', '/kategori/kolye', 'Kolye modellerini görün'],
+  ['Bileklik Ölçüsü Nasıl Alınır? Ölçü Tablosu ve Modele Göre Pay', '/kategori/bileklik', 'Bileklik modellerini görün'],
   ['Çelik Küpe Nasıl Seçilir? Halka, Çivi ve Sallantı', '/kategori/celik-kupe', 'Çelik küpe modellerini görün'],
   ['En İyi Günlük Takılar — Sabahtan Geceye', '/urunler', 'Tüm ürünleri görün'],
   ['Terletmeyen Takı Nasıl Seçilir?', '/koleksiyon/316l-celik-takilar', '316L çelik takıları görün'],
@@ -31,6 +32,14 @@ for (const [baslik, adres, dugme] of REHBERLER) {
   assert.deepEqual([k.adres, k.dugme], [adres, dugme], baslik)
 }
 assert.equal(yaziKonusu('Halhal Nasıl Takılır?').adres, '/kategori/halhal')
+// Modelin kendi sayfası varsa süzgeçli adres yerine oraya (22 Ara 2026).
+const sahmeran = yaziKonusu('Şahmeran Bileklik Nedir? Nasıl Takılır?')
+assert.deepEqual([sahmeran.adres, sahmeran.dugme], ['/kategori/sahmeran-bileklik', 'Şahmeran bileklik modellerini görün'])
+assert.deepEqual(
+  ['Erkek Kolye ve Zincir Rehberi', 'Erkek Bileklik Kaç Santim Olmalı?', 'Erkek Küpe Nasıl Takılır?'].map((b) => yaziKonusu(b).adres),
+  ['/kategori/erkek-kolye', '/kategori/erkek-bileklik', '/kategori/kupe'],
+  'erkek yazısı erkek listesine gider; sayfası olmayan tür genel listeye'
+)
 
 // ── Ürünler: konuya uyan malzeme ve model; erkek ve tek harfli ürün yok ──
 const urunler: RehberUrunu[] = readFileSync(new URL('../../__testler__/aramaKatalogu.tsv', import.meta.url), 'utf8')

@@ -454,7 +454,8 @@ export function beslemeKalemleri(
     .filter((k): k is Alan[] => k !== null)
 }
 
-const kacir = (s: string) =>
+/** XML'de özel anlamı olan harfler. Rehber akışı da bunu kullanır (lib/blog/rss). */
+export const kacir = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;')
 
 function yaz(alanlar: Alan[], girinti: string): string {

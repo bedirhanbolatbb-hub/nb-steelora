@@ -68,6 +68,10 @@ const ALERJI_CELIK =
 const SUYA_DAYANIKLI =
   '316L çelik gündelik su temasında paslanmaya karşı dirençlidir; el yıkarken çıkarmanız gerekmez. Duş, deniz ve havuzdan önce çıkarmanızı öneririz: klor, tuz ve sabun kalıntısı uzun temasta yüzeyi, özellikle kaplamayı yıpratabilir. Ayrıntılar [Suya Dayanıklı Takılar](/blog/en-iyi-suya-dayanikli-takilar) rehberinde.'
 
+/** Zincir adları üç sayfada geçiyor (zincir kolye, erkek kolye, erkek bileklik); tarif tek yerde. */
+const GURMET_FIGARO =
+  'Gurmet zincirde yassı halkalar birbirinin üzerine yatar ve zincir düz oturur. Figaro zincirde birkaç küçük halkayı uzun bir halka izler; dizilim zincir boyunca tekrarlanır.'
+
 const PIERCING_GOVDE =
   "Bu sayfadaki piercinglerin gövdesi 316L paslanmaz çeliktir. Avrupa Birliği'nin delinmiş bölgeye takılan parçalar için koyduğu nikel salımı sınırı haftada 0,2 µg/cm²'dir. Malzemenin ayrıntıları [Paslanmaz Çelik Takı Nedir?](/blog/paslanmaz-celik-taki-nedir) rehberinde."
 
@@ -101,7 +105,7 @@ export const KATEGORI_REHBERLERI: Record<string, KategoriRehberi> = {
       {
         baslik: 'Zincir uzunluğu nasıl seçilir?',
         paragraflar: [
-          `${ZINCIR_OLCUSU} 40–45 cm zincir boyun dibine yakın durur. 50–60 cm zincir göğüs hizasına iner ve katmanlı kullanımda alttaki kolye olur. Ölçü tablosu [Kolye Zinciri Kaç Santim Olmalı?](/blog/kolye-zinciri-kac-santim-olmali) rehberinde.`,
+          `${ZINCIR_OLCUSU} 40–45 cm zincir boyun dibine yakın durur. 50–60 cm zincir göğüs hizasına iner ve katmanlı kullanımda alttaki kolye olur. Ölçü tablosu [Kolye Zinciri Kaç cm Olmalı?](/blog/kolye-zinciri-kac-santim-olmali) rehberinde.`,
         ],
       },
       { baslik: 'Bakım', paragraflar: [BAKIM] },
@@ -116,7 +120,7 @@ export const KATEGORI_REHBERLERI: Record<string, KategoriRehberi> = {
       },
       {
         soru: 'Erkek çelik kolye var mı?',
-        cevap: 'Erkeklere yönelik zincir kolyeler [Erkek Çelik Takılar](/koleksiyon/erkek-celik-takilar) seçkisinde bir arada.',
+        cevap: 'Evet. Erkeklere yönelik 316L çelik zincir kolyeler [Erkek Kolye Modelleri](/kategori/erkek-kolye) sayfasında bir arada.',
       },
       { soru: 'Kargo ve iade nasıl işliyor?', cevap: KARGO_IADE },
     ],
@@ -142,7 +146,7 @@ export const KATEGORI_REHBERLERI: Record<string, KategoriRehberi> = {
       {
         baslik: 'Bilek ölçüsü',
         paragraflar: [
-          `Bileğinizi mezurayla ölçüp 1,5–2 cm ekleyin; bu pay bilekliğin bileğe oturmasını ama sıkmamasını sağlar. ${BILEKLIK_OLCUSU} Ayrıntılar [Çelik Bileklik Nasıl Seçilir?](/blog/celik-bileklik-nasil-secilir) rehberinde.`,
+          `Bileğinizi mezurayla ölçüp 1,5–2 cm ekleyin; bu pay bilekliğin bileğe oturmasını ama sıkmamasını sağlar. ${BILEKLIK_OLCUSU} Ayrıntılar [Bileklik Ölçüsü Nasıl Alınır?](/blog/celik-bileklik-nasil-secilir) rehberinde.`,
         ],
       },
       {
@@ -163,7 +167,7 @@ export const KATEGORI_REHBERLERI: Record<string, KategoriRehberi> = {
       },
       {
         soru: 'Erkek çelik bileklik var mı?',
-        cevap: 'Erkeklere yönelik zincir bileklikler [Erkek Çelik Takılar](/koleksiyon/erkek-celik-takilar) seçkisinde bir arada.',
+        cevap: 'Evet. Erkeklere yönelik 316L çelik zincir bileklikler [Erkek Bileklik Modelleri](/kategori/erkek-bileklik) sayfasında bir arada.',
       },
       { soru: 'Kargo ve iade nasıl işliyor?', cevap: KARGO_IADE },
     ],
@@ -213,6 +217,12 @@ export const KATEGORI_REHBERLERI: Record<string, KategoriRehberi> = {
     h1: 'Kolye Modelleri',
     baglantilar: [
       { href: '/kategori/celik-kolye', label: '316L çelik kolyeler' },
+      { href: '/kategori/zincir-kolye', label: 'Zincir kolye' },
+      { href: '/kategori/inci-kolye', label: 'İnci kolye' },
+      { href: '/kategori/tasli-kolye', label: 'Taşlı kolye' },
+      { href: '/kategori/kalp-kolye', label: 'Kalpli kolye' },
+      { href: '/koleksiyon/harf-kolye', label: 'Harf kolye' },
+      { href: '/kategori/erkek-kolye', label: 'Erkek kolye' },
       { href: '/blog/kolye-zinciri-kac-santim-olmali', label: 'Zincir uzunluğu rehberi' },
     ],
     baslik: 'Kolye seçerken',
@@ -226,7 +236,13 @@ export const KATEGORI_REHBERLERI: Record<string, KategoriRehberi> = {
       {
         baslik: 'Zincir uzunluğu',
         paragraflar: [
-          `${ZINCIR_OLCUSU} 40–45 cm zincir boyun dibine yakın durur, 50–60 cm zincir göğüs hizasına iner. Ayrıntılar [Kolye Zinciri Kaç Santim Olmalı?](/blog/kolye-zinciri-kac-santim-olmali) rehberinde.`,
+          `${ZINCIR_OLCUSU} 40–45 cm zincir boyun dibine yakın durur, 50–60 cm zincir göğüs hizasına iner. Ayrıntılar [Kolye Zinciri Kaç cm Olmalı?](/blog/kolye-zinciri-kac-santim-olmali) rehberinde.`,
+        ],
+      },
+      {
+        baslik: 'Kolye ucundaki figürler ne anlatır?',
+        paragraflar: [
+          'Hediye alırken figürün anlamına da bakılır. Kuğu figürünün hikâyesini [Kuğu Kolye Anlamı](/blog/kugu-kolye-anlami) yazısında, kalp figürünü [Kalpli Kolye Modelleri](/kategori/kalp-kolye) sayfasında anlattık. İsim baş harfi arıyorsanız [Harf Kolye](/koleksiyon/harf-kolye) seçkisine, ay ve yıldız arıyorsanız [Ay, Yıldız ve Güneş Takıları](/koleksiyon/ay-yildiz-gunes-takilari) seçkisine bakabilirsiniz.',
         ],
       },
     ],
@@ -244,6 +260,9 @@ export const KATEGORI_REHBERLERI: Record<string, KategoriRehberi> = {
     baglantilar: [
       { href: '/kategori/celik-bileklik', label: '316L çelik bileklikler' },
       { href: '/koleksiyon/charm-bileklikler', label: 'Charm bileklikler' },
+      { href: '/kategori/sahmeran-bileklik', label: 'Şahmeran bileklik' },
+      { href: '/kategori/kelepce-bileklik', label: 'Kelepçe bileklik' },
+      { href: '/kategori/erkek-bileklik', label: 'Erkek bileklik' },
       { href: '/kategori/halhal', label: 'Halhal modelleri' },
     ],
     baslik: 'Bileklik seçerken',
@@ -257,7 +276,7 @@ export const KATEGORI_REHBERLERI: Record<string, KategoriRehberi> = {
       {
         baslik: 'Bilek ölçüsü',
         paragraflar: [
-          `Bileğinizi mezurayla ölçüp 1,5–2 cm ekleyin. ${BILEKLIK_OLCUSU} Ayrıntılar [Çelik Bileklik Nasıl Seçilir?](/blog/celik-bileklik-nasil-secilir) ve [Charm Bileklik Nedir?](/blog/charm-bileklik-nedir) rehberlerinde.`,
+          `Bileğinizi mezurayla ölçüp 1,5–2 cm ekleyin. ${BILEKLIK_OLCUSU} Ayrıntılar [Bileklik Ölçüsü Nasıl Alınır?](/blog/celik-bileklik-nasil-secilir) ve [Charm Bileklik Nedir?](/blog/charm-bileklik-nedir) rehberlerinde.`,
         ],
       },
     ],
@@ -273,7 +292,9 @@ export const KATEGORI_REHBERLERI: Record<string, KategoriRehberi> = {
   kupe: {
     h1: 'Küpe Modelleri',
     baglantilar: [
+      { href: '/kategori/halka-kupe', label: 'Halka küpe' },
       { href: '/kategori/celik-kupe', label: '316L çelik küpeler' },
+      { href: '/kategori/tragus-piercing', label: 'Tragus küpe' },
       { href: '/blog/celik-kupe-nasil-secilir', label: 'Küpe seçme rehberi' },
     ],
     baslik: 'Küpe seçerken',
@@ -282,6 +303,12 @@ export const KATEGORI_REHBERLERI: Record<string, KategoriRehberi> = {
         baslik: 'Çelik mi, kaplama mı?',
         paragraflar: [
           'Bu sayfada 316L paslanmaz çelik ve kaplama pirinç küpeler bir arada. Her kartta malzeme yazar; Filtrele bölümünden listeyi daraltabilirsiniz. Yalnız çelik küpeleri [Çelik Küpe Modelleri](/kategori/celik-kupe) sayfasında topladık. Kulak kıkırdağı, dudak ve göbek için modeller [Çelik Piercing](/kategori/piercing) sayfasında.',
+        ],
+      },
+      {
+        baslik: 'Halka, çivi, sallantılı ve kıkırdak küpe',
+        paragraflar: [
+          'Halka küpe kulak memesini çevreler; ince, kalın ve taşlı modelleri [Halka Küpe](/kategori/halka-kupe) sayfasında bir arada. Çivi küpe kulağa düz oturur ve arkadan tıpayla kapanır. Sallantılı küpede uç kısım aşağı sarkar, saça ve atkıya daha çok değer. Kıkırdak küpe kulağın üst kenarına takılır; sağ ve sol kulak için ayrı biçimde olabilir, ürün adına bakın.',
         ],
       },
     ],
@@ -298,6 +325,7 @@ export const KATEGORI_REHBERLERI: Record<string, KategoriRehberi> = {
     h1: 'Çelik Piercing Modelleri',
     baglantilar: [
       { href: '/kategori/gobek-piercing', label: 'Göbek piercing' },
+      { href: '/kategori/tragus-piercing', label: 'Tragus piercing' },
       { href: '/kategori/celik-kupe', label: '316L çelik küpeler' },
     ],
     baslik: 'Piercing seçerken',
@@ -331,18 +359,40 @@ export const KATEGORI_REHBERLERI: Record<string, KategoriRehberi> = {
   },
 
   yuzuk: {
-    h1: 'Yüzük Modelleri',
-    baglantilar: [{ href: '/blog/yuzuk-olcusu-nasil-belirlenir', label: 'Yüzük ölçüsü rehberi' }],
+    h1: 'Kadın Yüzük Modelleri',
+    baglantilar: [{ href: '/blog/yuzuk-olcusu-nasil-belirlenir', label: 'Yüzük ölçer ve ölçü tablosu' }],
     baslik: 'Yüzük seçerken',
     bolumler: [
       {
-        baslik: 'Ölçü ve malzeme',
+        baslik: 'Yüzük ölçüsü',
         paragraflar: [
-          'Ölçüsünden emin değilseniz ayarlanabilir modellere bakabilirsiniz. Ölçülü modellerde parmağınızın ölçüsünü evde kâğıt şerit ve cetvelle çıkarabilirsiniz: [Yüzük Ölçüsü Nasıl Belirlenir?](/blog/yuzuk-olcusu-nasil-belirlenir). Her kartta malzeme yazar: 316L çelik ya da kaplama pirinç.',
+          'Ölçülü modellerde numaranızı bilmeniz gerekir. Elinizdeki yüzüğü ekrana koyup numarasını okuyabilir ya da parmak çevrenizi ölçüp tablodan bakabilirsiniz: [Yüzük Ölçüsü Nasıl Alınır?](/blog/yuzuk-olcusu-nasil-belirlenir). Ölçüsünden emin değilseniz ayarlanabilir modelleri seçin.',
+        ],
+      },
+      {
+        baslik: 'Ayarlanabilir yüzük nasıl takılır?',
+        paragraflar: [
+          'Ayarlanabilir yüzüğün arkası açıktır. Parmağınıza geçirip iki ucu hafifçe birbirine yaklaştırın ya da açın; bir kez oturduktan sonra ayarı değiştirmeyin, sık açıp kapatmak metali yorar.',
+        ],
+      },
+      {
+        baslik: 'Malzeme ve bakım',
+        paragraflar: [
+          'Bu sayfada 316L paslanmaz çelik ve kaplama pirinç yüzükler bir arada; malzeme her kartta yazar. Yüzük suya, sabuna ve sürtünmeye en çok maruz kalan takıdır. Kaplama modelleri el yıkarken ve temizlik yaparken çıkarın. Farkını [Bijuteri Nedir?](/blog/bijuteri-ile-celik-taki-farki) yazısında karşılaştırdık.',
         ],
       },
     ],
-    sss: [{ soru: 'Kargo ve iade nasıl işliyor?', cevap: KARGO_IADE }],
+    sss: [
+      {
+        soru: 'Yüzük parmakta iz bırakır mı?',
+        cevap: 'Kaplama pirinç yüzüklerde kaplama aşındığında alttaki pirinç ter ve kremle tepkimeye girip ciltte yeşilimsi bir iz bırakabilir; iz sabunla çıkar. 316L çelikte bu beklenmez. Ayrıntılar [Bijuteri Nedir?](/blog/bijuteri-ile-celik-taki-farki) yazısında.',
+      },
+      {
+        soru: 'Yüzük ölçüsü bilinmeden hediye alınır mı?',
+        cevap: 'Ayarlanabilir bir model seçerseniz alınır. Ölçülü model için kişinin taktığı bir yüzüğün iç çapını ölçmeniz yeterlidir; çapa göre numara tablosu [Yüzük Ölçüsü Nasıl Alınır?](/blog/yuzuk-olcusu-nasil-belirlenir) rehberinde.',
+      },
+      { soru: 'Kargo ve iade nasıl işliyor?', cevap: KARGO_IADE },
+    ],
   },
 
   halhal: {
@@ -365,6 +415,8 @@ export const KATEGORI_REHBERLERI: Record<string, KategoriRehberi> = {
   erkek: {
     h1: 'Erkek Takı Modelleri',
     baglantilar: [
+      { href: '/kategori/erkek-bileklik', label: 'Erkek bileklik' },
+      { href: '/kategori/erkek-kolye', label: 'Erkek kolye' },
       { href: '/koleksiyon/erkek-celik-takilar', label: 'Erkek çelik takılar seçkisi' },
       { href: '/blog/kolye-zinciri-kac-santim-olmali', label: 'Zincir uzunluğu rehberi' },
     ],
@@ -384,10 +436,475 @@ export const KATEGORI_REHBERLERI: Record<string, KategoriRehberi> = {
     ],
   },
 
+  /*
+   * 22 Ara 2026 — çok aranan altı sayfa (lib/catalog/categories CIP_SAYFALARI,
+   * ERKEK_SAYFALARI). Ölçü ve malzeme cümleleri satıştaki ürünlerin verisiyle
+   * denetlendi: 11 erkek bileklik 19 cm, 20 erkek kolye 60 cm, hepsi 316L çelik;
+   * 7 şahmeran bileklik kaplama pirinç; 7 tragus modeli 316L çelik.
+   */
+  'erkek-bileklik': {
+    h1: 'Erkek Bileklik Modelleri',
+    giris: '316L paslanmaz çelik erkek bileklikler: gurmet, figaro, örgü ve halka zincir, 19 cm.',
+    baglantilar: [
+      { href: '/kategori/erkek-kolye', label: 'Erkek kolye' },
+      { href: '/kategori/erkek', label: 'Tüm erkek takıları' },
+      { href: '/blog/celik-bileklik-nasil-secilir', label: 'Bilek ölçüsü rehberi' },
+    ],
+    baslik: 'Erkek bileklik seçerken',
+    bolumler: [
+      {
+        baslik: 'Zincir türleri',
+        paragraflar: [
+          `${GURMET_FIGARO} Halka zincirde yuvarlak ya da oval halkalar aynı boyda sıralanır; burgulu modelde halkaların yüzeyi bükümlüdür. İnce örgü zincirde halkalar sık dizilir ve bileklik bilekte ip gibi durur.`,
+        ],
+      },
+      {
+        baslik: 'Bilek ölçüsü',
+        paragraflar: [
+          'Bileğinizi mezurayla ölçüp 1,5–2 cm ekleyin. Bu sayfadaki modeller 19 cm’dir; bu boy, çevresi 17–17,5 cm olan bileğe rahat oturur. Bileğiniz bundan kalınsa sipariş vermeden önce WhatsApp’tan sorabilirsiniz. Ölçümün adımları [Bileklik Ölçüsü Nasıl Alınır?](/blog/celik-bileklik-nasil-secilir) rehberinde.',
+        ],
+      },
+      {
+        baslik: 'Malzeme ve bakım',
+        paragraflar: [
+          `Bu sayfadaki bilekliklerin hepsi 316L paslanmaz çeliktir. Gümüş renkli çelik modellerde renk genellikle çeliğin kendi parlatılmış yüzeyidir. Malzemenin ayrıntıları [Paslanmaz Çelik Takı Nedir?](/blog/paslanmaz-celik-taki-nedir) rehberinde.`,
+          BAKIM,
+        ],
+      },
+    ],
+    sss: [
+      { soru: 'Erkek çelik bileklik kararır mı?', cevap: KARARIR_MI_CELIK },
+      {
+        soru: 'Erkek bileklik hangi kola takılır?',
+        cevap:
+          'Bağlayıcı bir kural yoktur. Saat takıyorsanız bilekliği öteki kola takmak iki çelik yüzeyin birbirine sürtünmesini önler. Yazı yazdığınız kolda bileklik masaya daha sık değer; bu sizi rahatsız ederse öteki kolu seçebilirsiniz.',
+      },
+      {
+        soru: 'Erkek bileklik kaç cm olmalı?',
+        cevap: 'Bilek çevrenize 1,5–2 cm ekleyin. Çevresi 17 cm olan bilek için 18,5–19 cm, 18 cm olan bilek için 19,5–20 cm uygundur. Bu sayfadaki modeller 19 cm’dir.',
+      },
+      {
+        soru: 'Bilekliğin takımı olan kolye var mı?',
+        cevap: 'Gurmet, figaro, örgü ve halka zincirlerin kolyeleri de var; hepsi [Erkek Kolye Modelleri](/kategori/erkek-kolye) sayfasında.',
+      },
+      { soru: 'Kargo ve iade nasıl işliyor?', cevap: KARGO_IADE },
+    ],
+  },
+
+  'erkek-kolye': {
+    h1: 'Erkek Kolye Modelleri',
+    giris: '316L paslanmaz çelik erkek kolyeler: gurmet, figaro, başak ve halka zincir, 60 cm.',
+    baglantilar: [
+      { href: '/kategori/erkek-bileklik', label: 'Erkek bileklik' },
+      { href: '/kategori/erkek', label: 'Tüm erkek takıları' },
+      { href: '/blog/kolye-zinciri-kac-santim-olmali', label: 'Zincir uzunluğu rehberi' },
+    ],
+    baslik: 'Erkek kolye seçerken',
+    bolumler: [
+      {
+        baslik: 'Zincir türleri',
+        paragraflar: [
+          `${GURMET_FIGARO} Başak zincirde halkalar buğday başağı gibi iç içe örülür ve zincir yuvarlak durur. Halka zincirde oval ya da burgulu halkalar aynı boyda sıralanır.`,
+          'Erkek zincir seçerken önce kalınlığa bakın: ince örgü ve ince başak zincir gömleğin altında az yer kaplar, kalın gurmet ve kalın başak giysinin üstünde de görünür.',
+        ],
+      },
+      {
+        baslik: '60 cm zincir nerede durur?',
+        paragraflar: [
+          'Bu sayfadaki kolyelerin zinciri 60 cm’dir ve göğüs hizasına iner. Boynunuz kalınsa aynı zincir biraz daha yukarıda durur. Boylar arasındaki farkı [Kolye Zinciri Kaç cm Olmalı?](/blog/kolye-zinciri-kac-santim-olmali) rehberinde tabloyla anlattık.',
+        ],
+      },
+      {
+        baslik: 'Malzeme ve bakım',
+        paragraflar: [
+          'Bu sayfadaki kolyelerin hepsi 316L paslanmaz çeliktir. Gümüş renkli çelik modellerde renk genellikle çeliğin kendi parlatılmış yüzeyidir. Malzemenin ayrıntıları [Paslanmaz Çelik Takı Nedir?](/blog/paslanmaz-celik-taki-nedir) rehberinde.',
+          BAKIM,
+        ],
+      },
+    ],
+    sss: [
+      { soru: 'Erkek çelik kolye kararır mı?', cevap: KARARIR_MI_CELIK },
+      {
+        soru: 'Erkek kolye kaç cm olmalı?',
+        cevap: '50 cm zincir köprücük kemiğinin altında, 60 cm zincir göğüs hizasında durur. Yakası açık giysilerde 50 cm de görünür; gömlek ve kazak üstüne takılacaksa 60 cm daha rahattır. Bu sayfadaki modeller 60 cm’dir.',
+      },
+      { soru: 'Çelik kolye alerji yapar mı?', cevap: ALERJI_CELIK },
+      { soru: 'Çelik kolye suya dayanıklı mı?', cevap: SUYA_DAYANIKLI },
+      { soru: 'Kargo ve iade nasıl işliyor?', cevap: KARGO_IADE },
+    ],
+  },
+
+  'zincir-kolye': {
+    h1: 'Zincir Kolye Modelleri',
+    giris: 'Uçsuz ve ince uçlu zincir kolyeler: İtalyan, yılan, arpa, gurmet ve figaro.',
+    baglantilar: [
+      { href: '/kategori/kolye', label: 'Tüm kolyeler' },
+      { href: '/kategori/erkek-kolye', label: 'Erkek kolye' },
+      { href: '/blog/kolye-zinciri-kac-santim-olmali', label: 'Zincir uzunluğu rehberi' },
+    ],
+    baslik: 'Zincir kolye seçerken',
+    bolumler: [
+      {
+        baslik: 'Zincir türleri',
+        paragraflar: [
+          'İtalyan zincir yassıdır; sık dizilmiş ince halkalar şerit gibi düz durur ve ışığı yansıtır. Yılan zincir yuvarlak ve pürüzsüzdür, halkaları dışarıdan ayırt edilmez. Arpa zincirde kısa, dolgun halkalar iç içe örülür.',
+          `${GURMET_FIGARO} Bu iki tür ağırlıkla erkek modellerinde.`,
+        ],
+      },
+      {
+        baslik: 'Uzunluk ve katmanlı kullanım',
+        paragraflar: [
+          `${ZINCIR_OLCUSU} 45 cm zincir çoğu kişide köprücük kemiğinin altına iner; 55–60 cm göğüs hizasında durur. İki zinciri üst üste takacaksanız aralarında en az 5 cm bırakın, yoksa birbirine dolanır.`,
+        ],
+      },
+      {
+        baslik: 'Yassı zincirin bakımı',
+        paragraflar: [
+          `İtalyan zincir ve öteki yassı zincirler sert bükülürse iz kalabilir. Katlamadan, düz ya da geniş bir halka hâlinde saklayın; uyurken çıkarın. ${BAKIM}`,
+        ],
+      },
+    ],
+    sss: [
+      {
+        soru: 'Zincir kolye kararır mı?',
+        cevap: 'Malzemeye bağlıdır. 316L çelik zincir kolay kararmaz; altın renkli modellerde yüzey kaplaması zamanla incelebilir. Malzeme her ürünün kartında ve sayfasında yazar. Ayrıntılar [Çelik Takı Kararır mı?](/blog/celik-taki-kararir-mi) rehberinde.',
+      },
+      {
+        soru: 'İtalyan zincir kolye nedir?',
+        cevap: 'Yassı ve esnek bir zincir türüdür. İnce halkalar o kadar sık dizilir ki kolye ince bir metal şerit gibi görünür. Adı zincirin biçimini anlatır; ürünün İtalya’da yapıldığı anlamına gelmez.',
+      },
+      {
+        soru: 'Zincir kolyeye uç takılır mı?',
+        cevap: 'Yılan ve ince zincirlere, halkası zincirden geçecek genişlikteki uçlar takılabilir. Yassı İtalyan zincir uçsuz kullanım içindir; ağır bir uç zinciri büker.',
+      },
+      { soru: 'Kargo ve iade nasıl işliyor?', cevap: KARGO_IADE },
+    ],
+  },
+
+  'kalp-kolye': {
+    h1: 'Kalpli Kolye Modelleri',
+    giris: 'Kalpli kolyeler: taşlı, kanatlı, inci detaylı ve üzerinde harf olan modeller.',
+    baglantilar: [
+      { href: '/kategori/kolye', label: 'Tüm kolyeler' },
+      { href: '/koleksiyon/sevgiliye-hediye-taki', label: 'Sevgiliye hediye takılar' },
+      { href: '/koleksiyon/harf-kolye', label: 'Harf kolye' },
+    ],
+    baslik: 'Kalpli kolye seçerken',
+    bolumler: [
+      {
+        baslik: 'Kalp figürü ne anlatır?',
+        paragraflar: [
+          'Kalp, sevginin en bilinen simgesidir. Kalpli kolye çoğunlukla sevgiliye ya da eşe alınır; anneye, kardeşe ve arkadaşa verildiğinde de aynı duyguyu taşır. Ölçü bilmeniz gerekmediği için hediye olarak yüzükten daha kolay seçilir.',
+        ],
+      },
+      {
+        baslik: 'Malzeme',
+        paragraflar: [
+          'Bu sayfada 316L paslanmaz çelik ve kaplama pirinç modeller bir arada olabilir; malzeme her kartta yazar. İki malzemenin farkı [Bijuteri Nedir?](/blog/bijuteri-ile-celik-taki-farki) yazısında. Zirkon taşlı modellerde taş gerçek pırlanta değildir.',
+        ],
+      },
+      {
+        baslik: 'Zincir uzunluğu',
+        paragraflar: [
+          `${ZINCIR_OLCUSU} 45 cm zincirde kalp köprücük kemiğinin altında durur. Ölçüler [Kolye Zinciri Kaç cm Olmalı?](/blog/kolye-zinciri-kac-santim-olmali) rehberinde.`,
+        ],
+      },
+    ],
+    sss: [
+      {
+        soru: 'Kalpli kolye kime hediye edilir?',
+        cevap: 'Sevgiliye ve eşe olduğu kadar anneye, kız kardeşe ve yakın arkadaşa da verilir. Hediye için derlediğimiz modeller [Sevgiliye Hediye Takılar](/koleksiyon/sevgiliye-hediye-taki) seçkisinde.',
+      },
+      {
+        soru: 'Kalpli kolyede harf olur mu?',
+        cevap: 'Kalp harf kolyelerde harf kalbin üzerindedir. Harfler hazır seçeneklerdir, isim yazımı yapılmaz. Bütün harfler [Harf Kolye](/koleksiyon/harf-kolye) seçkisinde.',
+      },
+      {
+        soru: 'Hediye notu eklenebilir mi?',
+        cevap: 'Evet. Ödeme adımındaki "Hediye Notu" alanına yazdığınız not paketin içine konur; ücretsizdir. Her sipariş hediye kutusunda gönderilir.',
+      },
+      { soru: 'Kargo ve iade nasıl işliyor?', cevap: KARGO_IADE },
+    ],
+  },
+
+  'sahmeran-bileklik': {
+    h1: 'Şahmeran Bileklik Modelleri',
+    giris: 'Şahmeran bileklikler: bilekten parmağa uzanan yüzüklü el zinciri modelleri.',
+    baglantilar: [
+      { href: '/kategori/bileklik', label: 'Tüm bileklikler' },
+      { href: '/blog/sahmeran-bileklik-nedir', label: 'Şahmeran bileklik rehberi' },
+    ],
+    baslik: 'Şahmeran bileklik seçerken',
+    bolumler: [
+      {
+        baslik: 'Şahmeran bileklik nedir?',
+        paragraflar: [
+          'Bilekteki zincirin elin üstünden geçip parmağa bağlandığı bilekliktir; yüzüklü bileklik, el zinciri ve el üstü bileklik adlarıyla da satılır. Adını, belden yukarısı kadın, aşağısı yılan olarak anlatılan Şahmeran’dan alır. Efsanenin en bilinen anlatımlarından biri Mersin’in Tarsus ilçesinde geçer; mağazamız da Mersin’de. Hikâyesini ve takının anlamını [Şahmeran Bileklik Nedir?](/blog/sahmeran-bileklik-nedir) rehberinde yazdık.',
+        ],
+      },
+      {
+        baslik: 'Nasıl takılır?',
+        paragraflar: [
+          'Önce yüzüğü ya da zincir halkayı parmağınıza geçirin, sonra bilekliği bileğinizde kapatın. Elinizi yumruk yapın: zincir parmağı çekmiyorsa boyu doğrudur, elin üstünde sarkıyorsa bilekteki ayar zincirini bir halka daraltın.',
+          'Zincirin uzunluğu ve yüzüğün ölçüsü ürün sayfasında yazmıyorsa sipariş vermeden önce WhatsApp’tan sorabilirsiniz.',
+        ],
+      },
+      {
+        baslik: 'Malzeme ve bakım',
+        paragraflar: [
+          'Bu sayfadaki modeller kaplama pirinçtir (bijuteri); altın ya da gümüş değildir. İnce zincir giysiye ve saça takılabildiği için uyurken ve spor yaparken çıkarmanızı öneririz. Su, parfüm ve krem kaplamayı yıpratır; takıyı kuru bir bezle silip kutusunda saklayın.',
+        ],
+      },
+    ],
+    sss: [
+      {
+        soru: 'Şahmeran bileklik hangi parmağa takılır?',
+        cevap: 'Çoğunlukla orta parmağa takılır; zincir böylece elin üstünde ortada durur. Yüzüğün ölçüsü uygunsa yüzük parmağı da olur. Bağlayıcı bir kural yoktur.',
+      },
+      {
+        soru: 'Şahmeran takmak ne anlama gelir?',
+        cevap: 'Şahmeran efsanelerde bilginin ve şifanın sahibi olarak anlatılır. Takının kendisine yüklenmiş tek bir anlam yoktur: bilgelik simgesi olarak da, yalnız el üstünü süslediği için de takılır. Efsanenin özeti [Şahmeran Bileklik Nedir?](/blog/sahmeran-bileklik-nedir) rehberinde.',
+      },
+      {
+        soru: 'Çelik şahmeran bileklik var mı?',
+        cevap: 'Bu sayfadaki şahmeran modelleri kaplama pirinçtir. Yalnız çelik bileklik arıyorsanız [Çelik Bileklik Modelleri](/kategori/celik-bileklik) sayfasına bakabilirsiniz.',
+      },
+      { soru: 'Kargo ve iade nasıl işliyor?', cevap: KARGO_IADE },
+    ],
+  },
+
+  'inci-kolye': {
+    h1: 'İnci Kolye Modelleri',
+    giris: 'İnci detaylı kolyeler: inci dizili, tek incili ve mineli çiçek modelleri, 316L çelik zincir.',
+    baglantilar: [
+      { href: '/kategori/kolye', label: 'Tüm kolyeler' },
+      { href: '/kategori/tasli-kolye', label: 'Taşlı kolye' },
+      { href: '/kategori/kalp-kolye', label: 'Kalpli kolye' },
+      { href: '/blog/kolye-zinciri-kac-santim-olmali', label: 'Zincir uzunluğu rehberi' },
+    ],
+    baslik: 'İnci kolye seçerken',
+    bolumler: [
+      {
+        baslik: 'Bu sayfadaki modeller',
+        paragraflar: [
+          'İki sıralı modellerde üstte küçük inci dizisi, altta nazar boncuklu ve taşlı zincir durur. Kilitli ve asimetrik zincir modellerinde inci, sarkan ince zincirin ucundadır. Mineli çiçek modellerinde inciler madalyonun üzerinde küçük bir ayrıntıdır; tek incili modelde ince zincirin ortasında bir inci bulunur.',
+        ],
+      },
+      {
+        baslik: 'Doğal inci, kültür incisi, takı incisi',
+        paragraflar: [
+          'Doğal inci istiridyenin kendiliğinden oluşturduğu incidir ve çok az bulunur. Kültür incisi istiridye çiftliklerinde yetiştirilir. Takı incisi ise cam ya da reçine boncuğun sedef görünümlü kaplanmasıyla yapılır. Sitemizdeki inciler takı incisidir; doğal ya da kültür incisi olarak satılmaz.',
+        ],
+      },
+      {
+        baslik: 'İnci kolyenin bakımı',
+        paragraflar: [
+          'İncinin yüzeyi metalden yumuşaktır; parfüm, saç spreyi ve krem onu matlaştırır. Kolyeyi en son takın, ilk çıkarın. Nemli yumuşak bezle silip kurulayın, duş, deniz ve havuzdan önce çıkarın. Sert taşlı takılarla aynı kutuya koymayın, inci çizilebilir.',
+        ],
+      },
+    ],
+    sss: [
+      {
+        soru: 'İnci kolye kaç cm olmalı?',
+        cevap: 'Zincir uzunluğu yazan inci kolyelerimiz 45 cm’dir ve köprücük kemiğinin altında durur. Boyların karşılaştırması [Kolye Zinciri Kaç cm Olmalı?](/blog/kolye-zinciri-kac-santim-olmali) rehberinde.',
+      },
+      {
+        soru: 'İnci kolye kararır mı?',
+        cevap: 'Zincir 316L paslanmaz çeliktir ve kolay kararmaz. Takı incisinin yüzeyi ise parfüm, krem ve terle zamanla matlaşabilir ya da sararabilir. Takmadan önce parfümün kurumasını beklemek bunu geciktirir.',
+      },
+      {
+        soru: 'İnci kolye nasıl kombinlenir?',
+        cevap: 'Tek incili ince kolye V yakayla ve askılı giysiyle, inci dizili iki sıralı kolye düz renk ve sade yakayla kullanılır. İnci dizisini ince bir zincir kolyeyle birlikte takacaksanız boylar arasında en az 5 cm bırakın.',
+      },
+      {
+        soru: 'İnci kolye kime hediye edilir?',
+        cevap: 'Anneye, eşe, kız kardeşe ve mezun olan bir arkadaşa verilir. İnci, haziran ayının doğum taşı sayılır; haziran doğumlular için de seçilir. Her sipariş hediye kutusunda gönderilir.',
+      },
+      { soru: 'Kargo ve iade nasıl işliyor?', cevap: KARGO_IADE },
+    ],
+  },
+  'halka-kupe': {
+    h1: 'Halka Küpe Modelleri',
+    giris: 'Halka küpeler: ince, kalın, üçlü, taşlı ve set modeller; 316L çelik ve kaplama pirinç.',
+    baglantilar: [
+      { href: '/kategori/kupe', label: 'Tüm küpeler' },
+      { href: '/koleksiyon/celik-halka-kupe', label: 'Çelik halka küpe' },
+      { href: '/blog/celik-kupe-nasil-secilir', label: 'Küpe seçme rehberi' },
+    ],
+    baslik: 'Halka küpe seçerken',
+    bolumler: [
+      {
+        baslik: 'Halka çapı nasıl seçilir?',
+        paragraflar: [
+          '10–12 mm çevresindeki küçük halkalar kulak memesine yakın durur ve saça az dolanır. 15–20 mm, her gün takılan ama görünen bir aralıktır. 30 mm ve üzeri halkalar yakaya, atkıya ve saça daha çok değer.',
+          'Alışkın olduğunuz çapı bulmak için elinizdeki bir halkayı düz bir yere koyup dış kenardan dış kenara ölçün. Çapı ürün sayfasında yazmayan modeli WhatsApp’tan sorabilirsiniz.',
+        ],
+      },
+      {
+        baslik: 'İnce, kalın, üçlü ve set modeller',
+        paragraflar: [
+          'İnce halka hafiftir; aynı çapta kalın halka kulakta daha ağır durur. Üçlü modelde üç halka tek küpede birleşir, tek delikle birkaç küpe takılmış gibi görünür. Setlerde birden çok parça bulunur; kulağında iki ya da üç delik olanlar parçaları birlikte takabilir.',
+        ],
+      },
+      {
+        baslik: 'Malzeme ve kilit',
+        paragraflar: [
+          'Bu sayfada 316L paslanmaz çelik ve kaplama pirinç modeller bir arada; malzeme her kartta yazar. Yalnız çelik olanlar [Çelik Halka Küpe](/koleksiyon/celik-halka-kupe) seçkisinde. Kulak deliğinden geçen çubuk tenle sürekli temastadır, alerjiniz varsa malzemeye ayrıca bakın: [Çelik Takı Zararlı mı?](/blog/celik-taki-saglikli-mi). Kilit türlerini [Çelik Küpe Nasıl Seçilir?](/blog/celik-kupe-nasil-secilir) rehberinde karşılaştırdık.',
+        ],
+      },
+    ],
+    sss: [
+      {
+        soru: 'Halka küpe kaç mm olmalı?',
+        cevap: 'Her gün takmak için 10–20 mm, uzaktan da görünmesi için 30 mm ve üzeri seçilir. Kulak memeniz kısaysa küçük çaplı halka memeye daha düzgün oturur.',
+      },
+      {
+        soru: 'Halka küpeyle uyunur mu?',
+        cevap: 'Çıkarmanızı öneririz. Halka yastığa ve saça takılabilir, kilidi uykuda açılabilir. Çıkarmak istemiyorsanız küçük çaplı ve sıkı kapanan bir model seçin.',
+      },
+      {
+        soru: 'Kulağı delik olmayanlar için halka küpe var mı?',
+        cevap: 'Sıkıştırmalı halka küpe kulak memesini iki yandan tutar, delik gerektirmez. Bu tipte erkek modellerimiz var: gümüş renkli ve siyah, 316L paslanmaz çelik. [Erkek](/kategori/erkek) sayfasında da görebilirsiniz.',
+      },
+      {
+        soru: 'Küpe iade edilebilir mi?',
+        cevap: `Evet. Küpe ve piercing dahil bütün ürünler teslim tarihinden itibaren ${CAYMA_SURESI_GUN} gün içinde iade edilebilir; yalnız kişiye özel hazırlanan ürünler bunun dışındadır.`,
+      },
+      { soru: 'Kargo ve iade nasıl işliyor?', cevap: KARGO_IADE },
+    ],
+  },
+  'tasli-kolye': {
+    h1: 'Taşlı Kolye Modelleri',
+    giris: 'Zirkon taşlı kolyeler: kalp, yonca, damla, güneş ve kelebek; 316L çelik ve kaplama pirinç.',
+    baglantilar: [
+      { href: '/kategori/kolye', label: 'Tüm kolyeler' },
+      { href: '/kategori/inci-kolye', label: 'İnci kolye' },
+      { href: '/kategori/kalp-kolye', label: 'Kalpli kolye' },
+      { href: '/koleksiyon/ay-yildiz-gunes-takilari', label: 'Ay, yıldız ve güneş' },
+    ],
+    baslik: 'Taşlı kolye seçerken',
+    bolumler: [
+      {
+        baslik: 'Zirkon taş nedir?',
+        paragraflar: [
+          'Takıda zirkon adıyla satılan taş, laboratuvarda üretilen kübik zirkonyadır. Saydamdır ve ışığı pırlantaya benzer biçimde kırar, ama pırlanta değildir. Doğada bulunan zirkon minerali ise başka bir taştır. Bu sayfadaki ürünlerin hiçbirinde pırlanta yoktur.',
+        ],
+      },
+      {
+        baslik: 'Gövde malzemesi',
+        paragraflar: [
+          'Bu sayfada 316L paslanmaz çelik ve kaplama pirinç modeller bir arada; malzeme her kartta yazar. Kolyenin ne kadar dayanacağını taştan çok gövde belirler: çelik gövde pasa ve tere dayanıklıdır, pirinç gövdede kaplama zamanla incelebilir. Farkını [Bijuteri Nedir?](/blog/bijuteri-ile-celik-taki-farki) yazısında karşılaştırdık.',
+        ],
+      },
+      {
+        baslik: 'Taşlı kolyenin bakımı',
+        paragraflar: [
+          'Zirkonun parlaklığını en çok krem, sabun ve ten yağı azaltır. Ilık suyla nemlendirdiğiniz yumuşak bezle silip kurulayın. Diş macunu, karbonat ve sirke kaplamayı çizer ya da matlaştırır, kullanmayın. Taşlar küçük tırnaklarla tutulur; kolyeyi ucundan çekerek çıkarmayın.',
+        ],
+      },
+    ],
+    sss: [
+      {
+        soru: 'Zirkon ile pırlanta arasındaki fark nedir?',
+        cevap: 'Pırlanta kesilmiş elmastır ve bilinen en sert mineraldir. Takıda kullanılan kübik zirkonya laboratuvarda üretilir, elmastan yumuşaktır ve yıllar içinde çizilebilir. Görünüşleri benzer, fiyatları çok farklıdır.',
+      },
+      {
+        soru: 'Zirkon taşlı kolye kararır mı?',
+        cevap: 'Taşın kendisi kolay kararmaz; üzerinde biriken krem ve yağ parlaklığını azaltır, silince açılır. Renk değişimi çoğunlukla gövdededir: kaplama pirinçte kaplama incelebilir, 316L çelik kolay kararmaz.',
+      },
+      {
+        soru: 'Taşlı kolye her gün takılır mı?',
+        cevap: 'Çelik gövdeli, taşı yüzeye yakın duran modeller her gün takılabilir. Sallantılı ve çok taşlı modeller giysiye daha kolay takılır; duştan ve uykudan önce çıkarın.',
+      },
+      { soru: 'Kargo ve iade nasıl işliyor?', cevap: KARGO_IADE },
+    ],
+  },
+  'kelepce-bileklik': {
+    h1: 'Kelepçe Bileklik Modelleri',
+    giris: 'Kelepçe bileklikler: düz, dalgalı, mineli ve kelebek figürlü; 316L çelik ve kaplama pirinç.',
+    baglantilar: [
+      { href: '/kategori/bileklik', label: 'Tüm bileklikler' },
+      { href: '/kategori/celik-bileklik', label: '316L çelik bileklikler' },
+      { href: '/blog/celik-bileklik-nasil-secilir', label: 'Bilek ölçüsü rehberi' },
+    ],
+    baslik: 'Kelepçe bileklik seçerken',
+    bolumler: [
+      {
+        baslik: 'Kelepçe bileklik nedir?',
+        paragraflar: [
+          'Kelepçe, zinciri olmayan sert bilekliktir. Ucu açık modeller bileğe yandan takılır. Menteşeli modeller açılır ve bilekte kapanır. Kapalı halka biçimindeki bilezikler ise elden geçirilir. Zincir bileklikten farkı, bilekte dönse de biçimini korumasıdır.',
+        ],
+      },
+      {
+        baslik: 'Ölçü nasıl okunur?',
+        paragraflar: [
+          'Kelepçe ve bilezikte mm ile verilen ölçü iç çaptır. 60 mm iç çap 18,8 cm, 65 mm iç çap 20,4 cm iç çevre demektir. Ucu açık ve menteşeli modelde bilek çevrenize 1,5–2 cm ekleyip bu sayıyla karşılaştırın. Kapalı bilezikte bilek değil, elin en geniş yeri ölçülür: [Bileklik Ölçüsü Nasıl Alınır?](/blog/celik-bileklik-nasil-secilir)',
+        ],
+      },
+      {
+        baslik: 'Malzeme ve bakım',
+        paragraflar: [
+          `Bu sayfada 316L paslanmaz çelik ve kaplama pirinç modeller bir arada; malzeme her kartta yazar. Mineli yüzey sert darbede çatlayabilir, mineli modeli spor yaparken ve temizlikte çıkarın. ${BAKIM}`,
+        ],
+      },
+    ],
+    sss: [
+      {
+        soru: 'Kelepçe ile bilezik arasındaki fark nedir?',
+        cevap: 'Bilezik kapalı bir halkadır ve elden geçirilerek takılır. Kelepçenin ucu açıktır ya da menteşesi vardır, bileğe doğrudan takılır. Günlük dilde iki ad birbirinin yerine de kullanılır.',
+      },
+      {
+        soru: 'Kelepçe bileklik bileği sıkar mı?',
+        cevap: 'İç çevresi bilek çevrenizden 1,5–2 cm geniş olan model sıkmaz. Ucu açık modeller hafifçe açılıp kapanarak oturur; ayarı bir kez yapıp öyle bırakın, sık sık bükmek metali yorar.',
+      },
+      {
+        soru: 'Birkaç kelepçe birlikte takılır mı?',
+        cevap: 'Takılır. Metal yüzeyler birbirine sürtündüğü için kaplama modellerde kaplama daha çabuk incelir. Çelik ve kaplama modeli ayrı kollara takabilirsiniz.',
+      },
+      { soru: 'Kargo ve iade nasıl işliyor?', cevap: KARGO_IADE },
+    ],
+  },
+  'tragus-piercing': {
+    h1: 'Tragus Piercing Modelleri',
+    giris: '316L paslanmaz çelik tragus piercing ve küpe modelleri: çiçek, kedi, çengelli iğne.',
+    baglantilar: [
+      { href: '/kategori/piercing', label: 'Tüm piercingler' },
+      { href: '/kategori/gobek-piercing', label: 'Göbek piercing' },
+    ],
+    baslik: 'Tragus piercing seçerken',
+    bolumler: [
+      {
+        baslik: 'Tragus nedir?',
+        paragraflar: [
+          'Tragus, kulak kanalının önünde duran küçük kıkırdak çıkıntıdır. Alan dar olduğu için burada küçük figürlü ve kulağa düz oturan takılar kullanılır. Tragus küpe ile tragus piercing aynı takının iki adıdır.',
+        ],
+      },
+      { baslik: 'Gövde malzemesi', paragraflar: [PIERCING_GOVDE, ILK_PIERCING] },
+      {
+        baslik: 'Ölçü ve bakım',
+        paragraflar: [
+          `Çubuğun uzunluğu ya da kalınlığı ürün sayfasında yazmıyorsa sipariş vermeden önce WhatsApp’tan sorabilirsiniz. ${BAKIM}`,
+        ],
+      },
+    ],
+    sss: [
+      {
+        soru: 'Tragus küpe ile piercing aynı şey mi?',
+        cevap: 'Evet, ikisi de tragusa takılan takı için kullanılır. Kulak memesi küpesinden farkı gövdesinin ince ve kısa olması, arkasının düz ya da vidalı kapanmasıdır.',
+      },
+      PIERCING_IADE,
+      { soru: 'Kargo ve iade nasıl işliyor?', cevap: KARGO_IADE },
+    ],
+  },
+
   setler: {
     h1: 'Takı Setleri',
-    baglantilar: [{ href: '/koleksiyon/hediye-favorileri', label: 'Hediye Favorileri seçkisi' }],
-    baslik: 'Set seçerken',
+    baglantilar: [
+      { href: '/koleksiyon/hediye-favorileri', label: 'Hediye Favorileri seçkisi' },
+      { href: '/koleksiyon/sevgiliye-hediye-taki', label: 'Sevgiliye hediye takılar' },
+      { href: '/koleksiyon/arkadasa-hediye-taki', label: 'Arkadaşa hediye takılar' },
+    ],
+    baslik: 'Takı seti seçerken',
     bolumler: [
       {
         baslik: 'Hediye setlerinde ne var?',
@@ -395,8 +912,28 @@ export const KATEGORI_REHBERLERI: Record<string, KategoriRehberi> = {
           'Hediye setlerinde kolye, bileklik ve küpe bir arada gelir. Parçalar birlikte ya da ayrı ayrı takılabilir; her parça kendi kutusunda gönderilir. Setlerde 316L çelik ve kaplama pirinç parçalar bir arada bulunabilir; parçaların malzemesi ürün sayfasında yazar.',
         ],
       },
+      {
+        baslik: 'Figüre göre set seçimi',
+        paragraflar: [
+          'Üç parçalı setlerde kolye, bileklik ve küpe aynı temayı taşır: ay ve yıldız, ay ve güneş, hilal ve yıldız, kanatlı figür, mektup ve tüy, arı ve çiçek. Kişinin sevdiği figürü biliyorsanız ondan başlayın; bilmiyorsanız altın mı gümüş renk mi taktığına bakıp rengi seçin.',
+        ],
+      },
+      {
+        baslik: 'Küpe ve yüzük setleri',
+        paragraflar: [
+          'Küpe setinde birden çok parça aynı kutuda gelir; ikinci ya da üçüncü kulak deliği olanlar birlikte takabilir. Yüzük setinde birkaç ince yüzük üst üste ya da farklı parmaklara takılır. Parça sayısı ürün adında ya da açıklamasında yazar.',
+        ],
+      },
     ],
     sss: [
+      {
+        soru: 'Takı seti kime hediye edilir?',
+        cevap: 'Sevgiliye, eşe, anneye, kız kardeşe ve yakın arkadaşa verilir. Kolye, bileklik ve küpeden oluşan sette yüzük bulunmadığı için ölçü bilmeniz gerekmez.',
+      },
+      {
+        soru: 'Setteki parçalar ayrı ayrı takılır mı?',
+        cevap: 'Takılır. Parçalar birbirine bağlı değildir; kolyeyi bir gün, bileklik ve küpeyi başka bir gün takabilirsiniz.',
+      },
       {
         soru: 'Siparişe hediye notu eklenebilir mi?',
         cevap: 'Evet. Ödeme adımındaki "Hediye Notu" alanına yazdığınız not paketin içine konur; ücretsizdir.',

@@ -10,9 +10,13 @@ import BolumBasligi from '@/components/home/BolumBasligi'
 import JsonLd from '@/components/seo/JsonLd'
 import KirintiYolu from '@/components/seo/KirintiYolu'
 import { yaziTarihi } from '@/lib/blog/tarih'
-import { articleJsonLd, sayfaUstVerisi } from '@/lib/seo'
+import { articleJsonLd, sayfaUstVerisi, SITE_URL } from '@/lib/seo'
 import ProductGrid from '@/components/store/ProductGrid'
+import RehberPini from '@/components/store/RehberPini'
+import YaziAraci from '@/components/store/YaziAraci'
+import { pinGorseli } from '@/lib/blog/rss'
 import {
+  aracaBol,
   digerYazilar,
   elleSecilenler,
   icerigiBol,
@@ -106,6 +110,7 @@ export default async function BlogPostPage({
   const karisik =
     konu.celik && !konu.tur && [...yaziIcinde, ...yaziAltinda].some((u) => u.material_type !== 'stainless_steel')
   const kutuBasligi = karisik ? 'Bu yazıyla ilgili ürünler' : konu.baslik
+  const pin = pinGorseli(slug)
 
   return (
     <>
@@ -115,7 +120,7 @@ export default async function BlogPostPage({
           slug,
           title: post.title,
           description: post.excerpt || '',
-          image: post.cover_image || null,
+          images: [post.cover_image || null, pin && SITE_URL + pin],
           publishedAt: post.published_at || null,
           updatedAt: post.updated_at || null,
         })}
@@ -167,7 +172,7 @@ export default async function BlogPostPage({
           </div>
 
           {/* Content */}
-          <div className="prose-blog" dangerouslySetInnerHTML={{ __html: ilkBolum }} />
+          <YaziMetni html={ilkBolum} />
 
           {yaziIcinde.length > 0 && (
             <aside aria-label={kutuBasligi} className="my-8 border-y border-line py-6">
@@ -187,7 +192,9 @@ export default async function BlogPostPage({
             </aside>
           )}
 
-          {devami && <div className="prose-blog" dangerouslySetInnerHTML={{ __html: devami }} />}
+          {devami && <YaziMetni html={devami} />}
+
+          <RehberPini slug={slug} baslik={post.title} />
         </div>
 
         {/* Yazı sonu — konusuna uyan ürünler ve tam listesi */}
@@ -252,6 +259,18 @@ export default async function BlogPostPage({
           </section>
         )}
       </div>
+    </>
+  )
+}
+
+/** Yazının bir bölümü; içinde "[arac: …]" işareti varsa araç o yerde basılır. */
+function YaziMetni({ html }: { html: string }) {
+  const { once, arac, sonra } = aracaBol(html)
+  return (
+    <>
+      <div className="prose-blog" dangerouslySetInnerHTML={{ __html: once }} />
+      {arac && <YaziAraci ad={arac} />}
+      {sonra && <div className="prose-blog" dangerouslySetInnerHTML={{ __html: sonra }} />}
     </>
   )
 }

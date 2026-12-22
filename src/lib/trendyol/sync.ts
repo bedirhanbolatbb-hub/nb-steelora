@@ -2,7 +2,7 @@ import { fetchApprovedProducts, fetchStockAndPriceMap } from './client'
 import { malzemeCoz, malzemeYazilacak, type MalzemeTipi } from '@/lib/catalog/material'
 import { sonYazilanBarkodlar } from './stokKuyrugu'
 import { modelKoduKolonuVar, modelKoduTemizle } from '@/lib/catalog/urunKodlari'
-import { renkTemizle } from '@/lib/catalog/renk'
+import { renkOzelligi } from '@/lib/catalog/renk'
 import { renkKolonuVar } from '@/lib/catalog/renkVerisi'
 import { icerikDegisti, karsilastirilanAlanlar, vitrinFarki } from './vitrinFarki'
 import { createClient as createSupabaseClient } from '@supabase/supabase-js'
@@ -93,7 +93,7 @@ function flattenContents(contents: any[]): VariantRow[] {
     // içeriktir); varyantta ayrıca yazıyorsa o değer önceliklidir (aşağıda).
     // Ham değer yazılır; süzgeç grubuna çevirme görüntüleme katmanında
     // (lib/catalog/renk) — harf kolyelerinde bu alan harfi taşır.
-    const contentColor = renkTemizle(findAttribute(content.attributes, 'Renk'))
+    const contentColor = renkOzelligi(content.attributes)
     const siblings = (content.variants || []).filter(
       (v: any) => v?.barcode && !v.archived && v.onSale !== false
     )
@@ -115,7 +115,7 @@ function flattenContents(contents: any[]): VariantRow[] {
         variantLabel: labelsDistinguish ? labels[i] : null,
         gender,
         material,
-        color: renkTemizle(findAttribute(variant.attributes, 'Renk')) ?? contentColor,
+        color: renkOzelligi(variant.attributes) ?? contentColor,
       })
     })
   }

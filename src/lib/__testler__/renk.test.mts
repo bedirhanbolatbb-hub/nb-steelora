@@ -1,4 +1,4 @@
-import { RENK_SUZGECI, renkGrubu, renkSecenekleri, renkTemizle, renkeGoreSuz, type RenkGrubu } from '@/lib/catalog/renk'
+import { RENK_SUZGECI, renkGrubu, renkOzelligi, renkSecenekleri, renkTemizle, renkeGoreSuz, type RenkGrubu } from '@/lib/catalog/renk'
 
 /**
  * Renk süzgeci testleri (24 Kas 2026). Örnek değerler ve adlar KarPanel'deki
@@ -68,6 +68,13 @@ e('süz: parametre yok → liste aynı', renkeGoreSuz(urunler, harita, undefined
 e('süz: bilinmeyen değer → liste aynı', renkeGoreSuz(urunler, harita, 'mor').length, 5)
 e('süz: renk verisi yokken liste aynı (eski bağlantı boş sayfa açmaz)', renkeGoreSuz(urunler, new Map(), 'altin').length, 5)
 e('süz: sıra korunur', renkeGoreSuz([{ id: 'c' }, { id: 'a' }], harita, 'altin').map((u) => u.id), ['c', 'a'])
+
+// ── Özellik listesi: iki "Renk" gelince sıra sonucu değiştirmez (22 Ara 2026)
+const oz = (...d: unknown[]) => d.map((v) => ({ attributeName: 'Renk', attributeValue: v }))
+e('harf + web rengi → harf', [renkOzelligi(oz('Altın', 'B')), renkOzelligi(oz('B', 'Altın'))], ['B', 'B'])
+e('iki renk → sıradan bağımsız aynı değer', [renkOzelligi(oz('Silver', 'Gümüş')), renkOzelligi(oz('Gümüş', 'Silver'))], ['Gümüş', 'Gümüş'])
+e('tek renk aynen', renkOzelligi([{ attributeName: 'Beden', attributeValue: '45 cm' }, ...oz(' Altın ')]), 'Altın')
+e('renk yoksa null', [renkOzelligi([]), renkOzelligi(undefined), renkOzelligi(oz(null, ' '))], [null, null, null])
 
 console.log(`\n  ${g} geçti, ${k} kaldı`)
 process.exit(k ? 1 : 0)

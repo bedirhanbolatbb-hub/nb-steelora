@@ -563,7 +563,8 @@ export type ArticleSeoInput = {
   slug: string
   title: string
   description: string
-  image: string | null
+  /** Kapak ve varsa dikey rehber görseli; boş olanlar elenir. */
+  images: (string | null)[]
   publishedAt: string | null
   updatedAt: string | null
 }
@@ -584,7 +585,8 @@ export function articleJsonLd(a: ArticleSeoInput) {
   }
 
   if (a.description) data.description = truncate(a.description, 300)
-  if (a.image) data.image = a.image
+  const gorseller = a.images.filter((g): g is string => Boolean(g))
+  if (gorseller.length) data.image = gorseller
   if (a.publishedAt) data.datePublished = a.publishedAt
   if (a.updatedAt) data.dateModified = a.updatedAt
 

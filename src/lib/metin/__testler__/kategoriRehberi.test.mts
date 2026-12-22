@@ -7,21 +7,26 @@
  */
 import { strict as assert } from 'node:assert'
 import { KATEGORI_REHBERLERI, rehberDuzMetin } from '@/lib/metin/kategoriRehberi'
-import { LISTE_SAYFALARI, MALZEME_SAYFALARI, getCategory } from '@/lib/catalog/categories'
+import { CIP_SAYFALARI, ERKEK_SAYFALARI, LISTE_SAYFALARI, MALZEME_SAYFALARI, getCategory } from '@/lib/catalog/categories'
 import { kategoriMetaAciklamasi, kategoriSeoBasligi, kategoriTanitimi } from '@/lib/metin/kategoriMetni'
 import { FREE_SHIPPING_LABEL } from '@/lib/shipping'
 import { CAYMA_SURESI_GUN } from '@/lib/legal/sozlesme'
 
-// 21 Ara 2026 itibarıyla yayında olan rehber ve seçki adresleri.
+// 22 Ara 2026 itibarıyla yayında olan rehber ve seçki adresleri.
 const BLOG = [
   'italyan-bileklik-anlami-ne-demek-neyi-simgeler', 'charm-bileklik-nedir', 'yuzuk-olcusu-nasil-belirlenir',
   'kolye-zinciri-kac-santim-olmali', 'celik-kupe-nasil-secilir', 'en-iyi-gunluk-takilar',
-  'terletmeyen-taki-nasil-secilir', 'kararmayan-taki-nasil-anlasilir', 'celik-taki-saglikli-mi',
+  'kararmayan-taki-nasil-anlasilir', 'celik-taki-saglikli-mi',
   'bijuteri-ile-celik-taki-farki', 'en-iyi-suya-dayanikli-takilar', 'celik-bileklik-nasil-secilir',
-  'uzun-omurlu-kolye-nasil-secilir', 'celik-taki-kararir-mi', 'paslanmaz-celik-taki-nedir',
-  'premium-kaplama-taki-nedir', 'en-iyi-celik-taki-markalari',
+  'celik-taki-kararir-mi', 'paslanmaz-celik-taki-nedir',
+  'premium-kaplama-taki-nedir', 'en-iyi-celik-taki-markalari', 'sahmeran-bileklik-nedir', 'kugu-kolye-anlami',
+  'cinko-taki-kararir-mi', 'taki-damgalari-18k-gp-925-316l-ve-fashion-jewelry-ne-demek',
 ]
-const KOLEKSIYON = ['gunluk-zarafet', 'hediye-favorileri', 'statement-pieces', '316l-celik-takilar', 'charm-bileklikler', 'erkek-celik-takilar']
+const KOLEKSIYON = [
+  'gunluk-zarafet', 'hediye-favorileri', 'statement-pieces', '316l-celik-takilar', 'charm-bileklikler', 'erkek-celik-takilar',
+  'harf-kolye', 'sevgiliye-hediye-taki', 'ay-yildiz-gunes-takilari',
+  'celik-halka-kupe', 'arkadasa-hediye-taki',
+]
 const GECERLI = new Set([
   ...BLOG.map((s) => `/blog/${s}`),
   ...KOLEKSIYON.map((s) => `/koleksiyon/${s}`),
@@ -101,6 +106,15 @@ for (const def of LISTE_SAYFALARI) {
   }
   const meta = kategoriMetaAciklamasi(r.giris ?? kategoriTanitimi(def.slug, def.title)[0], hizmet)
   assert.ok(meta.length <= 160 && meta.includes(FREE_SHIPPING_LABEL), `${def.slug}: meta ${meta.length} kr.`)
+}
+
+// Çok aranan modellerin sayfaları: başlık aranan adla başlar, 60 karakteri
+// (marka soneki dahil) aşmaz; varsayılan tanıtım rehberin girişidir.
+for (const def of [...CIP_SAYFALARI, ...ERKEK_SAYFALARI]) {
+  const baslik = kategoriSeoBasligi(def.slug, def.title)
+  assert.ok(baslik.startsWith(def.title), `${def.slug}: arama başlığı "${baslik}"`)
+  assert.ok(`${baslik} | NB Steelora`.length <= 61, `${def.slug}: başlık ${baslik.length + 14} kr.`)
+  assert.equal(kategoriTanitimi(def.slug, def.title)[0], KATEGORI_REHBERLERI[def.slug].giris, `${def.slug}: varsayılan tanıtım`)
 }
 
 // Kolye/küpe/yüzük kaplama pirinç de listeliyor: başlıkta "Çelik" yazmamalı.
