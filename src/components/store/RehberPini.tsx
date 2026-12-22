@@ -1,17 +1,18 @@
-import { pinGorseli } from '@/lib/blog/rss'
+import { pinGorseli, pinMedyasi } from '@/lib/blog/rss'
 import { SITE_URL } from '@/lib/seo'
 
 /**
  * Yazı sonunda dikey rehber görseli ve Pinterest'e kaydetme bağlantısı
- * (22 Ara 2026). Görsel sitenin kendi adresinde: hem görsel aramada yazıya
- * bağlanır hem kaydedilen Pin doğrudan yazıya döner. Görseli olmayan yazıda
- * basılmaz.
+ * (22 Ara 2026). Görsel sitenin kendi adresinde: görsel aramada yazıya
+ * bağlanır. Pinterest'e medya deposundaki kopyası verilir (bkz. PIN_MEDYASI);
+ * kaydedilen Pin doğrudan yazıya döner. Görseli olmayan yazıda basılmaz.
  */
 export default function RehberPini({ slug, baslik }: { slug: string; baslik: string }) {
   const gorsel = pinGorseli(slug)
-  if (!gorsel) return null
+  const medya = pinMedyasi(slug)
+  if (!gorsel || !medya) return null
   const e = encodeURIComponent
-  const kaydet = `https://www.pinterest.com/pin/create/button/?url=${e(`${SITE_URL}/blog/${slug}`)}&media=${e(SITE_URL + gorsel)}&description=${e(baslik)}`
+  const kaydet = `https://www.pinterest.com/pin/create/button/?url=${e(`${SITE_URL}/blog/${slug}`)}&media=${e(medya)}&description=${e(baslik)}`
   return (
     <aside aria-label="Rehberi kaydedin" className="mt-10 flex items-center gap-5 border-t border-line pt-8">
       {/* eslint-disable-next-line @next/next/no-img-element -- dosya zaten ölçüsünde; görsel dönüştürme kotası harcanmaz */}

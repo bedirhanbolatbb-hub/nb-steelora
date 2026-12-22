@@ -10,33 +10,46 @@ export type AkisYazisi = {
 }
 
 /**
- * Pinterest'e özel dikey görseli olan yazılar (public/pin/<slug>.jpg, 1000×1500):
- * ürün fotoğrafının üstünde yazının başlığı. Listede yoksa yazının kapağı gider.
+ * Pinterest'e özel dikey görseli olan yazılar (1000×1500; ürün fotoğrafının
+ * üstünde yazının başlığı). Listede yoksa yazının kapağı gider.
+ *
+ * Aynı dosya iki yerde durur:
+ *   - public/pin/<slug>.jpg: sayfada ve arama verisinde (kendi adresimiz);
+ *   - panel medyası (aşağıdaki yol): Pinterest'e verilen adres. Sitenin bot
+ *     kalkanı Pinterest'in görsel okuyucusunu kendi adresimizde durduruyor
+ *     (22 Ara 2026: 19 görselin 19'u), medya deposunun önünde kalkan yok.
+ * Yeni görsel: dosya public/pin'e konur, panelden medyaya yüklenir, yolu
+ * buraya yazılır.
  */
-export const PIN_GORSELI_OLANLAR = new Set<string>([
-  'bijuteri-ile-celik-taki-farki',
-  'celik-bileklik-nasil-secilir',
-  'celik-kupe-nasil-secilir',
-  'celik-taki-kararir-mi',
-  'celik-taki-saglikli-mi',
-  'charm-bileklik-nedir',
-  'cinko-taki-kararir-mi',
-  'en-iyi-celik-taki-markalari',
-  'en-iyi-gunluk-takilar',
-  'en-iyi-suya-dayanikli-takilar',
-  'italyan-bileklik-anlami-ne-demek-neyi-simgeler',
-  'kararmayan-taki-nasil-anlasilir',
-  'kolye-zinciri-kac-santim-olmali',
-  'kugu-kolye-anlami',
-  'paslanmaz-celik-taki-nedir',
-  'premium-kaplama-taki-nedir',
-  'sahmeran-bileklik-nedir',
-  'taki-damgalari-18k-gp-925-316l-ve-fashion-jewelry-ne-demek',
-  'yuzuk-olcusu-nasil-belirlenir',
-])
+export const PIN_MEDYASI: Readonly<Record<string, string>> = {
+  'bijuteri-ile-celik-taki-farki': '2026-12-22/mxz7ae8n-cmne8l.jpg',
+  'celik-bileklik-nasil-secilir': '2026-12-22/mxz7afx4-kl7dir.jpg',
+  'celik-kupe-nasil-secilir': '2026-12-22/mxz7ade8-7yiq5r.jpg',
+  'celik-taki-kararir-mi': '2026-12-22/mxz7agoq-qlkajx.jpg',
+  'celik-taki-saglikli-mi': '2026-12-22/mxz7aeq9-bgngtu.jpg',
+  'charm-bileklik-nedir': '2026-12-22/mxz7abmp-d2breg.jpg',
+  'cinko-taki-kararir-mi': '2026-12-22/mxz7a9yy-4nndf1.jpg',
+  'en-iyi-celik-taki-markalari': '2026-12-22/mxz7ahjx-0ev1js.jpg',
+  'en-iyi-gunluk-takilar': '2026-12-22/mxz7adsf-6twyus.jpg',
+  'en-iyi-suya-dayanikli-takilar': '2026-12-22/mxz7afkk-dbcpt9.jpg',
+  'italyan-bileklik-anlami-ne-demek-neyi-simgeler': '2026-12-22/mxz7ab6m-y5v7z4.jpg',
+  'kararmayan-taki-nasil-anlasilir': '2026-12-22/mxz7af4t-o3hyrw.jpg',
+  'kolye-zinciri-kac-santim-olmali': '2026-12-22/mxz7acyu-zv2prx.jpg',
+  'kugu-kolye-anlami': '2026-12-22/mxz7a92h-0wiljo.jpg',
+  'paslanmaz-celik-taki-nedir': '2026-12-22/mxz7agay-eusr9c.jpg',
+  'premium-kaplama-taki-nedir': '2026-12-22/mxz7ah62-mgm98l.jpg',
+  'sahmeran-bileklik-nedir': '2026-12-22/mxz7a87x-k2whqa.jpg',
+  'taki-damgalari-18k-gp-925-316l-ve-fashion-jewelry-ne-demek': '2026-12-22/mxz7a9jr-x4kca7.jpg',
+  'yuzuk-olcusu-nasil-belirlenir': '2026-12-22/mxz7ack7-hl7lci.jpg',
+}
 
-/** Yazının dikey görselinin adresi; yoksa null. */
-export const pinGorseli = (slug: string): string | null => (PIN_GORSELI_OLANLAR.has(slug) ? `/pin/${slug}.jpg` : null)
+const MEDYA_ADRESI = 'https://halyhtowppivuwpdserp.supabase.co/storage/v1/object/public/media/'
+
+/** Yazının dikey görselinin sitedeki adresi; yoksa null. */
+export const pinGorseli = (slug: string): string | null => (PIN_MEDYASI[slug] ? `/pin/${slug}.jpg` : null)
+
+/** Aynı görselin Pinterest'in okuyabildiği adresi; yoksa null. */
+export const pinMedyasi = (slug: string): string | null => (PIN_MEDYASI[slug] ? MEDYA_ADRESI + PIN_MEDYASI[slug] : null)
 
 /**
  * Rehber akışı, RSS 2.0 (22 Ara 2026).
@@ -48,10 +61,7 @@ export const pinGorseli = (slug: string): string | null => (PIN_GORSELI_OLANLAR.
  * ay boyunca hiç taranmamıştı.
  */
 export function rehberAkisi(yazilar: AkisYazisi[]): string {
-  const gorsel = (y: AkisYazisi) => {
-    const pin = pinGorseli(y.slug)
-    return pin ? SITE_URL + pin : (y.cover_image ?? '')
-  }
+  const gorsel = (y: AkisYazisi) => pinMedyasi(y.slug) ?? y.cover_image ?? ''
   const kalemler = yazilar.map((y) => {
     const adres = `${SITE_URL}/blog/${y.slug}`
     return [

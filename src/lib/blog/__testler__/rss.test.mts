@@ -3,8 +3,8 @@
  * Çalıştırma: npx tsx src/lib/blog/__testler__/rss.test.mts
  */
 import { strict as assert } from 'node:assert'
-import { existsSync } from 'node:fs'
-import { PIN_GORSELI_OLANLAR, rehberAkisi } from '@/lib/blog/rss'
+import { existsSync, readdirSync } from 'node:fs'
+import { PIN_MEDYASI, pinGorseli, pinMedyasi, rehberAkisi } from '@/lib/blog/rss'
 
 const xml = rehberAkisi([
   { slug: 'a-b', title: 'Çelik & "Kaplama" <Farkı>', excerpt: "Kısa özet, 316L'nin farkı", cover_image: 'https://cdn.dsmcdn.com/x/1_org_zoom.jpg', published_at: '2026-12-22T12:57:00Z' },
@@ -17,7 +17,21 @@ assert.ok(xml.includes('<pubDate>Tue, 22 Dec 2026 12:57:00 GMT</pubDate>'))
 assert.equal((xml.match(/<media:content /g) ?? []).length, 1, 'yazı başına en çok bir görsel')
 assert.ok(!/&(?!amp;|lt;|gt;|quot;|apos;)/.test(xml), 'kaçırılmamış &')
 
-// Listedeki her yazının dosyası var.
-for (const slug of PIN_GORSELI_OLANLAR) assert.ok(existsSync(`public/pin/${slug}.jpg`), `public/pin/${slug}.jpg yok`)
+// Listedeki her yazının dosyası var; medya yolları tek tek farklı ve doğru biçimde.
+const pinler = Object.entries(PIN_MEDYASI)
+for (const [slug, yol] of pinler) {
+  assert.ok(existsSync(`public/pin/${slug}.jpg`), `public/pin/${slug}.jpg yok`)
+  assert.match(yol, /^\d{4}-\d{2}-\d{2}\/[a-z0-9]+-[a-z0-9]+\.jpg$/, slug)
+}
+assert.equal(new Set(pinler.map(([, yol]) => yol)).size, pinler.length, 'iki yazı aynı görseli gösteriyor')
+assert.equal(readdirSync('public/pin').length, pinler.length, 'public/pin içinde listede olmayan dosya')
 
-console.log(`✓ rehber akışı, ${PIN_GORSELI_OLANLAR.size} dikey görsel`)
+// Pinterest'e kendi adresimizdeki görsel verilmez: bot kalkanı orada durduruyor.
+const [ornek] = pinler[0]
+const pinli = rehberAkisi([{ slug: ornek, title: 'Pin', excerpt: null, cover_image: 'https://cdn.dsmcdn.com/x/2_org_zoom.jpg', published_at: '2026-12-22T12:57:00Z' }])
+assert.ok(pinli.includes(`<media:content url="${pinMedyasi(ornek)}"`))
+assert.ok(!pinli.includes('nbsteelora.com/pin/') && !pinli.includes('2_org_zoom'))
+assert.equal(pinGorseli(ornek), `/pin/${ornek}.jpg`)
+assert.equal(pinMedyasi('listede-olmayan'), null)
+
+console.log(`✓ rehber akışı, ${pinler.length} dikey görsel`)
