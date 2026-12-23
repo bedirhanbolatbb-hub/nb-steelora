@@ -101,6 +101,9 @@ const kalem = (u: BeslemeUrunu) => beslemeKalemleri([u], null)[0]
     'S Harfli Balon Kadın Çelik Harf Kolye, Gold Renk, 316L Paslanmaz Çelik',
   ])
   e('desen alanı', adli.map((k) => tek(k, 'g:pattern')), ['A harfi', 'S harfi'])
+  // 23 Ara 2026: Trendyol adı harfle başlıyor; harf iki kez yazılmaz.
+  const yeniAdli = beslemeKalemleri(['A', 'S'].map((h, i) => ({ ...harf(`K-${i}`, `Balon Harf Kolye — Gold · ${h}`, `2026-01-0${i + 1}`), trendyol_title: `${h} Harfli Balon Gold Renk 316L Çelik Harf Kolye` })), null)
+  e('Trendyol adındaki harf yinelenmez', yeniAdli.map((k) => tek(k, 'g:title')), adli.map((k) => tek(k, 'g:title')))
 }
 
 // ── Yüzük ölçüsü

@@ -338,8 +338,12 @@ export function govdeKur(p: BaslikParcalari): string {
   return topla(`${p.harf} ${bas} ${p.cinsiyet} ${boyut ? boyut[1] : ''} ${p.celik} ${p.tur}`)
 }
 
+/** Trendyol adının başındaki "S Harfli": harf ayrıca eklendiği için iki kez yazılmasın (23 Ara 2026). */
+const BASTAKI_HARF = /^\p{Lu}\s+Harfli\s+/u
+
 export function aramaBasligi(u: BaslikGirdisi): AramaBasligi {
-  const ty = duzelt(u.trendyolAdi) || duzelt(u.gorunenAd)
+  const tamAd = duzelt(u.trendyolAdi) || duzelt(u.gorunenAd)
+  const ty = u.harf ? tamAd.replace(BASTAKI_HARF, '') : tamAd
   const vitrin = duzelt(u.gorunenAd).replace(/\s+[—–-]\s+.*$|\s*·.*$/u, '')
   const metal = addakiMetalRengi(ty) ?? alandakiMetalRengi(u.renk)
   const diger = digerRenk(u.renk)
