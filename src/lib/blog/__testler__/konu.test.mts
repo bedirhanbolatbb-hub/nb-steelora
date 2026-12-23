@@ -37,8 +37,8 @@ const sahmeran = yaziKonusu('Şahmeran Bileklik Nedir? Nasıl Takılır?')
 assert.deepEqual([sahmeran.adres, sahmeran.dugme], ['/kategori/sahmeran-bileklik', 'Şahmeran bileklik modellerini görün'])
 assert.deepEqual(
   ['Erkek Kolye ve Zincir Rehberi', 'Erkek Bileklik Kaç Santim Olmalı?', 'Erkek Küpe Nasıl Takılır?'].map((b) => yaziKonusu(b).adres),
-  ['/kategori/erkek-kolye', '/kategori/erkek-bileklik', '/kategori/kupe'],
-  'erkek yazısı erkek listesine gider; sayfası olmayan tür genel listeye'
+  ['/kategori/erkek-kolye', '/kategori/erkek-bileklik', '/kategori/erkek'],
+  'erkek yazısı erkek listesine gider; sayfası olmayan tür erkek takılarına'
 )
 
 // 23 Ara 2026 rehberleri: seçkisi olan konu seçkiye, zincir yazısı zincir sayfasına.
@@ -61,6 +61,15 @@ for (const [b, adres] of [
   ['Erkek Kolye ve Bileklik Kaç cm Olmalı? Boy, Kalınlık ve Ölçü', '/kategori/erkek-kolye'],
   ['Takıda Çiçek, Hayvan ve Deniz Sembolleri: 16 Figürün Anlamı', '/koleksiyon/charm-bileklikler'],
   ['Takı Alerjisi: Belirtileri, Hangi Metal Yapar, Nasıl Geçer?', '/koleksiyon/316l-celik-takilar'],
+  ['Kaş, Dudak ve Dil Piercing: Acısı, İyileşmesi, Dişe Zararı', '/kategori/piercing'],
+  ['Piercing Yaptırmadan Önce: Yaş, Yer, Fiyat, Sınav ve Kan Bağışı', '/kategori/piercing'],
+  ['Yüz Şekline Göre Küpe Seçimi: Yuvarlak, Kare, Uzun, Kalp Yüz', '/kategori/kupe'],
+  ['Altın Rengi mi, Gümüş Rengi mi Yakışır? Cilt Alt Tonu Testi', '/kategori/kolye'],
+  ['Erkek Küpe Hangi Kulağa Takılır? Sağ, Sol ve Anlamı', '/kategori/erkek'],
+  ['Bileklik Tek Elle Nasıl Takılır? 5 Yol ve Kilit Çeşitleri', '/kategori/bileklik'],
+  ['Takılar Nasıl Saklanır? Kararmayı ve Dolaşmayı Azaltan Yollar', '/koleksiyon/316l-celik-takilar'],
+  ['Takı Seti Nasıl Seçilir? Kolye, Küpe ve Bileklik Uyumu', '/kategori/setler'],
+  ['Kulak Deldirme: Kaç Yaşında, Nerede, Acır mı, İlk Küpe?', '/kategori/kupe'],
 ]) assert.equal(yaziKonusu(b).adres, adres, b)
 
 // ── Ürünler: konuya uyan malzeme ve model; erkek ve tek harfli ürün yok ──

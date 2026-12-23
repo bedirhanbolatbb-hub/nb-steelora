@@ -52,6 +52,9 @@ const SECKI_KONULARI = [
   { desen: /\b(?:dogum|zirkon) tas/, baslik: 'Taşlı kolye modelleri', adres: '/kategori/tasli-kolye' },
   { desen: /\bgercek inci/, baslik: 'İnci kolye modelleri', adres: '/kategori/inci-kolye' },
   { desen: /\b(?:cicek|hayvan)\b.*\bsembol/, baslik: 'Charm bileklik modelleri', adres: '/koleksiyon/charm-bileklikler' },
+  { desen: /\btaki seti/, baslik: 'Takı seti modelleri', adres: '/kategori/setler' },
+  { desen: /\berkek kupe/, baslik: 'Erkek takı modelleri', adres: '/kategori/erkek' },
+  { desen: /\bgumus rengi mi/, baslik: 'Kolye modelleri', adres: '/kategori/kolye' },
 ]
 
 export function yaziKonusu(yaziBasligi: string): YaziKonusu {

@@ -60,9 +60,9 @@ export function yaziSorulari(html: string): { soru: string; cevap: string }[] {
  * uymayan (paslanmaz çelik, bijuteri, damgalar) sondaki "Malzeme" grubundadır.
  */
 export const REHBER_GRUPLARI: { kimlik: string; baslik: string; desen: RegExp }[] = [
-  { kimlik: 'piercing', baslik: 'Piercing', desen: /piercing/ },
-  { kimlik: 'temizlik-ve-bakim', baslik: 'Temizlik ve bakım', desen: /temizle|parlat|dugum|karar|dayanikli|bakim|iltihab/ },
-  { kimlik: 'olcu-ve-takilis', baslik: 'Ölçü ve takılış', desen: /takilir|olcu|santim|secilir|yaka|gunluk|kombin|kisalt|sikisan/ },
+  { kimlik: 'piercing', baslik: 'Piercing', desen: /piercing|kulak-deldirme/ },
+  { kimlik: 'temizlik-ve-bakim', baslik: 'Temizlik ve bakım', desen: /temizle|parlat|dugum|karar|dayanikli|bakim|iltihab|saklan/ },
+  { kimlik: 'olcu-ve-takilis', baslik: 'Ölçü ve takılış', desen: /takilir|olcu|santim|secilir|yaka|gunluk|kombin|kisalt|sikisan|yuz-sekl|yakisir/ },
   { kimlik: 'modeller-ve-anlamlar', baslik: 'Modeller ve anlamları', desen: /anlam|sembol|model|cesit|charm|sahmeran|dogum-tas|su-yolu|vintage/ },
   { kimlik: 'malzeme', baslik: 'Malzeme', desen: /./ },
 ]

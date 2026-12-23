@@ -52,15 +52,16 @@ assert.deepEqual(ilkParagrafiAyir('<h2>A</h2><p>b</p>'), ['', '<h2>A</h2><p>b</p
 
 // Yayındaki ve 23 Ara'da eklenen rehberler: her biri tek grupta.
 const GRUPLAR: Record<string, string[]> = {
-  piercing: ['kulak-piercing-cesitleri', 'tragus-piercing', 'helix-piercing', 'gobek-piercing', 'piercing-bakimi', 'piercing-nasil-cikarilir', 'conch-daith-rook-piercing', 'burun-piercing-hizma'],
+  piercing: ['kulak-piercing-cesitleri', 'tragus-piercing', 'helix-piercing', 'gobek-piercing', 'piercing-bakimi', 'piercing-nasil-cikarilir', 'conch-daith-rook-piercing', 'burun-piercing-hizma', 'kas-dudak-dil-piercing', 'piercing-yaptirmadan-once', 'kulak-deldirme'],
   'temizlik-ve-bakim': [
     'kararan-taki-nasil-temizlenir', 'celik-kolye-nasil-parlatilir', 'kolye-dugumu-nasil-acilir', 'celik-taki-kararir-mi', 'cinko-taki-kararir-mi',
-    'kararmayan-taki-nasil-anlasilir', 'en-iyi-suya-dayanikli-takilar', 'kupe-deligi-iltihabi',
+    'kararmayan-taki-nasil-anlasilir', 'en-iyi-suya-dayanikli-takilar', 'kupe-deligi-iltihabi', 'takilar-nasil-saklanir',
   ],
   'olcu-ve-takilis': [
     'hangi-parmaga-yuzuk-takilir', 'italyan-bileklik-nasil-takilir', 'halhal-hangi-ayaga-takilir', 'hangi-yakaya-hangi-kolye', 'yuzuk-olcusu-nasil-belirlenir',
     'kolye-zinciri-kac-santim-olmali', 'celik-kupe-nasil-secilir', 'celik-bileklik-nasil-secilir', 'en-iyi-gunluk-takilar',
     'bileklik-hangi-kola-takilir', 'erkek-kolye-bileklik-olcusu', 'katmanli-kolye-nasil-takilir', 'kolye-nasil-kisaltilir', 'parmaga-sikisan-yuzuk-nasil-cikarilir',
+    'yuz-sekline-gore-kupe', 'altin-mi-gumus-mu-yakisir', 'erkek-kupe-hangi-kulaga-takilir', 'bileklik-tek-elle-nasil-takilir', 'taki-seti-nasil-secilir',
   ],
   'modeller-ve-anlamlar': [
     'zincir-modelleri-ve-isimleri', 'taki-sembolleri-ve-anlamlari', 'kupe-cesitleri-ve-isimleri', 'kugu-kolye-anlami', 'sahmeran-bileklik-nedir',

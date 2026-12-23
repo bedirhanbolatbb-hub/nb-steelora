@@ -32,6 +32,9 @@ const BLOG = [
   'pirinc-taki-nedir', 'gercek-inci-nasil-anlasilir', 'bileklik-hangi-kola-takilir', 'su-yolu-bileklik-nedir',
   'erkek-kolye-bileklik-olcusu', 'katmanli-kolye-nasil-takilir', 'parmaga-sikisan-yuzuk-nasil-cikarilir', 'cicek-ve-hayvan-sembolleri-anlami',
   'bileklik-cesitleri-ve-isimleri', 'kolye-cesitleri-ve-isimleri', 'yuzuk-cesitleri-ve-isimleri', 'vintage-kupe-nedir',
+  // 23 Ara 2026, üçüncü grup
+  'kas-dudak-dil-piercing', 'piercing-yaptirmadan-once', 'yuz-sekline-gore-kupe', 'altin-mi-gumus-mu-yakisir',
+  'erkek-kupe-hangi-kulaga-takilir', 'bileklik-tek-elle-nasil-takilir', 'takilar-nasil-saklanir', 'taki-seti-nasil-secilir', 'kulak-deldirme',
 ]
 const KOLEKSIYON = [
   'gunluk-zarafet', 'hediye-favorileri', 'statement-pieces', '316l-celik-takilar', 'charm-bileklikler', 'erkek-celik-takilar',
