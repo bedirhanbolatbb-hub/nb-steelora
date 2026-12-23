@@ -7,9 +7,10 @@ import { MEDYA_DEPOSU, MEDYA_YOLU } from '@/lib/gorsel/aramaAdresi'
  *   yz_gorselleri       satır başına bir görsel adresi: yapay zekâ ile üretilmiş
  *                       kareler. Ürün sayfasında etiketlenir; ürün beslemesine,
  *                       yapısal veriye ve site haritasına girmez.
- *   besleme_gorselleri  satır başına "KOD adres": takının büyük göründüğü kare
- *                       fotoğraf. Google ve Pinterest'e ilk görsel olarak gider,
- *                       ürün sayfasında "Yakından" karesidir. Adres yerine medya
+ *   besleme_gorselleri  satır başına "KOD adres [adres …]": takının büyük
+ *                       göründüğü kare fotoğraflar. Google ve Pinterest'e ürünün
+ *                       fotoğraflarından önce gider (ilki ana görsel), ürün
+ *                       sayfasında "Yakından" bölümüdür. Adres yerine medya
  *                       deposundaki yol da yazılır ("2026-12-24/…-nbb083-x7k2ab.jpg").
  */
 
@@ -25,20 +26,20 @@ export function yzGorselleri(metin: string | null | undefined): Set<string> {
   return new Set(satirlar(metin).filter((s) => ADRES.test(s)))
 }
 
-/** Barkod → besleme kapağı. Barkod büyük harfe çevrilir. */
-export function beslemeKapaklari(metin: string | null | undefined): Record<string, string> {
-  const cikti: Record<string, string> = {}
+/** Barkod → yakın çekim kareler. Barkod büyük harfe çevrilir; tek adresi bozuk satır hiç okunmaz. */
+export function yakinKareler(metin: string | null | undefined): Record<string, string[]> {
+  const cikti: Record<string, string[]> = {}
   for (const s of satirlar(metin)) {
-    const [kod, yazilan = '', ...fazla] = s.split(/\s+/)
-    const adres = MEDYA_YOLU.test(yazilan) ? MEDYA_DEPOSU + yazilan : ADRES.test(yazilan) ? yazilan : null
-    if (kod && adres && fazla.length === 0) cikti[kod.toLocaleUpperCase('en')] = adres
+    const [kod, ...yazilanlar] = s.split(/\s+/)
+    const adresler = yazilanlar.flatMap((y) => (MEDYA_YOLU.test(y) ? MEDYA_DEPOSU + y : ADRES.test(y) ? y : []))
+    if (adresler.length > 0 && adresler.length === yazilanlar.length) cikti[kod.toLocaleUpperCase('en')] = adresler
   }
   return cikti
 }
 
-/** Tek ürünün yakın çekim karesi; listede yoksa null. */
-export const beslemeKapagi = (metin: string | null | undefined, barkod: string | null | undefined): string | null =>
-  beslemeKapaklari(metin)[String(barkod ?? '').trim().toLocaleUpperCase('en')] ?? null
+/** Tek ürünün yakın çekim kareleri; listede yoksa boş. */
+export const urunKareleri = (metin: string | null | undefined, barkod: string | null | undefined): string[] =>
+  yakinKareler(metin)[String(barkod ?? '').trim().toLocaleUpperCase('en')] ?? []
 
 /** Yapay zekâ kareleri çıkarılmış fotoğraflar; hepsi öyleyse liste olduğu gibi kalır. */
 export function gercekFotograflar(gorseller: string[] | null | undefined, yz: ReadonlySet<string>): string[] {
@@ -52,7 +53,7 @@ export function gorselListesiHatasi(anahtar: string, metin: string): string | nu
   const okunur =
     anahtar === 'yz_gorselleri'
       ? (s: string) => ADRES.test(s)
-      : (s: string) => Object.keys(beslemeKapaklari(s)).length === 1
+      : (s: string) => Object.keys(yakinKareler(s)).length === 1
   const bozuk = satirlar(metin).findIndex((s) => !okunur(s))
   if (bozuk < 0) return null
   return anahtar === 'yz_gorselleri'

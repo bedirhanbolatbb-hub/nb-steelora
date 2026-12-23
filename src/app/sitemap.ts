@@ -6,7 +6,7 @@ import { dizinSayfalari, type DizinUrunu } from '@/lib/catalog/dizinHedefi'
 import { malzemeyeGoreSuz } from '@/lib/catalog/listing'
 import { groupProducts } from '@/lib/catalog/variants'
 import { SITE_URL } from '@/lib/seo'
-import { beslemeKapaklari, gercekFotograflar, yzGorselleri } from '@/lib/besleme/gorselListeleri'
+import { gercekFotograflar, yakinKareler, yzGorselleri } from '@/lib/besleme/gorselListeleri'
 import { aramaAdresi } from '@/lib/gorsel/aramaAdresi'
 
 /**
@@ -81,7 +81,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ])
   const liste = Object.fromEntries((listeler.data ?? []).map((s) => [s.key as string, s.value as string]))
   const yz = yzGorselleri(liste.yz_gorselleri)
-  const kapaklar = beslemeKapaklari(liste.besleme_gorselleri)
+  const yakin = yakinKareler(liste.besleme_gorselleri)
 
   const renk = new Map((renkler.data ?? []).map((u) => [u.id as string, u.trendyol_color as string | null]))
   const satistakiler = ((urunler.data ?? []) as unknown as HaritaUrunu[])
@@ -111,17 +111,17 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       return satir(`/koleksiyon/${s.slug}`, enYeni(satistakiler.filter((u) => uyeler.has(u.id))))
     }),
     ...(yazilar.data ?? []).filter((y) => y.slug).map((y) => satir(`/blog/${y.slug}`, y.updated_at ?? y.published_at)),
-    // Görsel haritası: varsa yakın çekim kare (kendi adresimizde), ardından gerçek
+    // Görsel haritası: varsa yakın çekim kareler (kendi adresimizde), ardından gerçek
     // fotoğraflar; en çok üç. Yapay zekâ kareleri yazılmaz.
     ...urunSayfalari.map((u) => {
-      const kapak = kapaklar[String(u.trendyol_barcode ?? '').trim().toLocaleUpperCase('en')]
+      const kareler = yakin[String(u.trendyol_barcode ?? '').trim().toLocaleUpperCase('en')] ?? []
       const fotograflar = gercekFotograflar(
         (Array.isArray(u.display_images) ? u.display_images : []).filter(
           (g): g is string => typeof g === 'string' && /^https:\/\//.test(g)
         ),
         yz
       )
-      return satir(`/urun/${u.slug}`, u.updated_at, [...(kapak ? [aramaAdresi(kapak)] : []), ...fotograflar].slice(0, 3))
+      return satir(`/urun/${u.slug}`, u.updated_at, [...kareler.map(aramaAdresi), ...fotograflar].slice(0, 3))
     }),
   ]
 }

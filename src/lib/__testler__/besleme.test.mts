@@ -133,11 +133,11 @@ const kalem = (u: BeslemeUrunu) => beslemeKalemleri([u], null)[0]
 // ── Panelden gelen görsel listeleri
 {
   const u = urun('NBB9', { display_images: ['https://ornek.test/1.jpg', 'https://ornek.test/yz.jpg'] })
-  const liste = { haric: new Set(['https://ornek.test/yz.jpg']), kapak: { NBB9: 'https://ornek.test/kirpik.jpg' } }
+  const liste = { haric: new Set(['https://ornek.test/yz.jpg']), kareler: { NBB9: ['https://ornek.test/kirpik.jpg', 'https://ornek.test/kirpik2.jpg'] } }
   const k = beslemeKalemleri([u], null, liste)[0]
-  e('kırpılmış kapak başta', tek(k, 'g:image_link'), 'https://ornek.test/kirpik.jpg')
-  e('yapay zekâ karesi gitmez, gerçek fotoğraf kalır', al(k, 'g:additional_image_link'), ['https://ornek.test/1.jpg'])
-  const yalnizYz = beslemeKalemleri([urun('NBB9', { display_images: ['https://ornek.test/yz.jpg'] })], null, { ...liste, kapak: {} })[0]
+  e('ilk yakın çekim ana görsel', tek(k, 'g:image_link'), 'https://ornek.test/kirpik.jpg')
+  e('yapay zekâ karesi gitmez; ikinci yakın çekim ve gerçek fotoğraf kalır', al(k, 'g:additional_image_link'), ['https://ornek.test/kirpik2.jpg', 'https://ornek.test/1.jpg'])
+  const yalnizYz = beslemeKalemleri([urun('NBB9', { display_images: ['https://ornek.test/yz.jpg'] })], null, { ...liste, kareler: {} })[0]
   e('başka fotoğrafı yoksa ürün düşmez', tek(yalnizYz, 'g:image_link'), 'https://ornek.test/yz.jpg')
 }
 

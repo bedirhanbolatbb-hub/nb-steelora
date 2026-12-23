@@ -1,7 +1,7 @@
 import { createServiceClient } from '@/lib/supabase/service'
 import { vitrinIndirimiGetir } from '@/lib/campaigns/vitrinIndirimi'
 import { beslemeKalemleri, beslemeXml, type BeslemeIndirimi, type BeslemeUrunu } from '@/lib/besleme/kalemler'
-import { beslemeKapaklari, yzGorselleri } from '@/lib/besleme/gorselListeleri'
+import { yakinKareler, yzGorselleri } from '@/lib/besleme/gorselListeleri'
 import { aramaAdresi } from '@/lib/gorsel/aramaAdresi'
 
 /**
@@ -71,13 +71,13 @@ export async function beslemeYaniti(kanal: BeslemeKanali): Promise<Response> {
 
   // Kayıt yoksa ürünün kendi fotoğrafları gider.
   const liste = Object.fromEntries(listeler.data.map((s) => [s.key, s.value]))
-  const kapaklar = beslemeKapaklari(liste.besleme_gorselleri)
+  const kareler = yakinKareler(liste.besleme_gorselleri)
   const kalemler = beslemeKalemleri(urunler, indirim, {
     haric: yzGorselleri(liste.yz_gorselleri),
-    kapak:
+    kareler:
       kanal === 'google'
-        ? Object.fromEntries(Object.entries(kapaklar).map(([kod, adres]) => [kod, aramaAdresi(adres)]))
-        : kapaklar,
+        ? Object.fromEntries(Object.entries(kareler).map(([kod, adresler]) => [kod, adresler.map(aramaAdresi)]))
+        : kareler,
   })
   if (kalemler.length < EN_AZ_KALEM) throw new Error(`besleme: yalnız ${kalemler.length} kalem çıktı, yayınlanmadı`)
 

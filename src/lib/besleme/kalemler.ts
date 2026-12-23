@@ -79,10 +79,10 @@ export type BeslemeIndirimi = { oran: number; aralik: string | null } | null
 export type BeslemeGorselleri = {
   /** yz_gorselleri — yapay zekâ ile üretilmiş kareler; beslemeye girmez. */
   haric: ReadonlySet<string>
-  /** besleme_gorselleri — BARKOD → takının büyük göründüğü kırpılmış ilk görsel. */
-  kapak: Readonly<Record<string, string>>
+  /** besleme_gorselleri — BARKOD → takının büyük göründüğü kareler; ilki ana görsel. */
+  kareler: Readonly<Record<string, readonly string[]>>
 }
-const GORSEL_LISTESI_YOK: BeslemeGorselleri = { haric: new Set(), kapak: {} }
+const GORSEL_LISTESI_YOK: BeslemeGorselleri = { haric: new Set(), kareler: {} }
 
 /** [etiket, değer] — değer dizi ise iç içe etiketlerdir. */
 export type Alan = [string, string | Alan[]]
@@ -292,11 +292,11 @@ export function urunAilesi(
   }
 }
 
-/** Yapay zekâ kareleri çıkar, varsa kırpılmış kapak başa gelir. Başka fotoğrafı yoksa ürün görselsiz kalmaz. */
+/** Yapay zekâ kareleri çıkar, varsa yakın çekimler başa gelir. Başka fotoğrafı yoksa ürün görselsiz kalmaz. */
 function gorselSirasi(u: BeslemeUrunu, liste: BeslemeGorselleri): string[] {
   const sira = gercekFotograflar(u.display_images, liste.haric)
-  const kapak = liste.kapak[String(u.trendyol_barcode ?? '').trim().toLocaleUpperCase('en')]
-  return kapak && sira.length > 0 ? [kapak, ...sira] : sira
+  const kareler = liste.kareler[String(u.trendyol_barcode ?? '').trim().toLocaleUpperCase('en')] ?? []
+  return sira.length > 0 ? [...kareler, ...sira] : sira
 }
 
 function kalem(

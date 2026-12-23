@@ -4,7 +4,7 @@ import { isAdminRequest } from '@/lib/admin/requireAdmin'
 import { createServiceClient } from '@/lib/supabase/service'
 import { SATICI_PUANI_ANAHTARLARI, puanSayisi, puanTarihi } from '@/lib/metin/saticiPuani'
 import { SITE_METNI_ANAHTARLARI } from '@/lib/panel/siteMetniAlanlari'
-import { beslemeKapaklari, gorselListesiHatasi, yzGorselleri } from '@/lib/besleme/gorselListeleri'
+import { gorselListesiHatasi, yakinKareler, yzGorselleri } from '@/lib/besleme/gorselListeleri'
 import { HEDEFLI_TAZELEME_SINIRI, beslemeTazele, kategoriTazele, urunSayfasiTazele, vitriniYenile } from '@/lib/cache/vitrin'
 import { setListesiHatasi } from '@/lib/catalog/setler'
 import { indexNowBildir } from '@/lib/indexnow'
@@ -28,12 +28,12 @@ async function kayittanSonra(key: string, eski: string, yeni: string) {
     return
   }
   if (key === 'besleme_gorselleri') {
-    const onceki = beslemeKapaklari(eski)
-    const sonraki = beslemeKapaklari(yeni)
-    const degisen = new Set(Object.keys({ ...onceki, ...sonraki }).filter((kod) => onceki[kod] !== sonraki[kod]))
+    const onceki = yakinKareler(eski)
+    const sonraki = yakinKareler(yeni)
+    const degisen = new Set(Object.keys({ ...onceki, ...sonraki }).filter((kod) => String(onceki[kod]) !== String(sonraki[kod])))
     if (degisen.size === 0) return
     beslemeTazele()
-    // Aynı kare ürün sayfasında ve site haritasında da var.
+    // Aynı kareler ürün sayfasında ve site haritasında da var.
     const { data } =
       degisen.size > HEDEFLI_TAZELEME_SINIRI
         ? { data: null }

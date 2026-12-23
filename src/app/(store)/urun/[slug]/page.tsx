@@ -28,7 +28,7 @@ import { ONERI_KOLONLARI, satistaOlanlar, urunOnerileri } from '@/lib/catalog/on
 import type { OneriUrunu } from '@/lib/catalog/oneri'
 import { sssUrun } from '@/lib/legal/sss'
 import { adiBekliyorMu, harfi, renkDegeri } from '@/lib/besleme/kalemler'
-import { beslemeKapagi, gercekFotograflar, yzGorselleri } from '@/lib/besleme/gorselListeleri'
+import { gercekFotograflar, urunKareleri, yzGorselleri } from '@/lib/besleme/gorselListeleri'
 import { aramaAdresi } from '@/lib/gorsel/aramaAdresi'
 import { markaKategoriYolu, urunUstSayfalari } from '@/lib/catalog/categories'
 import { urunOlcusu } from '@/lib/catalog/olculer'
@@ -171,7 +171,7 @@ export async function generateMetadata({
     aciklama: sayfaAciklamasi(girdi, formatPrice(fiyat.gosterilen)),
     yol: `/urun/${hedefSlug}`,
     gorsel:
-      beslemeKapagi(listeler.besleme_gorselleri, data.trendyol_barcode) ??
+      urunKareleri(listeler.besleme_gorselleri, data.trendyol_barcode)[0] ??
       gercekFotograflar(data.display_images, yzGorselleri(listeler.yz_gorselleri))[0] ??
       null,
   })
@@ -251,9 +251,9 @@ export default async function UrunDetayPage({
   // 8 Kas 2026: Trendyol satıcı puanı (panel: Site Metinleri). Boş/eski/düşükse null.
   const saticiPuani = saticiPuaniOku(icerik)
   const stock = Number(product.trendyol_stock) || 0
-  // Yakın çekim kare: ürün beslemesinin ilk fotoğrafı (panel: Site Metinleri → Görsel listeleri).
-  const yakinCekim = beslemeKapagi(icerik.besleme_gorselleri, product.trendyol_barcode)
-  const yakinAdres = yakinCekim && aramaAdresi(yakinCekim)
+  // Yakın çekim kareler: ürün beslemesinin ilk fotoğrafları (panel: Site Metinleri → Görsel listeleri).
+  const kareler = urunKareleri(icerik.besleme_gorselleri, product.trendyol_barcode).map(aramaAdresi)
+  const cokKare = kareler.length > 1
   // Vitrin kampanyası (kart ile aynı kaynak).
   const listeFiyati = Number(mergedProduct.override_price ?? product.display_price) || 0
   const fiyat = vitrinFiyati(listeFiyati, vitrinIndirimi)
@@ -305,7 +305,7 @@ export default async function UrunDetayPage({
           description: seoDescription,
           // Beslemeyle aynı sıra: yakın çekim önde, yapay zekâ karesi yok.
           images: [
-            ...(yakinAdres ? [yakinAdres] : []),
+            ...kareler,
             ...gercekFotograflar(product.display_images, yzGorselleri(icerik.yz_gorselleri)),
           ],
           // Ekranda 314,93 yazarken yapısal veride 449,90 duruyordu; Merchant
@@ -520,18 +520,33 @@ export default async function UrunDetayPage({
                     {
                       title: 'Ürün açıklaması',
                       content: (
-                        <div className="gap-6 sm:flex">
+                        <div className={cokKare ? 'space-y-4' : 'gap-6 sm:flex'}>
                           {/* Kare fotoğraf 512–1500 px; bu boyda her telefonda net. */}
-                          {yakinAdres && (
-                            <figure className="mb-4 w-full max-w-[260px] shrink-0 sm:mb-0 sm:w-[200px]">
-                              <Image
-                                src={yakinAdres.replace(SITE_URL, '')}
-                                alt={[product.display_title, renkDegeri(kayit)?.split('/').join(', '), 'yakından'].filter(Boolean).join(', ')}
-                                width={640}
-                                height={640}
-                                unoptimized
-                                className="aspect-square w-full rounded-[4px] bg-surface-muted object-cover"
-                              />
+                          {kareler.length > 0 && (
+                            <figure
+                              className={
+                                cokKare ? 'max-w-[420px]' : 'mb-4 w-full max-w-[260px] shrink-0 sm:mb-0 sm:w-[200px]'
+                              }
+                            >
+                              <div className={cokKare ? 'grid grid-cols-2 gap-2' : undefined}>
+                                {kareler.map((adres, i) => (
+                                  <Image
+                                    key={adres}
+                                    src={adres.replace(SITE_URL, '')}
+                                    alt={[
+                                      product.display_title,
+                                      renkDegeri(kayit)?.split('/').join(', '),
+                                      i === 0 ? 'yakından' : 'yakından, başka açı',
+                                    ]
+                                      .filter(Boolean)
+                                      .join(', ')}
+                                    width={640}
+                                    height={640}
+                                    unoptimized
+                                    className="aspect-square w-full rounded-[4px] bg-surface-muted object-cover"
+                                  />
+                                ))}
+                              </div>
                               <figcaption className="mt-1.5 text-[12px] text-muted">Yakından</figcaption>
                             </figure>
                           )}

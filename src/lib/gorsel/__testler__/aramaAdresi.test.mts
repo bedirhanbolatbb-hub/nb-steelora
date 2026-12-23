@@ -7,7 +7,7 @@ import { strict as assert } from 'node:assert'
 
 process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://ornekproje.supabase.co'
 const { MEDYA_YOLU, aramaAdresi } = await import('@/lib/gorsel/aramaAdresi')
-const { beslemeKapagi, beslemeKapaklari, gercekFotograflar, gorselListesiHatasi } = await import('@/lib/besleme/gorselListeleri')
+const { gercekFotograflar, gorselListesiHatasi, urunKareleri, yakinKareler } = await import('@/lib/besleme/gorselListeleri')
 
 const DEPO = 'https://ornekproje.supabase.co/storage/v1/object/public/media/'
 const YOL = '2026-12-24/samanyolu-bileklik-nbb083-x7k2ab.jpg'
@@ -32,12 +32,13 @@ for (const y of [
   assert.doesNotMatch(y, MEDYA_YOLU)
 
 // Liste: tam adres ya da medya yolu; kod büyük harfe çevrilir; bozuk satır okunmaz.
-const liste = `nbb083 ${YOL}\nNBKP091- ${DEPO}${YOL}\nNBB1 http://a.b/1.jpg\nNBB2 ../x.jpg\n\nNBB3 a b`
-assert.deepEqual(beslemeKapaklari(liste), { NBB083: DEPO + YOL, 'NBKP091-': DEPO + YOL })
-assert.equal(beslemeKapagi(liste, ' Nbb083 '), DEPO + YOL)
-assert.equal(beslemeKapagi(liste, 'NBB9'), null)
-assert.equal(beslemeKapagi(null, null), null)
-assert.equal(gorselListesiHatasi('besleme_gorselleri', `NBB083 ${YOL}`), null)
+const YOL2 = '2026-12-25/samanyolu-bileklik-nbb083-p4m8zz.jpg'
+const liste = `nbb083 ${YOL} ${YOL2}\nNBKP091- ${DEPO}${YOL}\nNBB1 http://a.b/1.jpg\nNBB2 ../x.jpg\n\nNBB3 a b\nNBB4 ${YOL} b\nNBB5`
+assert.deepEqual(yakinKareler(liste), { NBB083: [DEPO + YOL, DEPO + YOL2], 'NBKP091-': [DEPO + YOL] })
+assert.deepEqual(urunKareleri(liste, ' Nbb083 '), [DEPO + YOL, DEPO + YOL2])
+assert.deepEqual(urunKareleri(liste, 'NBB9'), [])
+assert.deepEqual(urunKareleri(null, null), [])
+assert.equal(gorselListesiHatasi('besleme_gorselleri', `NBB083 ${YOL} ${YOL2}`), null)
 assert.match(gorselListesiHatasi('besleme_gorselleri', liste) ?? '', /^3\. satır/)
 
 // Yapay zekâ karesi çıkar; ürünün tek fotoğrafı oysa kalır.
