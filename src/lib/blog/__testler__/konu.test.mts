@@ -52,6 +52,15 @@ for (const [b, adres] of [
   ['Hangi Parmağa Yüzük Takılır, Ne Anlama Gelir? Söz, Nişan, Alyans', '/kategori/yuzuk'],
   ['Halhal Hangi Ayağa Takılır, Ne Anlama Gelir? Ölçüsü ve Takılışı', '/kategori/halhal'],
   ['Küpe Çeşitleri ve İsimleri: Küpe Arkası, Klipsli, Ear Cuff ve Diğerleri', '/kategori/kupe'],
+  ['Conch, Daith ve Rook Piercing: Yerleri, Acısı, İyileşmesi ve Takısı', '/koleksiyon/kulak-piercing'],
+  ['Burun Piercing ve Hızma: Acır mı, Kaç Ayda İyileşir, Nasıl Takılır?', '/kategori/piercing'],
+  ['Doğum Taşları: Aylara Göre Doğum Taşınız ve Anlamı', '/kategori/tasli-kolye'],
+  ['Zirkon Taş Nedir? Gerçek mi, Değerli mi, Elmastan Farkı Ne?', '/kategori/tasli-kolye'],
+  ['Gerçek İnci Nasıl Anlaşılır? Evde 5 Test ve İnci Takı Bakımı', '/kategori/inci-kolye'],
+  ['Su Yolu Bileklik Nedir? Samanyolu, Uzay Yolu ve Akıtma Farkı', '/kategori/bileklik'],
+  ['Erkek Kolye ve Bileklik Kaç cm Olmalı? Boy, Kalınlık ve Ölçü', '/kategori/erkek-kolye'],
+  ['Takıda Çiçek, Hayvan ve Deniz Sembolleri: 16 Figürün Anlamı', '/koleksiyon/charm-bileklikler'],
+  ['Takı Alerjisi: Belirtileri, Hangi Metal Yapar, Nasıl Geçer?', '/koleksiyon/316l-celik-takilar'],
 ]) assert.equal(yaziKonusu(b).adres, adres, b)
 
 // ── Ürünler: konuya uyan malzeme ve model; erkek ve tek harfli ürün yok ──

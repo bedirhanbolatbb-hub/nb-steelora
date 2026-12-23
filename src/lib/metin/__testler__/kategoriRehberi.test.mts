@@ -26,6 +26,12 @@ const BLOG = [
   'hangi-parmaga-yuzuk-takilir', 'kararan-taki-nasil-temizlenir', 'celik-kolye-nasil-parlatilir', 'kolye-dugumu-nasil-acilir',
   'zincir-modelleri-ve-isimleri', 'taki-sembolleri-ve-anlamlari', 'italyan-bileklik-nasil-takilir', 'halhal-hangi-ayaga-takilir',
   'kupe-cesitleri-ve-isimleri', 'hangi-yakaya-hangi-kolye',
+  // 23 Ara 2026 akşam
+  'conch-daith-rook-piercing', 'burun-piercing-hizma', 'kupe-deligi-iltihabi', 'taki-alerjisi',
+  'kolye-nasil-kisaltilir', 'kirmizi-ip-bileklik-anlami', 'dogum-taslari', 'zirkon-tas-nedir',
+  'pirinc-taki-nedir', 'gercek-inci-nasil-anlasilir', 'bileklik-hangi-kola-takilir', 'su-yolu-bileklik-nedir',
+  'erkek-kolye-bileklik-olcusu', 'katmanli-kolye-nasil-takilir', 'parmaga-sikisan-yuzuk-nasil-cikarilir', 'cicek-ve-hayvan-sembolleri-anlami',
+  'bileklik-cesitleri-ve-isimleri', 'kolye-cesitleri-ve-isimleri', 'yuzuk-cesitleri-ve-isimleri', 'vintage-kupe-nedir',
 ]
 const KOLEKSIYON = [
   'gunluk-zarafet', 'hediye-favorileri', 'statement-pieces', '316l-celik-takilar', 'charm-bileklikler', 'erkek-celik-takilar',

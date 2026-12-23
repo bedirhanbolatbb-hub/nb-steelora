@@ -46,9 +46,12 @@ const TURLER = [...ALT_KATEGORILER, ...CATEGORIES].filter((k) => k.patterns)
 /** Başlıkta ürün adındakinden başka geçen model: "zincir modelleri", "zincir çeşitleri". */
 const KONU_CIPLERI: Record<string, RegExp> = { zincir: /\bzincir (?:model|cesit|tur|isim)/ }
 
-/** Kendi sayfası kategori değil seçki olan konular (23 Ara 2026). */
+/** Başlıkta ürün türü geçmeyen ya da kendi sayfası seçki olan konular (23 Ara 2026). */
 const SECKI_KONULARI = [
   { desen: /\b(?:helix|kulak|conch|daith|rook)\b.*\bpiercing/, baslik: 'Kulak piercing modelleri', adres: '/koleksiyon/kulak-piercing' },
+  { desen: /\b(?:dogum|zirkon) tas/, baslik: 'Taşlı kolye modelleri', adres: '/kategori/tasli-kolye' },
+  { desen: /\bgercek inci/, baslik: 'İnci kolye modelleri', adres: '/kategori/inci-kolye' },
+  { desen: /\b(?:cicek|hayvan)\b.*\bsembol/, baslik: 'Charm bileklik modelleri', adres: '/koleksiyon/charm-bileklikler' },
 ]
 
 export function yaziKonusu(yaziBasligi: string): YaziKonusu {
