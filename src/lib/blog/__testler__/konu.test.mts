@@ -41,6 +41,19 @@ assert.deepEqual(
   'erkek yazısı erkek listesine gider; sayfası olmayan tür genel listeye'
 )
 
+// 23 Ara 2026 rehberleri: seçkisi olan konu seçkiye, zincir yazısı zincir sayfasına.
+for (const [b, adres] of [
+  ['Kulak Piercing Çeşitleri ve İsimleri: Hangisi Nereye Takılır?', '/koleksiyon/kulak-piercing'],
+  ['Helix Piercing: Kaç mm Olmalı, Ne Zaman İyileşir, Hangi Kulağa?', '/koleksiyon/kulak-piercing'],
+  ['Tragus Piercing: Acır mı, Kaç Ayda İyileşir, Kaç mm Olur?', '/kategori/tragus-piercing'],
+  ['Göbek Piercing: Kaç mm Olmalı, Ne Zaman İyileşir, Ne Zaman Denize Girilir?', '/kategori/gobek-piercing'],
+  ['Piercing Bakımı: İltihap, Şişme, Kabarcık, Krem ve Su Soruları', '/kategori/piercing'],
+  ['Zincir Modelleri ve İsimleri: 12 Kolye Zinciri, Çizimleriyle', '/kategori/zincir-kolye'],
+  ['Hangi Parmağa Yüzük Takılır, Ne Anlama Gelir? Söz, Nişan, Alyans', '/kategori/yuzuk'],
+  ['Halhal Hangi Ayağa Takılır, Ne Anlama Gelir? Ölçüsü ve Takılışı', '/kategori/halhal'],
+  ['Küpe Çeşitleri ve İsimleri: Küpe Arkası, Klipsli, Ear Cuff ve Diğerleri', '/kategori/kupe'],
+]) assert.equal(yaziKonusu(b).adres, adres, b)
+
 // ── Ürünler: konuya uyan malzeme ve model; erkek ve tek harfli ürün yok ──
 const urunler: RehberUrunu[] = readFileSync(new URL('../../__testler__/aramaKatalogu.tsv', import.meta.url), 'utf8')
   .trimEnd()

@@ -10,12 +10,15 @@ import BolumBasligi from '@/components/home/BolumBasligi'
 import JsonLd from '@/components/seo/JsonLd'
 import KirintiYolu from '@/components/seo/KirintiYolu'
 import { yaziTarihi } from '@/lib/blog/tarih'
-import { articleJsonLd, sayfaUstVerisi, SITE_URL } from '@/lib/seo'
+import { aramaAdresi } from '@/lib/gorsel/aramaAdresi'
+import { articleJsonLd, faqJsonLd, sayfaUstVerisi, SITE_URL } from '@/lib/seo'
 import ProductGrid from '@/components/store/ProductGrid'
 import RehberPini from '@/components/store/RehberPini'
 import RehberVideosu from '@/components/store/RehberVideosu'
 import YaziAraci from '@/components/store/YaziAraci'
-import { pinGorseli } from '@/lib/blog/rss'
+import YaziIcindekiler from '@/components/store/YaziIcindekiler'
+import { basliklariAdresle, ilkParagrafiAyir, yaziSorulari } from '@/lib/blog/bolumler'
+import { pinKaynagi } from '@/lib/blog/rss'
 import { rehberVideosu } from '@/lib/blog/video'
 import {
   aracaBol,
@@ -102,9 +105,11 @@ export default async function BlogPostPage({
   ])
   const yazilar = data ?? []
   const related = digerYazilar(yazilar, slug, 3)
-  const { icerik, kodlar } = elleSecilenler(post.content ?? '')
+  const { icerik: govde, kodlar } = elleSecilenler(post.content ?? '')
+  const { icerik, basliklar } = basliklariAdresle(govde)
   const urunler = konununUrunleri(katalog, konu, 6, { sira: konudakiYeri(yazilar, slug), kodlar })
   const [ilkBolum, devami] = icerigiBol(icerik)
+  const [kisaCevap, ilkBolumKalani] = ilkParagrafiAyir(ilkBolum)
   const yaziIcinde = devami ? urunler.slice(0, 2) : []
   const yaziAltinda = urunler.slice(yaziIcinde.length, yaziIcinde.length + 4)
   // Elle seçilen ürün kaplama pirinç olabilir (kaplama rehberleri): "316L çelik
@@ -112,8 +117,11 @@ export default async function BlogPostPage({
   const karisik =
     konu.celik && !konu.tur && [...yaziIcinde, ...yaziAltinda].some((u) => u.material_type !== 'stainless_steel')
   const kutuBasligi = karisik ? 'Bu yazıyla ilgili ürünler' : konu.baslik
-  const pin = pinGorseli(slug)
+  const pin = pinKaynagi({ slug, cover_image: post.cover_image, content: post.content })
   const video = rehberVideosu(slug)
+  const sorular = yaziSorulari(icerik)
+  // Depodaki kapak arama motoruna kendi adresimizden verilir (lib/gorsel/aramaAdresi).
+  const gorseller = new Set([post.cover_image && aramaAdresi(post.cover_image), pin && SITE_URL + pin.gorsel])
 
   return (
     <>
@@ -123,12 +131,13 @@ export default async function BlogPostPage({
           slug,
           title: post.title,
           description: post.excerpt || '',
-          images: [post.cover_image || null, pin && SITE_URL + pin],
+          images: [...gorseller],
           publishedAt: post.published_at || null,
           updatedAt: post.updated_at || null,
           video,
         })}
       />
+      {sorular.length > 0 && <JsonLd data={faqJsonLd({ path: `/blog/${slug}`, ad: post.title, sorular })} />}
       <div>
         {post.cover_image && (
           <div className="max-w-4xl mx-auto px-4 lg:px-8 pt-8">
@@ -186,7 +195,9 @@ export default async function BlogPostPage({
           )}
 
           {/* Content */}
-          <YaziMetni html={ilkBolum} />
+          {kisaCevap && <YaziMetni html={kisaCevap} />}
+          <YaziIcindekiler basliklar={basliklar} />
+          <YaziMetni html={ilkBolumKalani} />
 
           {yaziIcinde.length > 0 && (
             <aside aria-label={kutuBasligi} className="my-8 border-y border-line py-6">
@@ -208,7 +219,7 @@ export default async function BlogPostPage({
 
           {devami && <YaziMetni html={devami} />}
 
-          <RehberPini slug={slug} baslik={post.title} />
+          <RehberPini slug={slug} baslik={post.title} pin={pin} />
         </div>
 
         {/* Yazı sonu — konusuna uyan ürünler ve tam listesi */}

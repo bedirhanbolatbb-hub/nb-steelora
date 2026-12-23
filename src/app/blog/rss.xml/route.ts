@@ -8,7 +8,7 @@ export async function GET() {
   // Okuma düşerse hata yukarı gider ve eldeki son sağlam akış verilir.
   const { data } = await createServiceClient()
     .from('blog_posts')
-    .select('slug, title, excerpt, cover_image, published_at')
+    .select('slug, title, excerpt, cover_image, published_at, content')
     .eq('published', true)
     .not('published_at', 'is', null)
     .order('published_at', { ascending: false })

@@ -426,6 +426,8 @@ html:has(:target) {
   margin-bottom: 0.75rem;
   line-height: 1.25;
 }
+/* Başlık listesinden gelen okur, yapışkan üst çubuğun altında kalmasın (23 Ara 2026). */
+.prose-blog h2[id] { scroll-margin-top: 6rem; }
 .prose-blog h3 {
   font-family: var(--font-heading);
   font-size: 1.2rem;

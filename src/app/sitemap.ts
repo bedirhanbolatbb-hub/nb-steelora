@@ -7,6 +7,7 @@ import { malzemeyeGoreSuz } from '@/lib/catalog/listing'
 import { groupProducts } from '@/lib/catalog/variants'
 import { SITE_URL } from '@/lib/seo'
 import { gercekFotograflar, yakinKareler, yzGorselleri } from '@/lib/besleme/gorselListeleri'
+import { pinKaynagi } from '@/lib/blog/rss'
 import { aramaAdresi } from '@/lib/gorsel/aramaAdresi'
 
 /**
@@ -76,7 +77,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       .order('sort_order', { ascending: true })
       .throwOnError(),
     // blog_posts anon istemciye kapalı.
-    servis.from('blog_posts').select('slug, updated_at, published_at').eq('published', true).limit(500).throwOnError(),
+    servis.from('blog_posts').select('slug, updated_at, published_at, cover_image, content').eq('published', true).limit(500).throwOnError(),
     servis.from('site_content').select('key, value').in('key', ['yz_gorselleri', 'besleme_gorselleri']).throwOnError(),
   ])
   const liste = Object.fromEntries((listeler.data ?? []).map((s) => [s.key as string, s.value as string]))
@@ -110,7 +111,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       const uyeler = new Set((s.product_ids ?? []) as string[])
       return satir(`/koleksiyon/${s.slug}`, enYeni(satistakiler.filter((u) => uyeler.has(u.id))))
     }),
-    ...(yazilar.data ?? []).filter((y) => y.slug).map((y) => satir(`/blog/${y.slug}`, y.updated_at ?? y.published_at)),
+    // Rehberin kapağı ve dikey çizimi (23 Ara 2026): görsel aramada yazıya bağlanır.
+    ...(yazilar.data ?? [])
+      .filter((y) => y.slug)
+      .map((y) => {
+        const pin = pinKaynagi(y)
+        const gorseller = [y.cover_image && aramaAdresi(y.cover_image), pin && SITE_URL + pin.gorsel].filter((g): g is string => Boolean(g))
+        return satir(`/blog/${y.slug}`, y.updated_at ?? y.published_at, [...new Set(gorseller)])
+      }),
     // Görsel haritası: varsa yakın çekim kareler (kendi adresimizde), ardından gerçek
     // fotoğraflar; en çok üç. Yapay zekâ kareleri yazılmaz.
     ...urunSayfalari.map((u) => {

@@ -1,4 +1,5 @@
 import { kacir } from '@/lib/besleme/kalemler'
+import { MEDYA_YOLU } from '@/lib/gorsel/aramaAdresi'
 import { ORG_NAME, SITE_URL } from '@/lib/seo'
 
 export type AkisYazisi = {
@@ -7,6 +8,8 @@ export type AkisYazisi = {
   excerpt: string | null
   cover_image: string | null
   published_at: string
+  /** Yazının HTML'i; içindeki dikey çizim Pin olur (bkz. pinKaynagi). */
+  content?: string | null
 }
 
 /**
@@ -18,8 +21,8 @@ export type AkisYazisi = {
  *   - panel medyası (aşağıdaki yol): Pinterest'e verilen adres. Sitenin bot
  *     kalkanı Pinterest'in görsel okuyucusunu kendi adresimizde durduruyor
  *     (22 Ara 2026: 19 görselin 19'u), medya deposunun önünde kalkan yok.
- * Yeni görsel: dosya public/pin'e konur, panelden medyaya yüklenir, yolu
- * buraya yazılır.
+ * YENİ YAZIDA BURAYA SATIR YAZILMAZ (23 Ara 2026): kapağı ya da içindeki dikey
+ * çizimi panel medyasında olan yazının Pin'i kendiliğinden bulunur (pinKaynagi).
  */
 export const PIN_MEDYASI: Readonly<Record<string, string>> = {
   'bijuteri-ile-celik-taki-farki': '2026-12-22/mxz7ae8n-cmne8l.jpg',
@@ -45,11 +48,34 @@ export const PIN_MEDYASI: Readonly<Record<string, string>> = {
 
 const MEDYA_ADRESI = 'https://halyhtowppivuwpdserp.supabase.co/storage/v1/object/public/media/'
 
-/** Yazının dikey görselinin sitedeki adresi; yoksa null. */
-export const pinGorseli = (slug: string): string | null => (PIN_MEDYASI[slug] ? `/pin/${slug}.jpg` : null)
+/** Aynı dikey görselin iki adresi: sayfada ve arama verisinde bizimki, Pinterest'te medya deposu. */
+export type PinKaynagi = { gorsel: string; medya: string }
 
-/** Aynı görselin Pinterest'in okuyabildiği adresi; yoksa null. */
-export const pinMedyasi = (slug: string): string | null => (PIN_MEDYASI[slug] ? MEDYA_ADRESI + PIN_MEDYASI[slug] : null)
+/** Depo adresi → "2026-12-23/tragus-piercing-x7k2ab.jpg"; başka adres null. */
+function depoYolu(adres: string | null | undefined): string | null {
+  const yol = adres?.startsWith(MEDYA_ADRESI) ? adres.slice(MEDYA_ADRESI.length) : ''
+  return MEDYA_YOLU.test(yol) ? yol : null
+}
+
+/** Yazının içindeki ilk dikey çizim (kendi adresimizde, /gorsel/…); yoksa null. */
+function yazidakiCizim(html: string | null | undefined): string | null {
+  for (const [etiket] of (html ?? '').matchAll(/<img\s[^>]*>/gi)) {
+    const yol = etiket.match(/\ssrc="(?:https:\/\/www\.nbsteelora\.com)?\/gorsel\/([^"]+)"/i)?.[1] ?? ''
+    const olcu = (ad: string) => Number(etiket.match(new RegExp(`\\s${ad}="(\\d+)"`, 'i'))?.[1] ?? 0)
+    if (MEDYA_YOLU.test(yol) && olcu('height') > olcu('width')) return yol
+  }
+  return null
+}
+
+/**
+ * Yazının dikey Pin görseli (23 Ara 2026). Sıra: elle hazırlanmış görsel, medya
+ * deposundaki kapak, yazının içindeki dikey çizim. Hiçbiri yoksa null.
+ */
+export function pinKaynagi(y: Pick<AkisYazisi, 'slug' | 'cover_image' | 'content'>): PinKaynagi | null {
+  if (PIN_MEDYASI[y.slug]) return { gorsel: `/pin/${y.slug}.jpg`, medya: MEDYA_ADRESI + PIN_MEDYASI[y.slug] }
+  const yol = depoYolu(y.cover_image) ?? yazidakiCizim(y.content)
+  return yol ? { gorsel: `/gorsel/${yol}`, medya: MEDYA_ADRESI + yol } : null
+}
 
 /**
  * Rehber akışı, RSS 2.0 (22 Ara 2026).
@@ -61,7 +87,7 @@ export const pinMedyasi = (slug: string): string | null => (PIN_MEDYASI[slug] ? 
  * ay boyunca hiç taranmamıştı.
  */
 export function rehberAkisi(yazilar: AkisYazisi[]): string {
-  const gorsel = (y: AkisYazisi) => pinMedyasi(y.slug) ?? y.cover_image ?? ''
+  const gorsel = (y: AkisYazisi) => pinKaynagi(y)?.medya ?? y.cover_image ?? ''
   const kalemler = yazilar.map((y) => {
     const adres = `${SITE_URL}/blog/${y.slug}`
     return [

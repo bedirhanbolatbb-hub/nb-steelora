@@ -12,7 +12,7 @@ import { kategoriMetaAciklamasi, kategoriSeoBasligi, kategoriTanitimi } from '@/
 import { FREE_SHIPPING_LABEL } from '@/lib/shipping'
 import { CAYMA_SURESI_GUN } from '@/lib/legal/sozlesme'
 
-// 22 Ara 2026 itibarıyla yayında olan rehber ve seçki adresleri.
+// Yayındaki rehber ve seçki adresleri.
 const BLOG = [
   'italyan-bileklik-anlami-ne-demek-neyi-simgeler', 'charm-bileklik-nedir', 'yuzuk-olcusu-nasil-belirlenir',
   'kolye-zinciri-kac-santim-olmali', 'celik-kupe-nasil-secilir', 'en-iyi-gunluk-takilar',
@@ -21,6 +21,11 @@ const BLOG = [
   'celik-taki-kararir-mi', 'paslanmaz-celik-taki-nedir',
   'premium-kaplama-taki-nedir', 'en-iyi-celik-taki-markalari', 'sahmeran-bileklik-nedir', 'kugu-kolye-anlami',
   'cinko-taki-kararir-mi', 'taki-damgalari-18k-gp-925-316l-ve-fashion-jewelry-ne-demek',
+  // 23 Ara 2026
+  'kulak-piercing-cesitleri', 'tragus-piercing', 'helix-piercing', 'gobek-piercing', 'piercing-bakimi', 'piercing-nasil-cikarilir',
+  'hangi-parmaga-yuzuk-takilir', 'kararan-taki-nasil-temizlenir', 'celik-kolye-nasil-parlatilir', 'kolye-dugumu-nasil-acilir',
+  'zincir-modelleri-ve-isimleri', 'taki-sembolleri-ve-anlamlari', 'italyan-bileklik-nasil-takilir', 'halhal-hangi-ayaga-takilir',
+  'kupe-cesitleri-ve-isimleri', 'hangi-yakaya-hangi-kolye',
 ]
 const KOLEKSIYON = [
   'gunluk-zarafet', 'hediye-favorileri', 'statement-pieces', '316l-celik-takilar', 'charm-bileklikler', 'erkek-celik-takilar',

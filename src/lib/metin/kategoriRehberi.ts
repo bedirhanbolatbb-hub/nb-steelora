@@ -57,7 +57,7 @@ const RENK_KAPLAMA =
   'Gümüş renkli çelik modellerde renk genellikle çeliğin kendi parlatılmış yüzeyidir. Altın renkli modellerde renk, çelik gövdenin üzerindeki yüzey kaplamasından gelir; kaplama parfüm, ter ve sürtünmeyle zamanla incelebilir. Kaplama türlerinin farkını [Altın Kaplama Takı Kararır mı?](/blog/premium-kaplama-taki-nedir) rehberinde anlattık.'
 
 const BAKIM =
-  'Takıyı duş, havuz ve deniz öncesinde çıkarmanızı öneririz; klor ve tuz uzun temasta yüzeyi, en çok da kaplamayı yıpratır. Parfüm ve kremi takıyı takmadan önce sürün. Yumuşak bir bezle silip kendi kutusunda saklamak yüzeyi çizilmeden korur.'
+  'Takıyı duş, havuz ve deniz öncesinde çıkarmanızı öneririz; klor ve tuz uzun temasta yüzeyi, en çok da kaplamayı yıpratır. Parfüm ve kremi takıyı takmadan önce sürün. Yumuşak bir bezle silip kendi kutusunda saklamak yüzeyi çizilmeden korur. Temizliğin adımları [Kararan Takı Nasıl Temizlenir?](/blog/kararan-taki-nasil-temizlenir) rehberinde.'
 
 const KARARIR_MI_CELIK =
   '316L paslanmaz çelik, yüzeyindeki krom oksit katmanı sayesinde pirinç ya da çinko alaşımından yapılan takılara göre kolay kararmaz. Altın renkli modellerde kaplama zamanla incelebilir; bu nedenle renk için süre garantisi vermiyoruz. Ayrıntılar [Çelik Takı Kararır mı?](/blog/celik-taki-kararir-mi) rehberinde.'
@@ -90,6 +90,7 @@ export const KATEGORI_REHBERLERI: Record<string, KategoriRehberi> = {
     baglantilar: [
       { href: '/kategori/kolye', label: 'Tüm kolyeler' },
       { href: '/blog/kolye-zinciri-kac-santim-olmali', label: 'Zincir uzunluğu rehberi' },
+      { href: '/blog/celik-kolye-nasil-parlatilir', label: 'Çelik nasıl parlatılır?' },
       { href: '/koleksiyon/erkek-celik-takilar', label: 'Erkek çelik takılar' },
     ],
     baslik: 'Çelik kolye seçerken',
@@ -133,6 +134,7 @@ export const KATEGORI_REHBERLERI: Record<string, KategoriRehberi> = {
       { href: '/kategori/bileklik', label: 'Tüm bileklikler' },
       { href: '/koleksiyon/charm-bileklikler', label: 'Charm bileklikler' },
       { href: '/blog/celik-bileklik-nasil-secilir', label: 'Bileklik seçme rehberi' },
+      { href: '/blog/italyan-bileklik-nasil-takilir', label: 'İtalyan bileklik nasıl açılır?' },
     ],
     baslik: 'Çelik bileklik seçerken',
     bolumler: [
@@ -152,7 +154,7 @@ export const KATEGORI_REHBERLERI: Record<string, KategoriRehberi> = {
       {
         baslik: 'Charm ve İtalyan bileklik',
         paragraflar: [
-          'Charm bileklikte zincire kalp, yıldız, yonca gibi figürler asılır. İtalyan charm bileklik birbirine geçen küçük halkalardan oluşur ve halkaları değiştirilebilir; “İtalyan Zincir Bileklik” modellerimiz ise yassı zincirdir, halkaları değiştirilmez. Charm modelleri [Charm Bileklikler](/koleksiyon/charm-bileklikler) seçkisinde bir arada; İtalyan bilekliğin anlamını [İtalyan Bileklik Anlamı](/blog/italyan-bileklik-anlami-ne-demek-neyi-simgeler) yazısında anlattık.',
+          'Charm bileklikte zincire kalp, yıldız, yonca gibi figürler asılır. İtalyan charm bileklik birbirine geçen küçük halkalardan oluşur ve halkaları değiştirilebilir; “İtalyan Zincir Bileklik” modellerimiz ise yassı zincirdir, halkaları değiştirilmez. Charm modelleri [Charm Bileklikler](/koleksiyon/charm-bileklikler) seçkisinde bir arada; İtalyan bilekliğin anlamını [İtalyan Bileklik Anlamı](/blog/italyan-bileklik-anlami-ne-demek-neyi-simgeler), halkasının nasıl açıldığını [İtalyan Bileklik Nasıl Açılır?](/blog/italyan-bileklik-nasil-takilir) yazısında anlattık.',
         ],
       },
       { baslik: 'Renk ve bakım', paragraflar: [RENK_KAPLAMA, BAKIM] },
@@ -180,6 +182,7 @@ export const KATEGORI_REHBERLERI: Record<string, KategoriRehberi> = {
       { href: '/kategori/kupe', label: 'Tüm küpeler' },
       { href: '/kategori/piercing', label: 'Çelik piercing' },
       { href: '/blog/celik-kupe-nasil-secilir', label: 'Küpe seçme rehberi' },
+      { href: '/blog/kupe-cesitleri-ve-isimleri', label: 'Küpe çeşitleri ve arkaları' },
     ],
     baslik: 'Çelik küpe seçerken',
     bolumler: [
@@ -224,6 +227,8 @@ export const KATEGORI_REHBERLERI: Record<string, KategoriRehberi> = {
       { href: '/koleksiyon/harf-kolye', label: 'Harf kolye' },
       { href: '/kategori/erkek-kolye', label: 'Erkek kolye' },
       { href: '/blog/kolye-zinciri-kac-santim-olmali', label: 'Zincir uzunluğu rehberi' },
+      { href: '/blog/hangi-yakaya-hangi-kolye', label: 'Hangi yakaya hangi kolye?' },
+      { href: '/blog/taki-sembolleri-ve-anlamlari', label: 'Sembollerin anlamı' },
     ],
     baslik: 'Kolye seçerken',
     bolumler: [
@@ -236,13 +241,13 @@ export const KATEGORI_REHBERLERI: Record<string, KategoriRehberi> = {
       {
         baslik: 'Zincir uzunluğu',
         paragraflar: [
-          `${ZINCIR_OLCUSU} 40–45 cm zincir boyun dibine yakın durur, 50–60 cm zincir göğüs hizasına iner. Ayrıntılar [Kolye Zinciri Kaç cm Olmalı?](/blog/kolye-zinciri-kac-santim-olmali) rehberinde.`,
+          `${ZINCIR_OLCUSU} 40–45 cm zincir boyun dibine yakın durur, 50–60 cm zincir göğüs hizasına iner. Ayrıntılar [Kolye Zinciri Kaç cm Olmalı?](/blog/kolye-zinciri-kac-santim-olmali) rehberinde; elbisenize göre seçim [Hangi Yakaya Hangi Kolye?](/blog/hangi-yakaya-hangi-kolye) yazısında.`,
         ],
       },
       {
         baslik: 'Kolye ucundaki figürler ne anlatır?',
         paragraflar: [
-          'Hediye alırken figürün anlamına da bakılır. Kuğu figürünün hikâyesini [Kuğu Kolye Anlamı](/blog/kugu-kolye-anlami) yazısında, kalp figürünü [Kalpli Kolye Modelleri](/kategori/kalp-kolye) sayfasında anlattık. İsim baş harfi arıyorsanız [Harf Kolye](/koleksiyon/harf-kolye) seçkisine, ay ve yıldız arıyorsanız [Ay, Yıldız ve Güneş Takıları](/koleksiyon/ay-yildiz-gunes-takilari) seçkisine bakabilirsiniz.',
+          'Hediye alırken figürün anlamına da bakılır. Kuğu figürünün hikâyesini [Kuğu Kolye Anlamı](/blog/kugu-kolye-anlami) yazısında, kalp figürünü [Kalpli Kolye Modelleri](/kategori/kalp-kolye) sayfasında anlattık. İsim baş harfi arıyorsanız [Harf Kolye](/koleksiyon/harf-kolye) seçkisine, ay ve yıldız arıyorsanız [Ay, Yıldız ve Güneş Takıları](/koleksiyon/ay-yildiz-gunes-takilari) seçkisine bakabilirsiniz. Yonca, kelebek, lotus ve öbür figürlerin anlamı [Takı Sembolleri](/blog/taki-sembolleri-ve-anlamlari) rehberinde.',
         ],
       },
     ],
@@ -264,6 +269,7 @@ export const KATEGORI_REHBERLERI: Record<string, KategoriRehberi> = {
       { href: '/kategori/kelepce-bileklik', label: 'Kelepçe bileklik' },
       { href: '/kategori/erkek-bileklik', label: 'Erkek bileklik' },
       { href: '/kategori/halhal', label: 'Halhal modelleri' },
+      { href: '/blog/italyan-bileklik-nasil-takilir', label: 'İtalyan bileklik nasıl açılır?' },
     ],
     baslik: 'Bileklik seçerken',
     bolumler: [
@@ -296,6 +302,7 @@ export const KATEGORI_REHBERLERI: Record<string, KategoriRehberi> = {
       { href: '/kategori/celik-kupe', label: '316L çelik küpeler' },
       { href: '/kategori/tragus-piercing', label: 'Tragus küpe' },
       { href: '/blog/celik-kupe-nasil-secilir', label: 'Küpe seçme rehberi' },
+      { href: '/blog/kupe-cesitleri-ve-isimleri', label: 'Küpe çeşitleri ve arkaları' },
     ],
     baslik: 'Küpe seçerken',
     bolumler: [
@@ -308,7 +315,7 @@ export const KATEGORI_REHBERLERI: Record<string, KategoriRehberi> = {
       {
         baslik: 'Halka, çivi, sallantılı ve kıkırdak küpe',
         paragraflar: [
-          'Halka küpe kulak memesini çevreler; ince, kalın ve taşlı modelleri [Halka Küpe](/kategori/halka-kupe) sayfasında bir arada. Çivi küpe kulağa düz oturur ve arkadan tıpayla kapanır. Sallantılı küpede uç kısım aşağı sarkar, saça ve atkıya daha çok değer. Kıkırdak küpe kulağın üst kenarına takılır; sağ ve sol kulak için ayrı biçimde olabilir, ürün adına bakın.',
+          'Halka küpe kulak memesini çevreler; ince, kalın ve taşlı modelleri [Halka Küpe](/kategori/halka-kupe) sayfasında bir arada. Çivi küpe kulağa düz oturur ve arkadan tıpayla kapanır. Sallantılı küpede uç kısım aşağı sarkar, saça ve atkıya daha çok değer. Kıkırdak küpe kulağın üst kenarına takılır; sağ ve sol kulak için ayrı biçimde olabilir, ürün adına bakın. Küpe türleri ve küpe arkaları [Küpe Çeşitleri ve İsimleri](/blog/kupe-cesitleri-ve-isimleri) rehberinde çizimle.',
         ],
       },
     ],
@@ -327,6 +334,9 @@ export const KATEGORI_REHBERLERI: Record<string, KategoriRehberi> = {
       { href: '/kategori/gobek-piercing', label: 'Göbek piercing' },
       { href: '/kategori/tragus-piercing', label: 'Tragus piercing' },
       { href: '/kategori/celik-kupe', label: '316L çelik küpeler' },
+      { href: '/blog/kulak-piercing-cesitleri', label: 'Kulak piercing haritası' },
+      { href: '/blog/piercing-bakimi', label: 'Piercing bakımı' },
+      { href: '/blog/piercing-nasil-cikarilir', label: 'Piercing nasıl çıkarılır?' },
     ],
     baslik: 'Piercing seçerken',
     bolumler: [
@@ -334,7 +344,7 @@ export const KATEGORI_REHBERLERI: Record<string, KategoriRehberi> = {
         baslik: 'Gövde malzemesi',
         paragraflar: [
           PIERCING_GOVDE,
-          `${ILK_PIERCING} Altın renkli modellerde renk yüzey kaplamasından gelir ve zamanla incelebilir.`,
+          `${ILK_PIERCING} Altın renkli modellerde renk yüzey kaplamasından gelir ve zamanla incelebilir. Bölgelerin adı [Kulak Piercing Çeşitleri](/blog/kulak-piercing-cesitleri), temizlik ve iltihap soruları [Piercing Bakımı](/blog/piercing-bakimi) rehberinde.`,
         ],
       },
     ],
@@ -344,14 +354,18 @@ export const KATEGORI_REHBERLERI: Record<string, KategoriRehberi> = {
   'gobek-piercing': {
     h1: 'Göbek Piercing Modelleri',
     giris: '316L paslanmaz çelik göbek piercing modelleri: kelebek, yıldız, çiçek ve sallantılı.',
-    baglantilar: [{ href: '/kategori/piercing', label: 'Tüm piercingler' }],
+    baglantilar: [
+      { href: '/kategori/piercing', label: 'Tüm piercingler' },
+      { href: '/blog/gobek-piercing', label: 'Göbek piercing rehberi' },
+      { href: '/blog/piercing-bakimi', label: 'Piercing bakımı' },
+    ],
     baslik: 'Göbek piercing seçerken',
     bolumler: [
       { baslik: 'Gövde malzemesi', paragraflar: [PIERCING_GOVDE, ILK_PIERCING] },
       {
         baslik: 'Model ve ölçü',
         paragraflar: [
-          'Sallantılı modellerde figür aşağı sarkar, ötekilerde gövdenin ucunda sabit durur. Renk ve taş bilgisi ürün sayfasında yazar. Çubuğun uzunluğu ya da kalınlığı yazmıyorsa sipariş vermeden önce WhatsApp’tan sorabilirsiniz.',
+          'Sallantılı modellerde figür aşağı sarkar, ötekilerde gövdenin ucunda sabit durur. Renk ve taş bilgisi ürün sayfasında yazar. Çubuğun uzunluğu ya da kalınlığı yazmıyorsa sipariş vermeden önce WhatsApp’tan sorabilirsiniz. Yaygın ölçüler, iyileşme süresi ve deniz sorusu [Göbek Piercing](/blog/gobek-piercing) rehberinde.',
         ],
       },
     ],
@@ -360,13 +374,16 @@ export const KATEGORI_REHBERLERI: Record<string, KategoriRehberi> = {
 
   yuzuk: {
     h1: 'Kadın Yüzük Modelleri',
-    baglantilar: [{ href: '/blog/yuzuk-olcusu-nasil-belirlenir', label: 'Yüzük ölçer ve ölçü tablosu' }],
+    baglantilar: [
+      { href: '/blog/yuzuk-olcusu-nasil-belirlenir', label: 'Yüzük ölçer ve ölçü tablosu' },
+      { href: '/blog/hangi-parmaga-yuzuk-takilir', label: 'Hangi parmağa takılır?' },
+    ],
     baslik: 'Yüzük seçerken',
     bolumler: [
       {
         baslik: 'Yüzük ölçüsü',
         paragraflar: [
-          'Ölçülü modellerde numaranızı bilmeniz gerekir. Elinizdeki yüzüğü ekrana koyup numarasını okuyabilir ya da parmak çevrenizi ölçüp tablodan bakabilirsiniz: [Yüzük Ölçüsü Nasıl Alınır?](/blog/yuzuk-olcusu-nasil-belirlenir). Ölçüsünden emin değilseniz ayarlanabilir modelleri seçin.',
+          'Ölçülü modellerde numaranızı bilmeniz gerekir. Elinizdeki yüzüğü ekrana koyup numarasını okuyabilir ya da parmak çevrenizi ölçüp tablodan bakabilirsiniz: [Yüzük Ölçüsü Nasıl Alınır?](/blog/yuzuk-olcusu-nasil-belirlenir). Ölçüsünden emin değilseniz ayarlanabilir modelleri seçin. Yüzüğün hangi parmağa takıldığını ve anlamını [Hangi Parmağa Yüzük Takılır?](/blog/hangi-parmaga-yuzuk-takilir) yazısında anlattık.',
         ],
       },
       {
@@ -398,13 +415,16 @@ export const KATEGORI_REHBERLERI: Record<string, KategoriRehberi> = {
   halhal: {
     h1: 'Halhal Modelleri',
     giris: 'Boncuklu halhallar: deniz yıldızı, deniz kabuğu, balık ve göz figürlü ayak bileklikleri.',
-    baglantilar: [{ href: '/kategori/bileklik', label: 'Tüm bileklikler' }],
+    baglantilar: [
+      { href: '/kategori/bileklik', label: 'Tüm bileklikler' },
+      { href: '/blog/halhal-hangi-ayaga-takilir', label: 'Halhal hangi ayağa takılır?' },
+    ],
     baslik: 'Halhal seçerken',
     bolumler: [
       {
         baslik: 'Ölçü ve malzeme',
         paragraflar: [
-          'Halhal ayak bileğine takılır; ayak bilekliği olarak da geçer. Ölçü ürün sayfasında yazmıyorsa sipariş vermeden önce WhatsApp’tan sorabilirsiniz. Her kartta malzeme yazar.',
+          'Halhal ayak bileğine takılır; ayak bilekliği olarak da geçer. Ölçü ürün sayfasında yazmıyorsa sipariş vermeden önce WhatsApp’tan sorabilirsiniz. Her kartta malzeme yazar. Bilek ölçüsünün nasıl alındığı [Halhal Hangi Ayağa Takılır?](/blog/halhal-hangi-ayaga-takilir) rehberinde.',
           'Boncuk ve doğal taş yüzeyler suyla uzun temasta matlaşabilir. Deniz ve havuzdan önce çıkarmanızı, kuru bir bezle silmenizi öneririz.',
         ],
       },
@@ -498,6 +518,7 @@ export const KATEGORI_REHBERLERI: Record<string, KategoriRehberi> = {
       { href: '/kategori/erkek-bileklik', label: 'Erkek bileklik' },
       { href: '/kategori/erkek', label: 'Tüm erkek takıları' },
       { href: '/blog/kolye-zinciri-kac-santim-olmali', label: 'Zincir uzunluğu rehberi' },
+      { href: '/blog/zincir-modelleri-ve-isimleri', label: 'Zincir modelleri ve isimleri' },
     ],
     baslik: 'Erkek kolye seçerken',
     bolumler: [
@@ -541,20 +562,22 @@ export const KATEGORI_REHBERLERI: Record<string, KategoriRehberi> = {
       { href: '/kategori/kolye', label: 'Tüm kolyeler' },
       { href: '/kategori/erkek-kolye', label: 'Erkek kolye' },
       { href: '/blog/kolye-zinciri-kac-santim-olmali', label: 'Zincir uzunluğu rehberi' },
+      { href: '/blog/zincir-modelleri-ve-isimleri', label: 'Zincir modelleri ve isimleri' },
+      { href: '/blog/kolye-dugumu-nasil-acilir', label: 'Kolye düğümü nasıl açılır?' },
     ],
     baslik: 'Zincir kolye seçerken',
     bolumler: [
       {
         baslik: 'Zincir türleri',
         paragraflar: [
-          'İtalyan zincir yassıdır; sık dizilmiş ince halkalar şerit gibi düz durur ve ışığı yansıtır. Yılan zincir yuvarlak ve pürüzsüzdür, halkaları dışarıdan ayırt edilmez. Arpa zincirde kısa, dolgun halkalar iç içe örülür.',
+          'İtalyan zincir yassıdır; sık dizilmiş ince halkalar şerit gibi düz durur ve ışığı yansıtır. Yılan zincir yuvarlak ve pürüzsüzdür, halkaları dışarıdan ayırt edilmez. Arpa zincirde kısa, dolgun halkalar iç içe örülür. On iki türün çizimi [Zincir Modelleri ve İsimleri](/blog/zincir-modelleri-ve-isimleri) rehberinde.',
           `${GURMET_FIGARO} Bu iki tür ağırlıkla erkek modellerinde.`,
         ],
       },
       {
         baslik: 'Uzunluk ve katmanlı kullanım',
         paragraflar: [
-          `${ZINCIR_OLCUSU} 45 cm zincir çoğu kişide köprücük kemiğinin altına iner; 55–60 cm göğüs hizasında durur. İki zinciri üst üste takacaksanız aralarında en az 5 cm bırakın, yoksa birbirine dolanır.`,
+          `${ZINCIR_OLCUSU} 45 cm zincir çoğu kişide köprücük kemiğinin altına iner; 55–60 cm göğüs hizasında durur. İki zinciri üst üste takacaksanız aralarında en az 5 cm bırakın, yoksa birbirine dolanır. Dolandıysa: [Kolye Düğümü Nasıl Açılır?](/blog/kolye-dugumu-nasil-acilir)`,
         ],
       },
       {
@@ -588,6 +611,7 @@ export const KATEGORI_REHBERLERI: Record<string, KategoriRehberi> = {
       { href: '/kategori/kolye', label: 'Tüm kolyeler' },
       { href: '/koleksiyon/sevgiliye-hediye-taki', label: 'Sevgiliye hediye takılar' },
       { href: '/koleksiyon/harf-kolye', label: 'Harf kolye' },
+      { href: '/blog/taki-sembolleri-ve-anlamlari', label: 'Sembollerin anlamı' },
     ],
     baslik: 'Kalpli kolye seçerken',
     bolumler: [
@@ -681,6 +705,7 @@ export const KATEGORI_REHBERLERI: Record<string, KategoriRehberi> = {
       { href: '/kategori/tasli-kolye', label: 'Taşlı kolye' },
       { href: '/kategori/kalp-kolye', label: 'Kalpli kolye' },
       { href: '/blog/kolye-zinciri-kac-santim-olmali', label: 'Zincir uzunluğu rehberi' },
+      { href: '/blog/hangi-yakaya-hangi-kolye', label: 'Hangi yakaya hangi kolye?' },
     ],
     baslik: 'İnci kolye seçerken',
     bolumler: [
@@ -730,6 +755,7 @@ export const KATEGORI_REHBERLERI: Record<string, KategoriRehberi> = {
       { href: '/kategori/kupe', label: 'Tüm küpeler' },
       { href: '/koleksiyon/celik-halka-kupe', label: 'Çelik halka küpe' },
       { href: '/blog/celik-kupe-nasil-secilir', label: 'Küpe seçme rehberi' },
+      { href: '/blog/kupe-cesitleri-ve-isimleri', label: 'Küpe çeşitleri ve arkaları' },
     ],
     baslik: 'Halka küpe seçerken',
     bolumler: [
@@ -870,13 +896,15 @@ export const KATEGORI_REHBERLERI: Record<string, KategoriRehberi> = {
     baglantilar: [
       { href: '/kategori/piercing', label: 'Tüm piercingler' },
       { href: '/kategori/gobek-piercing', label: 'Göbek piercing' },
+      { href: '/blog/tragus-piercing', label: 'Tragus piercing rehberi' },
+      { href: '/blog/piercing-bakimi', label: 'Piercing bakımı' },
     ],
     baslik: 'Tragus piercing seçerken',
     bolumler: [
       {
         baslik: 'Tragus nedir?',
         paragraflar: [
-          'Tragus, kulak kanalının önünde duran küçük kıkırdak çıkıntıdır. Alan dar olduğu için burada küçük figürlü ve kulağa düz oturan takılar kullanılır. Tragus küpe ile tragus piercing aynı takının iki adıdır.',
+          'Tragus, kulak kanalının önünde duran küçük kıkırdak çıkıntıdır. Alan dar olduğu için burada küçük figürlü ve kulağa düz oturan takılar kullanılır. Tragus küpe ile tragus piercing aynı takının iki adıdır. Acısı, iyileşme süresi, ölçüsü ve kulaklık soruları [Tragus Piercing](/blog/tragus-piercing) rehberinde.',
         ],
       },
       { baslik: 'Gövde malzemesi', paragraflar: [PIERCING_GOVDE, ILK_PIERCING] },
@@ -903,6 +931,7 @@ export const KATEGORI_REHBERLERI: Record<string, KategoriRehberi> = {
       { href: '/koleksiyon/hediye-favorileri', label: 'Hediye Favorileri seçkisi' },
       { href: '/koleksiyon/sevgiliye-hediye-taki', label: 'Sevgiliye hediye takılar' },
       { href: '/koleksiyon/arkadasa-hediye-taki', label: 'Arkadaşa hediye takılar' },
+      { href: '/blog/hangi-yakaya-hangi-kolye', label: 'Hangi yakaya hangi kolye?' },
     ],
     baslik: 'Takı seti seçerken',
     bolumler: [

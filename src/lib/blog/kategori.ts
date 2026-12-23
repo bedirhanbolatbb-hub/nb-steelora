@@ -43,12 +43,20 @@ export type YaziKonusu = {
 
 const TURLER = [...ALT_KATEGORILER, ...CATEGORIES].filter((k) => k.patterns)
 
+/** Başlıkta ürün adındakinden başka geçen model: "zincir modelleri", "zincir çeşitleri". */
+const KONU_CIPLERI: Record<string, RegExp> = { zincir: /\bzincir (?:model|cesit|tur|isim)/ }
+
+/** Kendi sayfası kategori değil seçki olan konular (23 Ara 2026). */
+const SECKI_KONULARI = [
+  { desen: /\b(?:helix|kulak|conch|daith|rook)\b.*\bpiercing/, baslik: 'Kulak piercing modelleri', adres: '/koleksiyon/kulak-piercing' },
+]
+
 export function yaziKonusu(yaziBasligi: string): YaziKonusu {
   const metin = aramaNormalize(yaziBasligi)
   const tur = TURLER.find((k) => k.patterns!.some((d) => metin.includes(aramaNormalize(d)))) ?? null
   const celik = /celik|316l|paslanmaz|karar|suya|terletmeyen|saglik|nikel|alerji|uzun omurlu/.test(metin)
   // "Halka, Çivi ve Sallantı" gibi birkaç modeli sayan başlık tek modele daralmaz.
-  const cipler = tur?.chips?.filter((c) => c.desen.test(metin)) ?? []
+  const cipler = tur?.chips?.filter((c) => c.desen.test(metin) || KONU_CIPLERI[c.value]?.test(metin)) ?? []
   const cip = cipler.length === 1 ? cipler[0] : null
   const erkek = /\berkek/.test(metin)
 
@@ -62,7 +70,12 @@ export function yaziKonusu(yaziBasligi: string): YaziKonusu {
     : erkek
       ? ERKEK_SAYFALARI.find((s) => s.patterns![0] === tur.patterns![0])
       : CIP_SAYFALARI.find((s) => s.ust === tur.slug && s.cip === cip?.value)
-  if (kendiSayfasi) {
+  const secki = cip ? undefined : SECKI_KONULARI.find((s) => s.desen.test(metin))
+  if (secki) {
+    baslik = secki.baslik
+    dugme = `${baslik}ni görün`
+    adres = secki.adres
+  } else if (kendiSayfasi) {
     baslik = `${kendiSayfasi.title.charAt(0)}${kendiSayfasi.title.slice(1).toLocaleLowerCase('tr-TR')} modelleri`
     dugme = `${baslik}ni görün`
     adres = `/kategori/${kendiSayfasi.slug}`

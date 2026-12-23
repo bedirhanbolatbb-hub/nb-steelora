@@ -4,7 +4,7 @@
  */
 import { strict as assert } from 'node:assert'
 import { existsSync, readdirSync } from 'node:fs'
-import { PIN_MEDYASI, pinGorseli, pinMedyasi, rehberAkisi } from '@/lib/blog/rss'
+import { PIN_MEDYASI, pinKaynagi, rehberAkisi } from '@/lib/blog/rss'
 
 const xml = rehberAkisi([
   { slug: 'a-b', title: 'Çelik & "Kaplama" <Farkı>', excerpt: "Kısa özet, 316L'nin farkı", cover_image: 'https://cdn.dsmcdn.com/x/1_org_zoom.jpg', published_at: '2026-12-22T12:57:00Z' },
@@ -28,10 +28,26 @@ assert.equal(readdirSync('public/pin').length, pinler.length, 'public/pin içind
 
 // Pinterest'e kendi adresimizdeki görsel verilmez: bot kalkanı orada durduruyor.
 const [ornek] = pinler[0]
-const pinli = rehberAkisi([{ slug: ornek, title: 'Pin', excerpt: null, cover_image: 'https://cdn.dsmcdn.com/x/2_org_zoom.jpg', published_at: '2026-12-22T12:57:00Z' }])
-assert.ok(pinli.includes(`<media:content url="${pinMedyasi(ornek)}"`))
+const DEPO = 'https://halyhtowppivuwpdserp.supabase.co/storage/v1/object/public/media/'
+const CDN = 'https://cdn.dsmcdn.com/x/2_org_zoom.jpg'
+const pinli = rehberAkisi([{ slug: ornek, title: 'Pin', excerpt: null, cover_image: CDN, published_at: '2026-12-22T12:57:00Z' }])
+assert.ok(pinli.includes(`<media:content url="${DEPO}${PIN_MEDYASI[ornek]}"`))
 assert.ok(!pinli.includes('nbsteelora.com/pin/') && !pinli.includes('2_org_zoom'))
-assert.equal(pinGorseli(ornek), `/pin/${ornek}.jpg`)
-assert.equal(pinMedyasi('listede-olmayan'), null)
+assert.deepEqual(pinKaynagi({ slug: ornek, cover_image: CDN }), { gorsel: `/pin/${ornek}.jpg`, medya: DEPO + PIN_MEDYASI[ornek] })
+
+// Yeni yazıda Pin kendiliğinden bulunur (23 Ara 2026): depodaki kapak → yazının içindeki dikey çizim.
+const YOL = '2026-12-23/tragus-piercing-x7k2ab.jpg'
+const cizim = (src: string, en = 1000, boy = 1500) => `<p>a</p><p><img src="${src}" alt="ç" width="${en}" height="${boy}" loading="lazy"></p>`
+const pin = (cover_image: string | null, content?: string) => pinKaynagi({ slug: 'yeni', cover_image, content })
+const beklenen = { gorsel: `/gorsel/${YOL}`, medya: DEPO + YOL }
+assert.deepEqual(pin(DEPO + YOL, cizim('/gorsel/2026-12-23/baska-aaaaaa.jpg')), beklenen, 'depodaki kapak önce')
+assert.deepEqual(pin(CDN, cizim(`https://www.nbsteelora.com/gorsel/${YOL}`)), beklenen)
+assert.deepEqual(pin(null, cizim(`/gorsel/${YOL}`)), beklenen)
+assert.equal(pin(CDN, cizim(`/gorsel/${YOL}`, 1200, 800)), null, 'yatay görsel Pin olmaz')
+assert.equal(pin(CDN, cizim(`https://baska.site/gorsel/${YOL}`)), null)
+assert.equal(pin(CDN, cizim('/gorsel/../panel.jpg')), null)
+assert.equal(pin(CDN), null)
+const yeniAkis = rehberAkisi([{ slug: 'yeni', title: 'Y', excerpt: null, cover_image: CDN, published_at: '2026-12-23T12:00:00Z', content: cizim(`/gorsel/${YOL}`) }])
+assert.ok(yeniAkis.includes(`<media:content url="${DEPO}${YOL}"`) && !yeniAkis.includes('dsmcdn'))
 
 console.log(`✓ rehber akışı, ${pinler.length} dikey görsel`)
