@@ -10,6 +10,7 @@
  */
 import type { Metadata } from 'next'
 import type { UrunAilesi } from './besleme/kalemler'
+import type { RehberVideosu } from './blog/video'
 import { FREE_SHIPPING_LABEL, HAZIRLIK_IS_GUNU, TASIMA_IS_GUNU } from './shipping'
 import { CAYMA_SURESI_GUN } from './legal/sozlesme'
 import { ILETISIM_EPOSTASI } from './contact'
@@ -567,6 +568,8 @@ export type ArticleSeoInput = {
   images: (string | null)[]
   publishedAt: string | null
   updatedAt: string | null
+  /** Rehberin içinde oynayan video (lib/blog/video); yoksa alan basılmaz. */
+  video?: RehberVideosu | null
 }
 
 export function articleJsonLd(a: ArticleSeoInput) {
@@ -589,6 +592,22 @@ export function articleJsonLd(a: ArticleSeoInput) {
   if (gorseller.length) data.image = gorseller
   if (a.publishedAt) data.datePublished = a.publishedAt
   if (a.updatedAt) data.dateModified = a.updatedAt
+  if (a.video) {
+    data.video = {
+      '@type': 'VideoObject',
+      name: a.video.baslik,
+      description: truncate(a.video.metin, 300),
+      transcript: a.video.metin,
+      thumbnailUrl: SITE_URL + a.video.kapak,
+      contentUrl: SITE_URL + a.video.dosya,
+      uploadDate: a.video.tarih,
+      duration: `PT${a.video.saniye}S`,
+      inLanguage: 'tr-TR',
+      // Aynı videonun YouTube kanalımızdaki adresi.
+      sameAs: a.video.youtubeAdresi,
+      publisher: { '@type': 'Organization', '@id': ORG_ID, name: ORG_NAME, url: SITE_URL },
+    }
+  }
 
   return data
 }

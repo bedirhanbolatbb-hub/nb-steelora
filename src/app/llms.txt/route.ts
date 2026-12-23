@@ -9,6 +9,7 @@ import { FREE_SHIPPING_LABEL, TESLIM_CUMLESI } from '@/lib/shipping'
 import { kartOdemesiAcikMi } from '@/lib/tosla/client'
 import { aciklamaGirisi } from '@/lib/collections'
 import { YANIT_SAATLERI } from '@/lib/contact'
+import { TRENDYOL_MAGAZA_URL } from '@/lib/kanallar'
 
 const TABAN = 'https://www.nbsteelora.com'
 
@@ -37,11 +38,19 @@ export const revalidate = 86400
 /** Rehber sayılacak en kısa yazı: kısa duyuru yazıları listeye girmez. */
 const REHBER_EN_AZ_KARAKTER = 3500
 
+/** Markanın kendi hesapları; adresi panelde boş olan yazılmaz (23 Ara 2026). */
+const HESAPLAR = [
+  ['instagram_url', 'Instagram'],
+  ['youtube_url', 'YouTube'],
+  ['tiktok_url', 'TikTok'],
+  ['pinterest_url', 'Pinterest'],
+] as const
+
 export async function GET() {
   // Okuma düşerse hata yukarı gider: eldeki son sağlam dosya verilir, yarım
   // özet bir gün önbellekte kalmaz (22 Ara 2026).
   const supabase = createServiceClient()
-  const [urun, kol, yazi] = await Promise.all([
+  const [urun, kol, yazi, hesap] = await Promise.all([
     supabase.from('products').select('id', { count: 'exact', head: true }).eq('is_active', true).throwOnError(),
     supabase
       .from('collections')
@@ -54,6 +63,11 @@ export async function GET() {
       .select('slug, title, excerpt, content')
       .eq('published', true)
       .order('published_at', { ascending: false })
+      .throwOnError(),
+    supabase
+      .from('site_content')
+      .select('key, value')
+      .in('key', HESAPLAR.map(([anahtar]) => anahtar))
       .throwOnError(),
   ])
   const aktifUrun = urun.count ?? 0
@@ -76,6 +90,12 @@ export async function GET() {
     })
     .join('\n')
 
+  const adresler = new Map((hesap.data ?? []).map((h) => [h.key as string, tekSatir(h.value as string | null)]))
+  const hesaplar = [...HESAPLAR.map(([anahtar, ad]) => [ad, adresler.get(anahtar)]), ['Trendyol mağazası', TRENDYOL_MAGAZA_URL]]
+    .filter(([, adres]) => adres)
+    .map(([ad, adres]) => `${ad} ${adres}`)
+    .join(' · ')
+
   // 21 Ara 2026: malzeme sayfaları (yalnız 316L çelik) dahil.
   const kategoriler = LISTE_SAYFALARI.map((c) => `- [${c.title}](${TABAN}/kategori/${c.slug})${c.malzeme ? ' (yalnız 316L paslanmaz çelik)' : ''}`).join('\n')
 
@@ -86,6 +106,7 @@ export async function GET() {
 Satıcı: İsa Bolat — NB Steelora · Mezitli / Mersin, Türkiye
 İletişim: info@nbsteelora.com · 0505 198 46 46 (${YANIT_SAATLERI})
 Marka: NB Steelora tescilli markadır (TÜRKPATENT 2025 163503) ve marka sahibinin yazılı izniyle kullanılır.
+Resmî hesaplar: ${hesaplar}
 
 ## Önemli bilgiler
 

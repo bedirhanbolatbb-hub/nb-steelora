@@ -112,6 +112,14 @@ export default function Footer({
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 7.917v4.034a9.948 9.948 0 0 1 -5 -1.951v4.5a6.5 6.5 0 1 1 -8 -6.326v4.326a2.5 2.5 0 1 0 4 2v-11.5h4.083a6.005 6.005 0 0 0 4.917 4.917z"/></svg>
       ),
     },
+    {
+      // 23 Ara 2026: rehber videolarının kanalı.
+      label: 'YouTube',
+      href: (content.youtube_url || '').trim(),
+      icon: (
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="2" y="4.5" width="20" height="15" rx="4"/><path d="M10 9l5 3l-5 3z"/></svg>
+      ),
+    },
   ].filter((s) => s.href)
 
   return (

@@ -13,8 +13,10 @@ import { yaziTarihi } from '@/lib/blog/tarih'
 import { articleJsonLd, sayfaUstVerisi, SITE_URL } from '@/lib/seo'
 import ProductGrid from '@/components/store/ProductGrid'
 import RehberPini from '@/components/store/RehberPini'
+import RehberVideosu from '@/components/store/RehberVideosu'
 import YaziAraci from '@/components/store/YaziAraci'
 import { pinGorseli } from '@/lib/blog/rss'
+import { rehberVideosu } from '@/lib/blog/video'
 import {
   aracaBol,
   digerYazilar,
@@ -111,6 +113,7 @@ export default async function BlogPostPage({
     konu.celik && !konu.tur && [...yaziIcinde, ...yaziAltinda].some((u) => u.material_type !== 'stainless_steel')
   const kutuBasligi = karisik ? 'Bu yazıyla ilgili ürünler' : konu.baslik
   const pin = pinGorseli(slug)
+  const video = rehberVideosu(slug)
 
   return (
     <>
@@ -123,6 +126,7 @@ export default async function BlogPostPage({
           images: [post.cover_image || null, pin && SITE_URL + pin],
           publishedAt: post.published_at || null,
           updatedAt: post.updated_at || null,
+          video,
         })}
       />
       <div>
@@ -170,6 +174,16 @@ export default async function BlogPostPage({
               </p>
             )}
           </div>
+
+          {video && (
+            <RehberVideosu
+              baslik={video.baslik}
+              saniye={video.saniye}
+              dosya={video.dosya}
+              kapak={video.kapak}
+              youtubeAdresi={video.youtubeAdresi}
+            />
+          )}
 
           {/* Content */}
           <YaziMetni html={ilkBolum} />

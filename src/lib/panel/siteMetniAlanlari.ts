@@ -195,6 +195,7 @@ export const GRUPLAR: Grup[] = [
     alanlar: [
       { anahtar: 'instagram_url', etiket: 'Instagram', yardim: 'Tam adres. Örnek: https://instagram.com/nbsteelora' },
       { anahtar: 'tiktok_url', etiket: 'TikTok', yardim: 'Tam adres. Örnek: https://www.tiktok.com/@nbsteelora' },
+      { anahtar: 'youtube_url', etiket: 'YouTube', yardim: 'Kanalın tam adresi. Örnek: https://www.youtube.com/@nbsteelora' },
       { anahtar: 'pinterest_url', etiket: 'Pinterest', yardim: 'Tam adres. Örnek: https://tr.pinterest.com/nbsteelora' },
       {
         anahtar: 'pinterest_dogrulama',
