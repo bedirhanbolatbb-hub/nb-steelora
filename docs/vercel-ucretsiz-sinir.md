@@ -487,3 +487,15 @@ kendiliğinden açılmaz.
 
 Yayından sonra: 24 saatlik Usage ölçümü, `x-vercel-cache` ile kategori ve
 `/urunler` HIT kontrolü.
+
+## 23 Ara 2026 — geçici sınır artışı ve yakın çekim kareler
+
+- Vercel panelinde (Usage → Fluid Active CPU) "Limits increased 3x, Until Jan 9"
+  yazıyor: ücretsiz planın sınırı 9 Ocak 2027'ye kadar üç katı. 30 günlük toplam
+  23 Ara 10.15'te 3 sa 15 dk 50 sn. 9 Ocak'tan sonra yine 4 saat; durdurma sınırı
+  3 sa 30 dk o tarihte geçerli olacak şekilde korunur.
+- `/gorsel/<gün>/<ad>.jpg` (app/gorsel): medya deposundaki fotoğrafı kendi alan
+  adımızdan verir. Bir yıl saklanır; sunucu her fotoğraf için yayından sonraki ilk
+  istekte çalışır (yalnız akıtma, görsel işleme yok).
+- Yakın çekim kare listesi (panel: Site Metinleri → Görsel listeleri) kaydedilince
+  60 ürüne kadar yalnız o ürünlerin sayfası, daha fazlasında bütün vitrin tazelenir.

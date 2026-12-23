@@ -21,6 +21,7 @@ import { kartAdi } from '@/lib/catalog/variants'
 import { vitrinIndirimiGetir } from '@/lib/campaigns/vitrinIndirimi'
 import JsonLd from '@/components/seo/JsonLd'
 import { getSiteContent } from '@/lib/supabase/content'
+import { aramaAdresi } from '@/lib/gorsel/aramaAdresi'
 import { breadcrumbJsonLd, faqJsonLd, itemListJsonLd, sayfaUstVerisi, webPageJsonLd } from '@/lib/seo'
 import { kategoriRehberi, rehberDuzMetin } from '@/lib/metin/kategoriRehberi'
 import KategoriRehberi from '@/components/store/KategoriRehberi'
@@ -130,6 +131,7 @@ export default async function KategoriGovdesi({ slug, sorgu }: { slug: string; s
             ad: kategoriSeoBasligi(slug, kategori),
             aciklama: tanitimMetni,
             path: `/kategori/${slug}`,
+            gorsel: aramaAdresi(icerik[`kategori_gorsel_${slug}`] ?? ''),
           }),
           // 21 Ara 2026: sayfada görünen kartlar (lib/seo itemListJsonLd).
           mainEntity: itemListJsonLd(

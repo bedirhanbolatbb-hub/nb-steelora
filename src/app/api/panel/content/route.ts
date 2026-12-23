@@ -1,10 +1,11 @@
+import { revalidatePath } from 'next/cache'
 import { NextResponse, after } from 'next/server'
 import { isAdminRequest } from '@/lib/admin/requireAdmin'
 import { createServiceClient } from '@/lib/supabase/service'
 import { SATICI_PUANI_ANAHTARLARI, puanSayisi, puanTarihi } from '@/lib/metin/saticiPuani'
 import { SITE_METNI_ANAHTARLARI } from '@/lib/panel/siteMetniAlanlari'
-import { gorselListesiHatasi, yzGorselleri } from '@/lib/besleme/gorselListeleri'
-import { beslemeTazele, kategoriTazele, vitriniYenile } from '@/lib/cache/vitrin'
+import { beslemeKapaklari, gorselListesiHatasi, yzGorselleri } from '@/lib/besleme/gorselListeleri'
+import { HEDEFLI_TAZELEME_SINIRI, beslemeTazele, kategoriTazele, urunSayfasiTazele, vitriniYenile } from '@/lib/cache/vitrin'
 import { setListesiHatasi } from '@/lib/catalog/setler'
 import { indexNowBildir } from '@/lib/indexnow'
 import { SITE_URL } from '@/lib/seo'
@@ -26,7 +27,24 @@ async function kayittanSonra(key: string, eski: string, yeni: string) {
     }
     return
   }
-  if (key === 'besleme_gorselleri') return beslemeTazele()
+  if (key === 'besleme_gorselleri') {
+    const onceki = beslemeKapaklari(eski)
+    const sonraki = beslemeKapaklari(yeni)
+    const degisen = new Set(Object.keys({ ...onceki, ...sonraki }).filter((kod) => onceki[kod] !== sonraki[kod]))
+    if (degisen.size === 0) return
+    beslemeTazele()
+    // Aynı kare ürün sayfasında ve site haritasında da var.
+    const { data } =
+      degisen.size > HEDEFLI_TAZELEME_SINIRI
+        ? { data: null }
+        : await createServiceClient().from('products').select('slug, trendyol_barcode').eq('is_active', true).limit(2000)
+    if (!data) return vitriniYenile()
+    for (const u of data) {
+      if (u.slug && degisen.has(String(u.trendyol_barcode ?? '').trim().toLocaleUpperCase('en'))) urunSayfasiTazele(u.slug)
+    }
+    revalidatePath('/sitemap.xml')
+    return
+  }
   if (key === 'yz_gorselleri') {
     const onceki = yzGorselleri(eski)
     const sonraki = yzGorselleri(yeni)

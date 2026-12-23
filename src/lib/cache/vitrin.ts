@@ -78,7 +78,7 @@ export function urunleriTazele(sluglar: string[], kartiDegisenler: string[] = []
     if (kartiDegisenler.length > 0) {
       revalidatePath('/(store)/blog/[slug]', 'page')
       // Ad ve fiyat besleme ile haritanın (kardeş sayfalardan hangisi asıl) da girdisidir.
-      revalidatePath('/feed.xml')
+      beslemeTazele()
       revalidatePath('/sitemap.xml')
     }
   } catch (e) {
@@ -158,10 +158,11 @@ export function kategoriTazele(slug: string): void {
   }
 }
 
-/** Ürün beslemesi (Google, Pinterest) bir sonraki istekte yeniden üretilir. */
+/** Ürün beslemesi (Google ve Pinterest'in ikizi) bir sonraki istekte yeniden üretilir. */
 export function beslemeTazele(): void {
   try {
     revalidatePath('/feed.xml')
+    revalidatePath('/onbellek/pinterest.xml')
   } catch (e) {
     console.warn('[vitrin] besleme tazelenemedi, kendi süresinde yenilenir:', (e as Error)?.message)
   }

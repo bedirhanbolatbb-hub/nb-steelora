@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import Image from 'next/image'
 import Link from 'next/link'
 import { cache } from 'react'
 import { Gift, RotateCcw, ShieldCheck, Truck } from 'lucide-react'
@@ -27,6 +28,8 @@ import { ONERI_KOLONLARI, satistaOlanlar, urunOnerileri } from '@/lib/catalog/on
 import type { OneriUrunu } from '@/lib/catalog/oneri'
 import { sssUrun } from '@/lib/legal/sss'
 import { adiBekliyorMu, harfi, renkDegeri } from '@/lib/besleme/kalemler'
+import { beslemeKapagi, gercekFotograflar, yzGorselleri } from '@/lib/besleme/gorselListeleri'
+import { aramaAdresi } from '@/lib/gorsel/aramaAdresi'
 import { markaKategoriYolu, urunUstSayfalari } from '@/lib/catalog/categories'
 import { urunOlcusu } from '@/lib/catalog/olculer'
 import { sayfaAciklamasi, sayfaBasligi } from '@/lib/catalog/sayfaBasligi'
@@ -161,11 +164,16 @@ export async function generateMetadata({
     harf: harfi(data),
   }
 
+  // Paylaşımda takının büyük göründüğü kare; yoksa ilk gerçek fotoğraf.
+  const listeler = await getSiteContent()
   return sayfaUstVerisi({
     tamBaslik: sayfaBasligi(girdi),
     aciklama: sayfaAciklamasi(girdi, formatPrice(fiyat.gosterilen)),
     yol: `/urun/${hedefSlug}`,
-    gorsel: data.display_images?.[0] ?? null,
+    gorsel:
+      beslemeKapagi(listeler.besleme_gorselleri, data.trendyol_barcode) ??
+      gercekFotograflar(data.display_images, yzGorselleri(listeler.yz_gorselleri))[0] ??
+      null,
   })
 }
 
@@ -243,6 +251,9 @@ export default async function UrunDetayPage({
   // 8 Kas 2026: Trendyol satıcı puanı (panel: Site Metinleri). Boş/eski/düşükse null.
   const saticiPuani = saticiPuaniOku(icerik)
   const stock = Number(product.trendyol_stock) || 0
+  // Yakın çekim kare: ürün beslemesinin ilk fotoğrafı (panel: Site Metinleri → Görsel listeleri).
+  const yakinCekim = beslemeKapagi(icerik.besleme_gorselleri, product.trendyol_barcode)
+  const yakinAdres = yakinCekim && aramaAdresi(yakinCekim)
   // Vitrin kampanyası (kart ile aynı kaynak).
   const listeFiyati = Number(mergedProduct.override_price ?? product.display_price) || 0
   const fiyat = vitrinFiyati(listeFiyati, vitrinIndirimi)
@@ -292,7 +303,11 @@ export default async function UrunDetayPage({
           slug: product.slug,
           title: product.display_title,
           description: seoDescription,
-          images: (product.display_images as string[] | null) ?? [],
+          // Beslemeyle aynı sıra: yakın çekim önde, yapay zekâ karesi yok.
+          images: [
+            ...(yakinAdres ? [yakinAdres] : []),
+            ...gercekFotograflar(product.display_images, yzGorselleri(icerik.yz_gorselleri)),
+          ],
           // Ekranda 314,93 yazarken yapısal veride 449,90 duruyordu; Merchant
           // Center'ın "fiyat uyuşmazlığı" ret sebebi tam olarak budur.
           // Basılan fiyat müşterinin GERÇEKTEN ödediği fiyattır.
@@ -504,13 +519,31 @@ export default async function UrunDetayPage({
                 ? [
                     {
                       title: 'Ürün açıklaması',
-                      content: elleAciklama ? (
-                        <div dangerouslySetInnerHTML={{ __html: elleAciklama }} />
-                      ) : (
-                        <div className="space-y-3">
-                          {bloklar.giris.map((paragraf) => (
-                            <p key={paragraf}>{paragraf}</p>
-                          ))}
+                      content: (
+                        <div className="gap-6 sm:flex">
+                          {/* Kare fotoğraf 512–1500 px; bu boyda her telefonda net. */}
+                          {yakinAdres && (
+                            <figure className="mb-4 w-full max-w-[260px] shrink-0 sm:mb-0 sm:w-[200px]">
+                              <Image
+                                src={yakinAdres.replace(SITE_URL, '')}
+                                alt={[product.display_title, renkDegeri(kayit)?.split('/').join(', '), 'yakından'].filter(Boolean).join(', ')}
+                                width={640}
+                                height={640}
+                                unoptimized
+                                className="aspect-square w-full rounded-[4px] bg-surface-muted object-cover"
+                              />
+                              <figcaption className="mt-1.5 text-[12px] text-muted">Yakından</figcaption>
+                            </figure>
+                          )}
+                          {elleAciklama ? (
+                            <div className="min-w-0" dangerouslySetInnerHTML={{ __html: elleAciklama }} />
+                          ) : (
+                            <div className="min-w-0 space-y-3">
+                              {bloklar.giris.map((paragraf) => (
+                                <p key={paragraf}>{paragraf}</p>
+                              ))}
+                            </div>
+                          )}
                         </div>
                       ),
                     },

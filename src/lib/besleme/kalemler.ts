@@ -15,6 +15,7 @@ import { compareForCover, groupProducts, normalizeTitle, type GroupableProduct }
 import { ORG_NAME, SITE_URL } from '@/lib/seo'
 import { HAZIRLIK_IS_GUNU, TASIMA_IS_GUNU } from '@/lib/shipping'
 import { beslemeAciklamasi, gumusCiviliMi } from './aciklama'
+import { gercekFotograflar } from './gorselListeleri'
 
 /**
  * Ürün beslemesinin kalemleri (22 Ara 2026) — saf hesap, veritabanı yok.
@@ -293,9 +294,7 @@ export function urunAilesi(
 
 /** Yapay zekâ kareleri çıkar, varsa kırpılmış kapak başa gelir. Başka fotoğrafı yoksa ürün görselsiz kalmaz. */
 function gorselSirasi(u: BeslemeUrunu, liste: BeslemeGorselleri): string[] {
-  const hepsi = u.display_images ?? []
-  const gercek = hepsi.filter((g) => !liste.haric.has(g))
-  const sira = gercek.length > 0 ? gercek : hepsi
+  const sira = gercekFotograflar(u.display_images, liste.haric)
   const kapak = liste.kapak[String(u.trendyol_barcode ?? '').trim().toLocaleUpperCase('en')]
   return kapak && sira.length > 0 ? [kapak, ...sira] : sira
 }

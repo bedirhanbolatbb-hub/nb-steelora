@@ -11,6 +11,15 @@ const IZINLI = new Map([
 ])
 const MAX_BAYT = 10 * 1024 * 1024
 
+/** "Samanyolu Figürlü Bileklik NBB083" → "samanyolu-figurlu-bileklik-nbb083"; en çok 80 harf. */
+const dosyaAdi = (ham: unknown): string =>
+  (typeof ham === 'string' ? ham : '')
+    .toLocaleLowerCase('tr')
+    .replace(/[çğıöşü]/g, (h) => ({ ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u' })[h] ?? h)
+    .replace(/[^a-z0-9]+/g, '-')
+    .slice(0, 80)
+    .replace(/^-+|-+$/g, '')
+
 /**
  * Panel medya yüklemesi — Supabase Storage 'media' bucket'ına (public read),
  * yalnız admin guard'ı arkasında, service role ile. İstemci dosyayı zaten
@@ -60,9 +69,13 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Dosya içeriği görsel değil' }, { status: 400 })
   }
 
-  const ad = `${new Date().toISOString().slice(0, 10)}/${Date.now().toString(36)}-${Math.random()
+  // Verildiyse dosya adı fotoğrafı anlatır ("samanyolu-bileklik-nbb083-x7k2ab.jpg"):
+  // Google Görseller adı da okur. Sondaki rastgele ek adı benzersiz tutar.
+  const anlam = dosyaAdi(form?.get('ad'))
+  const ad = `${new Date().toISOString().slice(0, 10)}/${anlam || Date.now().toString(36)}-${Math.random()
     .toString(36)
-    .slice(2, 8)}.${uzanti}`
+    .slice(2, 8)
+    .padEnd(6, '0')}.${uzanti}`
 
   const supabase = createServiceClient()
   const { error } = await supabase.storage

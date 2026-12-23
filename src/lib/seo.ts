@@ -337,6 +337,8 @@ export function webPageJsonLd(s: {
   ad: string
   aciklama?: string | null
   path: string
+  /** Sayfayı temsil eden fotoğraf (lib/gorsel/aramaAdresi'nden geçmiş adres); boşsa basılmaz. */
+  gorsel?: string | null
   /** ContactPage'de künyeden türeyen kurum bilgisi. */
   kunye?: OrganizationKunyesi | null
   sameAs?: (string | null | undefined)[]
@@ -354,6 +356,10 @@ export function webPageJsonLd(s: {
   }
   const aciklama = (s.aciklama ?? '').trim()
   if (aciklama) data.description = truncate(aciklama, 300)
+  // Google, sonucun yanındaki küçük resmi seçerken bu alana bakar (developers.google.com/
+  // search/docs/appearance/google-images, "preferred image").
+  const gorsel = (s.gorsel ?? '').trim()
+  if (gorsel) data.primaryImageOfPage = { '@type': 'ImageObject', url: gorsel }
 
   // İletişim sayfasında kurumun kendisi sayfanın konusudur; künye zaten
   // ekranda basılıyor (SaticiKunyesi), şema onu tekrar etmez, işaret eder.

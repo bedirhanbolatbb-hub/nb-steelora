@@ -6,6 +6,8 @@ import { dizinSayfalari, type DizinUrunu } from '@/lib/catalog/dizinHedefi'
 import { malzemeyeGoreSuz } from '@/lib/catalog/listing'
 import { groupProducts } from '@/lib/catalog/variants'
 import { SITE_URL } from '@/lib/seo'
+import { beslemeKapaklari, gercekFotograflar, yzGorselleri } from '@/lib/besleme/gorselListeleri'
+import { aramaAdresi } from '@/lib/gorsel/aramaAdresi'
 
 /**
  * Site haritası (22 Ara 2026: gerçek tarihler, tek üretim).
@@ -48,6 +50,7 @@ type HaritaUrunu = DizinUrunu & {
   updated_at: string | null
   material_type: string | null
   display_images: unknown
+  trendyol_barcode: string | null
 }
 
 const enYeni = (urunler: { updated_at: string | null }[]) =>
@@ -56,11 +59,11 @@ const enYeni = (urunler: { updated_at: string | null }[]) =>
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const acik = createPublicClient()
   const servis = createServiceClient()
-  const [urunler, renkler, seckiler, yazilar] = await Promise.all([
+  const [urunler, renkler, seckiler, yazilar, listeler] = await Promise.all([
     acik
       .from('products_display')
       .select(
-        'id, slug, updated_at, display_title, trendyol_title, display_price, display_images, trendyol_category, material_type, gender, trendyol_stock, created_at'
+        'id, slug, updated_at, display_title, trendyol_title, display_price, display_images, trendyol_category, material_type, gender, trendyol_stock, created_at, trendyol_barcode'
       )
       .limit(2000)
       .throwOnError(),
@@ -74,7 +77,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       .throwOnError(),
     // blog_posts anon istemciye kapalı.
     servis.from('blog_posts').select('slug, updated_at, published_at').eq('published', true).limit(500).throwOnError(),
+    servis.from('site_content').select('key, value').in('key', ['yz_gorselleri', 'besleme_gorselleri']).throwOnError(),
   ])
+  const liste = Object.fromEntries((listeler.data ?? []).map((s) => [s.key as string, s.value as string]))
+  const yz = yzGorselleri(liste.yz_gorselleri)
+  const kapaklar = beslemeKapaklari(liste.besleme_gorselleri)
 
   const renk = new Map((renkler.data ?? []).map((u) => [u.id as string, u.trendyol_color as string | null]))
   const satistakiler = ((urunler.data ?? []) as unknown as HaritaUrunu[])
@@ -104,15 +111,17 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       return satir(`/koleksiyon/${s.slug}`, enYeni(satistakiler.filter((u) => uyeler.has(u.id))))
     }),
     ...(yazilar.data ?? []).filter((y) => y.slug).map((y) => satir(`/blog/${y.slug}`, y.updated_at ?? y.published_at)),
-    // Görsel haritası: ilk üç fotoğraf, adresler sayfada basılanla aynı.
-    ...urunSayfalari.map((u) =>
-      satir(
-        `/urun/${u.slug}`,
-        u.updated_at,
-        (Array.isArray(u.display_images) ? u.display_images : [])
-          .filter((g): g is string => typeof g === 'string' && /^https:\/\//.test(g))
-          .slice(0, 3)
+    // Görsel haritası: varsa yakın çekim kare (kendi adresimizde), ardından gerçek
+    // fotoğraflar; en çok üç. Yapay zekâ kareleri yazılmaz.
+    ...urunSayfalari.map((u) => {
+      const kapak = kapaklar[String(u.trendyol_barcode ?? '').trim().toLocaleUpperCase('en')]
+      const fotograflar = gercekFotograflar(
+        (Array.isArray(u.display_images) ? u.display_images : []).filter(
+          (g): g is string => typeof g === 'string' && /^https:\/\//.test(g)
+        ),
+        yz
       )
-    ),
+      return satir(`/urun/${u.slug}`, u.updated_at, [...(kapak ? [aramaAdresi(kapak)] : []), ...fotograflar].slice(0, 3))
+    }),
   ]
 }

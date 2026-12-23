@@ -10,6 +10,7 @@ import { BLUR_PLACEHOLDER, IMAGE_QUALITY, gorselBoyutu, isRemoteMedia } from '@/
 import { formatPrice } from '@/lib/utils'
 import { kartAdi } from '@/lib/catalog/variants'
 import { getSiteContent } from '@/lib/supabase/content'
+import { aramaAdresi } from '@/lib/gorsel/aramaAdresi'
 import { createPublicClient } from '@/lib/supabase/public'
 import { rehberDuzMetin } from '@/lib/metin/kategoriRehberi'
 import { sorulariOku } from '@/lib/metin/seckiSorulari'
@@ -143,6 +144,7 @@ export default async function KoleksiyonPage({
             ad: collection.name,
             aciklama: aciklamaGirisi(collection.description),
             path: `/koleksiyon/${slug}`,
+            gorsel: cover && aramaAdresi(cover),
           }),
           mainEntity: itemListJsonLd(
             products.map((p) => ({ slug: String(p.slug), ad: kartAdi(p.display_title, p.option_count) }))

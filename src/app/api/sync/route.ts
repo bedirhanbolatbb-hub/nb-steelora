@@ -14,7 +14,7 @@ import {
   processRun,
   startRun,
 } from '@/lib/trendyol/syncRun'
-import { HEDEFLI_TAZELEME_SINIRI, urunleriTazele, vitriniYenile } from '@/lib/cache/vitrin'
+import { HEDEFLI_TAZELEME_SINIRI, beslemeTazele, urunleriTazele, vitriniYenile } from '@/lib/cache/vitrin'
 import { kardesSluglar } from '@/lib/catalog/variantGroup'
 
 export const maxDuration = 60
@@ -76,7 +76,7 @@ async function runSync() {
       // düzeltmesi canlıya indiğinde besleme tam olarak bu yüzden bir saat
       // boyunca eski hâlini servis etti.
       try {
-        revalidatePath('/feed.xml')
+        beslemeTazele()
         revalidatePath('/sitemap.xml')
       } catch (e: any) {
         // Tazeleme işareti konamazsa koşu yine başarılıdır; besleme kendi

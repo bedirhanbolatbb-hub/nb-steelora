@@ -139,6 +139,12 @@ const nextConfig: NextConfig = {
       beforeFiles: [
         onbellekten('/kategori/:slug'),
         onbellekten('/urunler'),
+        // Pinterest'in ürün beslemesi (lib/besleme/yanit): aynı adres, ayrı görsel kaynağı.
+        {
+          source: '/feed.xml',
+          has: [{ type: 'query', key: 'kanal', value: 'pinterest' }],
+          destination: '/onbellek/pinterest.xml',
+        },
         {
           source: '/',
           has: [{ type: 'header', key: 'user-agent', value: '.*SentryUptimeBot.*' }],

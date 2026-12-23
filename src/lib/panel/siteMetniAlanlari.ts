@@ -125,7 +125,7 @@ export const GRUPLAR: Grup[] = [
         anahtar: 'besleme_gorselleri',
         etiket: 'Google ürün fotoğrafları',
         yardim:
-          'Her satıra ürün kodu ve görsel adresi, arada bir boşluk. Google ve Pinterest ürün listesinde ilk fotoğraf bu olur; sitedeki sıra değişmez. Örnek: NBB104 https://…/NBB104.jpg',
+          'Takının büyük göründüğü kare fotoğraflar. Her satıra ürün kodu ve görsel adresi, arada bir boşluk. Google ve Pinterest ürün listesinde ve bağlantı paylaşıldığında ilk fotoğraf bu olur; ürün sayfasında "Ürün açıklaması" bölümünde "Yakından" karesi olarak görünür. Galerideki sıra değişmez. Örnek: NBB104 https://…/NBB104.jpg',
         cokSatir: true,
       },
     ],
