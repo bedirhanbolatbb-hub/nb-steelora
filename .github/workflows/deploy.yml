@@ -46,5 +46,8 @@ jobs:
           done
           exit 1
 
+      # --archive=tgz: çıktı tek pakette gider (23 Ara 2026). Dosya dosya
+      # gönderim, ücretsiz planın günlük 5.000 dosya hakkını bir günde altı
+      # yayında bitirdi ("api-upload-free") ve sonraki yayın 24 saat kilitlendi.
       - name: Deploy to Vercel
-        run: vercel deploy --prebuilt --prod --token=${{ secrets.VERCEL_TOKEN }}
+        run: vercel deploy --prebuilt --archive=tgz --prod --token=${{ secrets.VERCEL_TOKEN }}
