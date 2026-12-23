@@ -95,6 +95,7 @@ export const KATEGORI_REHBERLERI: Record<string, KategoriRehberi> = {
       { href: '/blog/katmanli-kolye-nasil-takilir', label: 'Katmanlı kolye nasıl takılır?' },
       { href: '/blog/kolye-nasil-kisaltilir', label: 'Uzun kolye nasıl kısaltılır?' },
       { href: '/blog/takilar-nasil-saklanir', label: 'Takılar nasıl saklanır?' },
+      { href: '/blog/choker-kolye-nedir', label: 'Choker kolye kaç cm?' },
     ],
     baslik: 'Çelik kolye seçerken',
     bolumler: [
@@ -141,6 +142,8 @@ export const KATEGORI_REHBERLERI: Record<string, KategoriRehberi> = {
       { href: '/blog/bileklik-cesitleri-ve-isimleri', label: 'Bileklik çeşitleri ve isimleri' },
       { href: '/blog/su-yolu-bileklik-nedir', label: 'Su yolu ve samanyolu farkı' },
       { href: '/blog/bileklik-tek-elle-nasil-takilir', label: 'Tek elle nasıl takılır?' },
+      { href: '/blog/kunye-bileklik-nedir', label: 'Künye bileklik nedir?' },
+      { href: '/blog/celik-mi-gumus-mu', label: 'Çelik mi gümüş mü?' },
     ],
     baslik: 'Çelik bileklik seçerken',
     bolumler: [
@@ -192,6 +195,7 @@ export const KATEGORI_REHBERLERI: Record<string, KategoriRehberi> = {
       { href: '/blog/taki-alerjisi', label: 'Takı alerjisi belirtileri' },
       { href: '/blog/kupe-deligi-iltihabi', label: 'Küpe deliği iltihaplandıysa' },
       { href: '/blog/yuz-sekline-gore-kupe', label: 'Hangi yüze hangi küpe?' },
+      { href: '/blog/deliksiz-kupe-ear-cuff', label: 'Deliksiz küpe nasıl takılır?' },
     ],
     baslik: 'Çelik küpe seçerken',
     bolumler: [
@@ -241,6 +245,8 @@ export const KATEGORI_REHBERLERI: Record<string, KategoriRehberi> = {
       { href: '/blog/kolye-cesitleri-ve-isimleri', label: 'Kolye çeşitleri ve isimleri' },
       { href: '/blog/cicek-ve-hayvan-sembolleri-anlami', label: 'Çiçek ve hayvan figürleri' },
       { href: '/blog/altin-mi-gumus-mu-yakisir', label: 'Altın mı gümüş mü yakışır?' },
+      { href: '/blog/choker-kolye-nedir', label: 'Choker kolye kaç cm?' },
+      { href: '/blog/elbise-rengine-gore-taki', label: 'Elbise rengine göre takı' },
     ],
     baslik: 'Kolye seçerken',
     bolumler: [
@@ -286,6 +292,8 @@ export const KATEGORI_REHBERLERI: Record<string, KategoriRehberi> = {
       { href: '/blog/bileklik-hangi-kola-takilir', label: 'Hangi kola takılır?' },
       { href: '/blog/kirmizi-ip-bileklik-anlami', label: 'Kırmızı ip bilekliğin anlamı' },
       { href: '/blog/bileklik-tek-elle-nasil-takilir', label: 'Tek elle nasıl takılır?' },
+      { href: '/blog/kunye-bileklik-nedir', label: 'Künye bileklik nedir?' },
+      { href: '/blog/mors-alfabesi-bileklik', label: 'Mors alfabesi bileklik' },
     ],
     baslik: 'Bileklik seçerken',
     bolumler: [
@@ -323,6 +331,7 @@ export const KATEGORI_REHBERLERI: Record<string, KategoriRehberi> = {
       { href: '/blog/kupe-deligi-iltihabi', label: 'Küpe deliği iltihaplandıysa' },
       { href: '/blog/yuz-sekline-gore-kupe', label: 'Hangi yüze hangi küpe?' },
       { href: '/blog/kulak-deldirme', label: 'Kulak deldirme' },
+      { href: '/blog/deliksiz-kupe-ear-cuff', label: 'Deliksiz küpe nasıl takılır?' },
     ],
     baslik: 'Küpe seçerken',
     bolumler: [
@@ -361,6 +370,8 @@ export const KATEGORI_REHBERLERI: Record<string, KategoriRehberi> = {
       { href: '/blog/burun-piercing-hizma', label: 'Burun piercing ve hızma' },
       { href: '/blog/kas-dudak-dil-piercing', label: 'Kaş, dudak ve dil piercing' },
       { href: '/blog/piercing-yaptirmadan-once', label: 'Yaptırmadan önce' },
+      { href: '/blog/piercing-takilari-ve-olculeri', label: 'Piercing kaç mm olmalı?' },
+      { href: '/blog/titanyum-mu-celik-mi', label: 'Titanyum mu çelik mi?' },
     ],
     baslik: 'Piercing seçerken',
     bolumler: [
@@ -383,6 +394,7 @@ export const KATEGORI_REHBERLERI: Record<string, KategoriRehberi> = {
       { href: '/blog/gobek-piercing', label: 'Göbek piercing rehberi' },
       { href: '/blog/piercing-bakimi', label: 'Piercing bakımı' },
       { href: '/blog/piercing-yaptirmadan-once', label: 'Yaptırmadan önce' },
+      { href: '/blog/piercing-takilari-ve-olculeri', label: 'Piercing kaç mm olmalı?' },
     ],
     baslik: 'Göbek piercing seçerken',
     bolumler: [
@@ -405,6 +417,7 @@ export const KATEGORI_REHBERLERI: Record<string, KategoriRehberi> = {
       { href: '/blog/yuzuk-cesitleri-ve-isimleri', label: 'Yüzük çeşitleri ve isimleri' },
       { href: '/blog/parmaga-sikisan-yuzuk-nasil-cikarilir', label: 'Sıkışan yüzük nasıl çıkar?' },
       { href: '/blog/altin-mi-gumus-mu-yakisir', label: 'Altın mı gümüş mü yakışır?' },
+      { href: '/blog/tas-kesimleri-ve-isimleri', label: 'Taş kesimleri ve isimleri' },
     ],
     baslik: 'Yüzük seçerken',
     bolumler: [
@@ -446,6 +459,7 @@ export const KATEGORI_REHBERLERI: Record<string, KategoriRehberi> = {
     baglantilar: [
       { href: '/kategori/bileklik', label: 'Tüm bileklikler' },
       { href: '/blog/halhal-hangi-ayaga-takilir', label: 'Halhal hangi ayağa takılır?' },
+      { href: '/blog/nazar-boncugu-takisi', label: 'Nazar boncuğu nereye takılır?' },
     ],
     baslik: 'Halhal seçerken',
     bolumler: [
@@ -469,6 +483,7 @@ export const KATEGORI_REHBERLERI: Record<string, KategoriRehberi> = {
       { href: '/blog/kolye-zinciri-kac-santim-olmali', label: 'Zincir uzunluğu rehberi' },
       { href: '/blog/erkek-kolye-bileklik-olcusu', label: 'Erkek kolye ve bileklik ölçüsü' },
       { href: '/blog/erkek-kupe-hangi-kulaga-takilir', label: 'Erkek küpe hangi kulağa?' },
+      { href: '/blog/erkek-taki-nasil-kombinlenir', label: 'Erkek takı nasıl kombinlenir?' },
     ],
     baslik: 'Erkek takısı seçerken',
     bolumler: [
@@ -500,6 +515,7 @@ export const KATEGORI_REHBERLERI: Record<string, KategoriRehberi> = {
       { href: '/kategori/erkek', label: 'Tüm erkek takıları' },
       { href: '/blog/celik-bileklik-nasil-secilir', label: 'Bilek ölçüsü rehberi' },
       { href: '/blog/erkek-kolye-bileklik-olcusu', label: 'Erkek kolye ve bileklik ölçüsü' },
+      { href: '/blog/erkek-taki-nasil-kombinlenir', label: 'Erkek takı nasıl kombinlenir?' },
     ],
     baslik: 'Erkek bileklik seçerken',
     bolumler: [
@@ -551,6 +567,7 @@ export const KATEGORI_REHBERLERI: Record<string, KategoriRehberi> = {
       { href: '/blog/kolye-zinciri-kac-santim-olmali', label: 'Zincir uzunluğu rehberi' },
       { href: '/blog/zincir-modelleri-ve-isimleri', label: 'Zincir modelleri ve isimleri' },
       { href: '/blog/erkek-kolye-bileklik-olcusu', label: 'Erkek kolye ve bileklik ölçüsü' },
+      { href: '/blog/erkek-taki-nasil-kombinlenir', label: 'Erkek takı nasıl kombinlenir?' },
     ],
     baslik: 'Erkek kolye seçerken',
     bolumler: [
@@ -598,6 +615,7 @@ export const KATEGORI_REHBERLERI: Record<string, KategoriRehberi> = {
       { href: '/blog/kolye-dugumu-nasil-acilir', label: 'Kolye düğümü nasıl açılır?' },
       { href: '/blog/katmanli-kolye-nasil-takilir', label: 'Katmanlı kolye nasıl takılır?' },
       { href: '/blog/kolye-nasil-kisaltilir', label: 'Uzun kolye nasıl kısaltılır?' },
+      { href: '/blog/choker-kolye-nedir', label: 'Choker kolye kaç cm?' },
     ],
     baslik: 'Zincir kolye seçerken',
     bolumler: [
@@ -846,6 +864,7 @@ export const KATEGORI_REHBERLERI: Record<string, KategoriRehberi> = {
       { href: '/koleksiyon/ay-yildiz-gunes-takilari', label: 'Ay, yıldız ve güneş' },
       { href: '/blog/zirkon-tas-nedir', label: 'Zirkon taş nedir?' },
       { href: '/blog/dogum-taslari', label: 'Aylara göre doğum taşları' },
+      { href: '/blog/tas-kesimleri-ve-isimleri', label: 'Taş kesimleri ve isimleri' },
     ],
     baslik: 'Taşlı kolye seçerken',
     bolumler: [
@@ -893,6 +912,7 @@ export const KATEGORI_REHBERLERI: Record<string, KategoriRehberi> = {
       { href: '/blog/celik-bileklik-nasil-secilir', label: 'Bilek ölçüsü rehberi' },
       { href: '/blog/bileklik-cesitleri-ve-isimleri', label: 'Bileklik çeşitleri ve isimleri' },
       { href: '/blog/bileklik-tek-elle-nasil-takilir', label: 'Tek elle nasıl takılır?' },
+      { href: '/blog/kunye-bileklik-nedir', label: 'Künye bileklik nedir?' },
     ],
     baslik: 'Kelepçe bileklik seçerken',
     bolumler: [
@@ -941,6 +961,7 @@ export const KATEGORI_REHBERLERI: Record<string, KategoriRehberi> = {
       { href: '/blog/piercing-bakimi', label: 'Piercing bakımı' },
       { href: '/blog/conch-daith-rook-piercing', label: 'Conch, daith ve rook' },
       { href: '/blog/piercing-yaptirmadan-once', label: 'Yaptırmadan önce' },
+      { href: '/blog/piercing-takilari-ve-olculeri', label: 'Piercing kaç mm olmalı?' },
     ],
     baslik: 'Tragus piercing seçerken',
     bolumler: [
@@ -979,6 +1000,8 @@ export const KATEGORI_REHBERLERI: Record<string, KategoriRehberi> = {
       { href: '/blog/taki-seti-nasil-secilir', label: 'Takı seti nasıl seçilir?' },
       { href: '/blog/altin-mi-gumus-mu-yakisir', label: 'Altın mı gümüş mü yakışır?' },
       { href: '/blog/takilar-nasil-saklanir', label: 'Takılar nasıl saklanır?' },
+      { href: '/blog/taki-hediyesi-nasil-secilir', label: 'Takı hediyesi nasıl seçilir?' },
+      { href: '/blog/elbise-rengine-gore-taki', label: 'Elbise rengine göre takı' },
     ],
     baslik: 'Takı seti seçerken',
     bolumler: [

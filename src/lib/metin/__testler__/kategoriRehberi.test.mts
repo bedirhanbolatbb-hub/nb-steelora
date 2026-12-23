@@ -35,6 +35,10 @@ const BLOG = [
   // 23 Ara 2026, üçüncü grup
   'kas-dudak-dil-piercing', 'piercing-yaptirmadan-once', 'yuz-sekline-gore-kupe', 'altin-mi-gumus-mu-yakisir',
   'erkek-kupe-hangi-kulaga-takilir', 'bileklik-tek-elle-nasil-takilir', 'takilar-nasil-saklanir', 'taki-seti-nasil-secilir', 'kulak-deldirme',
+  // 24 Ara 2026, dördüncü grup
+  'deliksiz-kupe-ear-cuff', 'titanyum-mu-celik-mi', 'piercing-takilari-ve-olculeri', 'celik-mi-gumus-mu', 'elbise-rengine-gore-taki',
+  'taki-hediyesi-nasil-secilir', 'erkek-taki-nasil-kombinlenir', 'nazar-boncugu-takisi', 'choker-kolye-nedir', 'kunye-bileklik-nedir',
+  'tas-kesimleri-ve-isimleri', 'bros-nasil-takilir', 'mors-alfabesi-bileklik',
 ]
 const KOLEKSIYON = [
   'gunluk-zarafet', 'hediye-favorileri', 'statement-pieces', '316l-celik-takilar', 'charm-bileklikler', 'erkek-celik-takilar',

@@ -62,8 +62,8 @@ export function yaziSorulari(html: string): { soru: string; cevap: string }[] {
 export const REHBER_GRUPLARI: { kimlik: string; baslik: string; desen: RegExp }[] = [
   { kimlik: 'piercing', baslik: 'Piercing', desen: /piercing|kulak-deldirme/ },
   { kimlik: 'temizlik-ve-bakim', baslik: 'Temizlik ve bakım', desen: /temizle|parlat|dugum|karar|dayanikli|bakim|iltihab|saklan/ },
-  { kimlik: 'olcu-ve-takilis', baslik: 'Ölçü ve takılış', desen: /takilir|olcu|santim|secilir|yaka|gunluk|kombin|kisalt|sikisan|yuz-sekl|yakisir/ },
-  { kimlik: 'modeller-ve-anlamlar', baslik: 'Modeller ve anlamları', desen: /anlam|sembol|model|cesit|charm|sahmeran|dogum-tas|su-yolu|vintage/ },
+  { kimlik: 'olcu-ve-takilis', baslik: 'Ölçü ve takılış', desen: /takilir|olcu|santim|secilir|yaka|gunluk|kombin|kisalt|sikisan|yuz-sekl|yakisir|elbise-ren|deliksiz/ },
+  { kimlik: 'modeller-ve-anlamlar', baslik: 'Modeller ve anlamları', desen: /anlam|sembol|model|cesit|charm|sahmeran|dogum-tas|su-yolu|vintage|choker|kunye|nazar|mors|tas-kesim/ },
   { kimlik: 'malzeme', baslik: 'Malzeme', desen: /./ },
 ]
 

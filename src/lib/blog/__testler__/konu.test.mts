@@ -70,6 +70,20 @@ for (const [b, adres] of [
   ['Takılar Nasıl Saklanır? Kararmayı ve Dolaşmayı Azaltan Yollar', '/koleksiyon/316l-celik-takilar'],
   ['Takı Seti Nasıl Seçilir? Kolye, Küpe ve Bileklik Uyumu', '/kategori/setler'],
   ['Kulak Deldirme: Kaç Yaşında, Nerede, Acır mı, İlk Küpe?', '/kategori/kupe'],
+  // 24 Ara 2026, dördüncü grup
+  ['Deliksiz Küpe Nasıl Takılır? Ear Cuff, Klipsli, Mıknatıslı', '/kategori/kupe'],
+  ['Titanyum mu Çelik mi? Piercing ve Kolyede Farkları', '/koleksiyon/316l-celik-takilar'],
+  ['Piercing Ölçüleri: 14G, 16G, 18G Kaç mm? Takı Çeşitleri', '/kategori/piercing'],
+  ['Çelik mi Gümüş mü? Farkları ve Gerçek Gümüş Testi', '/koleksiyon/gumus-renkli-celik-takilar'],
+  ['Elbise Rengine Göre Takı: Siyah, Kırmızı, Bordo, Yeşil', '/kategori/setler'],
+  ['Takı Hediyesi Nasıl Seçilir? Ölçü Bilmeden, Not Örnekleri', '/koleksiyon/hediye-favorileri'],
+  ['Erkek Bileklik ve Kolye Nasıl Takılır, Neyle Kombinlenir?', '/kategori/erkek-kolye'],
+  ['Nazar Boncuğu Nereye Takılır, Kırılırsa Ne Olur?', '/koleksiyon/charm-bileklikler'],
+  ['Choker Kolye Nedir, Kaç cm Olur, Kime Yakışır?', '/kategori/kolye'],
+  ['Künye Bileklik Nedir, Hangi Kola Takılır, Ne Yazılır?', '/kategori/bileklik'],
+  ['Taş Kesimleri ve İsimleri: Baget, Markiz, Damla, Oval', '/kategori/tasli-kolye'],
+  ['Broş Nasıl Takılır, Hangi Tarafa ve Nereye?', '/kategori/kolye'],
+  ['Mors Alfabesi Bileklik: Harfler, Anlamı, Nasıl Yazılır?', '/kategori/bileklik'],
 ]) assert.equal(yaziKonusu(b).adres, adres, b)
 
 // ── Ürünler: konuya uyan malzeme ve model; erkek ve tek harfli ürün yok ──

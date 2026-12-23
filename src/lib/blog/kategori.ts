@@ -49,12 +49,17 @@ const KONU_CIPLERI: Record<string, RegExp> = { zincir: /\bzincir (?:model|cesit|
 /** Başlıkta ürün türü geçmeyen ya da kendi sayfası seçki olan konular (23 Ara 2026). */
 const SECKI_KONULARI = [
   { desen: /\b(?:helix|kulak|conch|daith|rook)\b.*\bpiercing/, baslik: 'Kulak piercing modelleri', adres: '/koleksiyon/kulak-piercing' },
-  { desen: /\b(?:dogum|zirkon) tas/, baslik: 'Taşlı kolye modelleri', adres: '/kategori/tasli-kolye' },
+  { desen: /\b(?:dogum|zirkon) tas|\btas kesim/, baslik: 'Taşlı kolye modelleri', adres: '/kategori/tasli-kolye' },
   { desen: /\bgercek inci/, baslik: 'İnci kolye modelleri', adres: '/kategori/inci-kolye' },
   { desen: /\b(?:cicek|hayvan)\b.*\bsembol/, baslik: 'Charm bileklik modelleri', adres: '/koleksiyon/charm-bileklikler' },
   { desen: /\btaki seti/, baslik: 'Takı seti modelleri', adres: '/kategori/setler' },
   { desen: /\berkek kupe/, baslik: 'Erkek takı modelleri', adres: '/kategori/erkek' },
-  { desen: /\bgumus rengi mi/, baslik: 'Kolye modelleri', adres: '/kategori/kolye' },
+  { desen: /\bgumus rengi mi|\bbros nasil/, baslik: 'Kolye modelleri', adres: '/kategori/kolye' },
+  { desen: /^titanyum/, baslik: '316L çelik takı modelleri', adres: '/koleksiyon/316l-celik-takilar' },
+  { desen: /\bgercek gumus/, baslik: 'Gümüş renkli çelik takı modelleri', adres: '/koleksiyon/gumus-renkli-celik-takilar' },
+  { desen: /\belbise reng/, baslik: 'Takı seti modelleri', adres: '/kategori/setler' },
+  { desen: /\btaki hediye/, baslik: 'Hediye favorileri', adres: '/koleksiyon/hediye-favorileri' },
+  { desen: /^nazar boncugu/, baslik: 'Charm bileklik modelleri', adres: '/koleksiyon/charm-bileklikler' },
 ]
 
 export function yaziKonusu(yaziBasligi: string): YaziKonusu {

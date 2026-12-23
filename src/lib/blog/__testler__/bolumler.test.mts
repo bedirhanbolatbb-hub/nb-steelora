@@ -52,7 +52,7 @@ assert.deepEqual(ilkParagrafiAyir('<h2>A</h2><p>b</p>'), ['', '<h2>A</h2><p>b</p
 
 // Yayındaki ve 23 Ara'da eklenen rehberler: her biri tek grupta.
 const GRUPLAR: Record<string, string[]> = {
-  piercing: ['kulak-piercing-cesitleri', 'tragus-piercing', 'helix-piercing', 'gobek-piercing', 'piercing-bakimi', 'piercing-nasil-cikarilir', 'conch-daith-rook-piercing', 'burun-piercing-hizma', 'kas-dudak-dil-piercing', 'piercing-yaptirmadan-once', 'kulak-deldirme'],
+  piercing: ['kulak-piercing-cesitleri', 'tragus-piercing', 'helix-piercing', 'gobek-piercing', 'piercing-bakimi', 'piercing-nasil-cikarilir', 'conch-daith-rook-piercing', 'burun-piercing-hizma', 'kas-dudak-dil-piercing', 'piercing-yaptirmadan-once', 'kulak-deldirme', 'piercing-takilari-ve-olculeri'],
   'temizlik-ve-bakim': [
     'kararan-taki-nasil-temizlenir', 'celik-kolye-nasil-parlatilir', 'kolye-dugumu-nasil-acilir', 'celik-taki-kararir-mi', 'cinko-taki-kararir-mi',
     'kararmayan-taki-nasil-anlasilir', 'en-iyi-suya-dayanikli-takilar', 'kupe-deligi-iltihabi', 'takilar-nasil-saklanir',
@@ -62,15 +62,18 @@ const GRUPLAR: Record<string, string[]> = {
     'kolye-zinciri-kac-santim-olmali', 'celik-kupe-nasil-secilir', 'celik-bileklik-nasil-secilir', 'en-iyi-gunluk-takilar',
     'bileklik-hangi-kola-takilir', 'erkek-kolye-bileklik-olcusu', 'katmanli-kolye-nasil-takilir', 'kolye-nasil-kisaltilir', 'parmaga-sikisan-yuzuk-nasil-cikarilir',
     'yuz-sekline-gore-kupe', 'altin-mi-gumus-mu-yakisir', 'erkek-kupe-hangi-kulaga-takilir', 'bileklik-tek-elle-nasil-takilir', 'taki-seti-nasil-secilir',
+    'deliksiz-kupe-ear-cuff', 'elbise-rengine-gore-taki', 'taki-hediyesi-nasil-secilir', 'erkek-taki-nasil-kombinlenir', 'bros-nasil-takilir',
   ],
   'modeller-ve-anlamlar': [
     'zincir-modelleri-ve-isimleri', 'taki-sembolleri-ve-anlamlari', 'kupe-cesitleri-ve-isimleri', 'kugu-kolye-anlami', 'sahmeran-bileklik-nedir',
     'italyan-bileklik-anlami-ne-demek-neyi-simgeler', 'charm-bileklik-nedir', 'kirmizi-ip-bileklik-anlami', 'cicek-ve-hayvan-sembolleri-anlami', 'dogum-taslari',
     'bileklik-cesitleri-ve-isimleri', 'kolye-cesitleri-ve-isimleri', 'yuzuk-cesitleri-ve-isimleri', 'su-yolu-bileklik-nedir', 'vintage-kupe-nedir',
+    'choker-kolye-nedir', 'kunye-bileklik-nedir', 'nazar-boncugu-takisi', 'mors-alfabesi-bileklik', 'tas-kesimleri-ve-isimleri',
   ],
   malzeme: [
     'taki-damgalari-18k-gp-925-316l-ve-fashion-jewelry-ne-demek', 'bijuteri-ile-celik-taki-farki', 'celik-taki-saglikli-mi', 'premium-kaplama-taki-nedir',
     'en-iyi-celik-taki-markalari', 'paslanmaz-celik-taki-nedir', 'taki-alerjisi', 'zirkon-tas-nedir', 'pirinc-taki-nedir', 'gercek-inci-nasil-anlasilir',
+    'titanyum-mu-celik-mi', 'celik-mi-gumus-mu',
   ],
 }
 const hepsi = Object.values(GRUPLAR).flat().map((slug) => ({ slug }))
