@@ -1,4 +1,4 @@
-import { aramaAdresi, MEDYA_DEPOSU, MEDYA_YOLU } from '@/lib/gorsel/aramaAdresi'
+import { aramaAdresi, MEDYA_DEPOSU, MEDYA_YOLU, VIDEO_DEPOSU } from '@/lib/gorsel/aramaAdresi'
 import { gorselKimligi } from '@/lib/gorsel/vitrinOdagi'
 
 /**
@@ -13,10 +13,11 @@ import { gorselKimligi } from '@/lib/gorsel/vitrinOdagi'
  *                       fotoğraflarından önce gider (ilki ana görsel), ürün
  *                       sayfasında "Yakından" bölümüdür. Adres yerine medya
  *                       deposundaki yol da yazılır ("2026-12-24/…-nbb083-x7k2ab.jpg").
- *   urun_videolari      satır başına "KOD yol.mp4 [YouTube adresi]": ürünün kısa
- *                       videosu (24 Ara 2026). Dosya medya deposunda; ürün
- *                       sayfasında fotoğrafın üstündeki "Video" düğmesiyle açılır.
- *                       YouTube adresi Google ürün listesine gider (g:video_link).
+ *   urun_videolari      satır başına "KOD [yol.mp4] [YouTube adresi]": ürünün kısa
+ *                       videosu (24 Ara 2026); ikisinden biri yeter. Dosya video
+ *                       deposunda; ürün sayfasında fotoğrafın üstündeki "Video"
+ *                       düğmesiyle açılır, dosyasız satırda düğme çıkmaz. YouTube
+ *                       adresi Google ürün listesine gider (g:video_link).
  */
 
 /** Ürün beslemesini okuyan kanal: /feed.xml (Google) ve ?kanal=pinterest ikizi. */
@@ -82,8 +83,8 @@ function kimlikKumesi(yz: ReadonlySet<string>): ReadonlySet<string> {
 
 /** Ürünün kısa videosu. */
 export type UrunVideosu = {
-  /** Medya deposundaki dosya (720×1280 mp4). */
-  dosya: string
+  /** Video deposundaki dosya (720×1280 mp4); yoksa ürün sayfasında düğme çıkmaz. */
+  dosya: string | null
   /** YouTube'daki kimliği; yoksa Google ürün listesine video gitmez. */
   youtube: string | null
 }
@@ -95,10 +96,11 @@ const YOUTUBE_ADRESI = /^https:\/\/(?:(?:www\.)?youtube\.com\/(?:shorts\/|watch\
 export function urunVideolari(metin: string | null | undefined): Record<string, UrunVideosu> {
   const cikti: Record<string, UrunVideosu> = {}
   for (const s of satirlar(metin)) {
-    const [kod, yol, adres, fazla] = s.split(/\s+/)
-    const youtube = adres ? (adres.match(YOUTUBE_ADRESI)?.[1] ?? null) : null
-    if (!VIDEO_YOLU.test(yol ?? '') || fazla || (adres && !youtube)) continue
-    cikti[kod.toLocaleUpperCase('en')] = { dosya: MEDYA_DEPOSU + yol, youtube }
+    const [kod, ...parcalar] = s.split(/\s+/)
+    const yol = VIDEO_YOLU.test(parcalar[0] ?? '') ? parcalar.shift() : undefined
+    const youtube = parcalar[0]?.match(YOUTUBE_ADRESI)?.[1]
+    if (parcalar.length > (youtube ? 1 : 0) || (!yol && !youtube)) continue
+    cikti[kod.toLocaleUpperCase('en')] = { dosya: yol ? VIDEO_DEPOSU + yol : null, youtube: youtube ?? null }
   }
   return cikti
 }
@@ -132,6 +134,6 @@ export function gorselListesiHatasi(anahtar: string, metin: string): string | nu
   if (bozuk < 0) return null
   if (anahtar === 'yz_gorselleri') return `${bozuk + 1}. satır https:// ile başlayan tek bir görsel adresi olmalı`
   return anahtar === 'urun_videolari'
-    ? `${bozuk + 1}. satır "ürün kodu, boşluk, video dosyası, boşluk, YouTube adresi" biçiminde olmalı`
+    ? `${bozuk + 1}. satır "ürün kodu, boşluk, video dosyası ya da YouTube adresi (ikisi de yazılabilir)" biçiminde olmalı`
     : `${bozuk + 1}. satır "ürün kodu, boşluk, görsel adresi" biçiminde olmalı`
 }

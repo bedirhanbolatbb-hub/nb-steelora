@@ -32,6 +32,8 @@ export type SssSorusu = { soru: string; cevap: string }
 const SSS_PARFUM_SORUSU = 'Parfüm ve kozmetik ürünlerle birlikte kullanabilir miyim?'
 const SSS_SU_SORUSU = 'Duşta, denizde ya da havuzda takabilir miyim?'
 const SSS_NIKEL_SORUSU = 'Metale duyarlı ciltte takılır mı?'
+const SSS_KARARMA_SORUSU = 'Çelik takı kararır mı?'
+const SSS_GARANTI_SORUSU = 'Renk için garanti veriyor musunuz?'
 const CELIK_NIKEL_METNI = '316L çelik nikel içerir; nikel hassasiyetiniz varsa bunu göz önünde bulundurun.'
 const PARFUM_ORTAK =
   'Parfümü ve kozmetiği takınızı takmadan önce uygulayın, kuruduktan sonra takınızı takın.'
@@ -39,7 +41,7 @@ const PARFUM_ORTAK =
 /** Ürün sayfası akordeonunda da gösterilecek kısa küme. */
 export const SSS_URUN: SssSorusu[] = [
   {
-    soru: 'Çelik takı kararır mı?',
+    soru: SSS_KARARMA_SORUSU,
     cevap: `316L paslanmaz çelik gövde gündelik su ve ter temasına dayanıklıdır. ${CELIK_KAPLAMA_METNI} Kaplama pirinç ürünlerde kaplama yüzeyini korumak için parfüm, deniz ve havuz suyuyla temastan kaçının ve ürünü kuru bir bezle silin. Her ürünün malzemesi ve bakım bilgisi kendi sayfasında yazar.`,
   },
   {
@@ -168,6 +170,15 @@ export function sssUrun(
 const SSS_GUVEN_SORUSU = 'Bu mağazaya nasıl güvenebilirim?'
 
 /**
+ * Markanın adıyla sorulan hâli (25 Ara 2026): asistanlara ve Google'a "NB
+ * Steelora güvenilir mi" diye soruluyor. Yalnız /sss ve /llms.txt'te; ürün
+ * sayfasında müşteri zaten mağazanın içindedir. Tescil cümlesi /hakkimizda ile aynı.
+ */
+export const SSS_MARKA_SORUSU = 'NB Steelora güvenilir mi?'
+export const markaCevabi = (kartAcik: boolean, puan: SaticiPuani | null) =>
+  `NB Steelora, Mersin'den satış yapan tescilli bir takı markasıdır (TÜRKPATENT tescil no 2025 163503). ${guvenCevabi(kartAcik, puan)}`
+
+/**
  * Tanınmayan mağazanın ilk sorusu (22 Ara 2026). Yeni iddia yok: hepsi sitede
  * zaten yazan, müşterinin kendisinin doğrulayabileceği bilgiler. Puan panelden
  * gelir (lib/metin/saticiPuani); boş, düşük ya da eskiyse cümle hiç yazılmaz.
@@ -197,7 +208,7 @@ const SSS_TAMAMI_SABIT: SssSorusu[] = [
     cevap: `Evet. Harfler siparişe göre hazırlanmaz, hazır seçeneklerdir; ürünü teslim aldığınız günden itibaren ${CAYMA_SURESI_GUN} gün içinde iade edebilirsiniz.`,
   },
   {
-    soru: 'Renk için garanti veriyor musunuz?',
+    soru: SSS_GARANTI_SORUSU,
     cevap: `Hayır, renk için süre garantisi vermiyoruz. Altın renkli çelikte ve kaplama pirinçte renk kaplamadan gelir ve zamanla incelebilir. Ürünü teslim aldığınız günden itibaren ${CAYMA_SURESI_GUN} gün içinde iade edebilirsiniz; ayıplı ürüne ilişkin yasal haklarınız saklıdır.`,
   },
   {
@@ -255,6 +266,14 @@ export function sssTamami(kartAcik: boolean, puan: SaticiPuani | null = null): S
         ? 'Şu an yok. Kartla tek çekim ya da havale/EFT ile ödeyebilirsiniz.'
         : 'Şu an yok. Ödemeler havale/EFT ile alınıyor.',
     },
-    { soru: SSS_GUVEN_SORUSU, cevap: guvenCevabi(kartAcik, puan) },
+    { soru: SSS_MARKA_SORUSU, cevap: markaCevabi(kartAcik, puan) },
   ]
+}
+
+/** /llms.txt'e düz metin giren sorular: asistanlara en çok sorulanlar, cevaplar /sss ile aynı. */
+export function asistanSorulari(kartAcik: boolean, puan: SaticiPuani | null): SssSorusu[] {
+  const hepsi = sssTamami(kartAcik, puan)
+  return [SSS_MARKA_SORUSU, SSS_KARARMA_SORUSU, SSS_GARANTI_SORUSU, SSS_SU_SORUSU, SSS_NIKEL_SORUSU].flatMap((soru) =>
+    hepsi.filter((s) => s.soru === soru)
+  )
 }

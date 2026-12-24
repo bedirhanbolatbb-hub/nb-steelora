@@ -132,7 +132,7 @@ export const GRUPLAR: Grup[] = [
         anahtar: 'urun_videolari',
         etiket: 'Ürün videoları',
         yardim:
-          'Her satıra ürün kodu, medya deposundaki video dosyası ve YouTube adresi; aralarında birer boşluk. Ürün sayfasında fotoğrafın üstünde "Video" düğmesi çıkar. YouTube adresi yazılırsa video Google ürün listesine de gider; yazılmazsa yalnız sitede oynar. Örnek: NBB104 2026-12-24/kelebek-charm-bileklik-nbb104-x7k2ab.mp4 https://youtube.com/shorts/…',
+          'Her satıra ürün kodu, medya deposundaki video dosyası ve YouTube adresi; aralarında birer boşluk. Dosya yazılırsa ürün sayfasında fotoğrafın üstünde "Video" düğmesi çıkar; YouTube adresi yazılırsa video Google ürün listesine gider. Yalnız biri de yazılabilir. Örnek: NBB104 2026-12-24/kelebek-charm-bileklik-nbb104-x7k2ab.mp4 https://youtube.com/shorts/…',
         cokSatir: true,
       },
     ],

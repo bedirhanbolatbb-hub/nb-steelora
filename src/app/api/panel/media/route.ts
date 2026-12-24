@@ -13,6 +13,13 @@ const IZINLI = new Map([
 ])
 const MAX_BAYT = 10 * 1024 * 1024
 
+/**
+ * Videonun kendi deposu (25 Ara 2026, BB onayıyla): 'media' yalnız fotoğraf kabul
+ * ediyor ve kuralı değişmiyor. Depo ilk video yüklenirken burada kurulur.
+ */
+const VIDEO_DEPOSU = 'video'
+const deposu = (yol: string) => (yol.endsWith('.mp4') ? VIDEO_DEPOSU : 'media')
+
 /** "Samanyolu Figürlü Bileklik NBB083" → "samanyolu-figurlu-bileklik-nbb083"; en çok 80 harf. */
 const dosyaAdi = (ham: unknown): string =>
   (typeof ham === 'string' ? ham : '')
@@ -23,8 +30,8 @@ const dosyaAdi = (ham: unknown): string =>
     .replace(/^-+|-+$/g, '')
 
 /**
- * Panel medya yüklemesi — Supabase Storage 'media' bucket'ına (public read),
- * yalnız admin guard'ı arkasında, service role ile. İstemci dosyayı zaten
+ * Panel medya yüklemesi — Supabase Storage 'media' bucket'ına (public read; mp4
+ * 'video' bucket'ına), yalnız admin guard'ı arkasında, service role ile. İstemci dosyayı zaten
  * ≤2400px'e küçültüp webp/jpeg olarak gönderir; burada tip + boyut doğrulanır,
  * benzersiz ad üretilir ve public URL dönülür.
  */
@@ -81,17 +88,24 @@ export async function POST(request: Request) {
     .padEnd(6, '0')}.${uzanti}`
 
   const supabase = createServiceClient()
-  const { error } = await supabase.storage
-    .from('media')
-    .upload(ad, Buffer.from(await dosya.arrayBuffer()), {
-      contentType: dosya.type,
-      cacheControl: '31536000',
-      upsert: false,
+  const depo = deposu(ad)
+  if (depo === VIDEO_DEPOSU && (await supabase.storage.getBucket(VIDEO_DEPOSU)).error) {
+    const kurulum = await supabase.storage.createBucket(VIDEO_DEPOSU, {
+      public: true,
+      fileSizeLimit: MAX_BAYT,
+      allowedMimeTypes: ['video/mp4'],
     })
+    if (kurulum.error) return NextResponse.json({ error: kurulum.error.message }, { status: 500 })
+  }
+  const { error } = await supabase.storage.from(depo).upload(ad, Buffer.from(await dosya.arrayBuffer()), {
+    contentType: dosya.type,
+    cacheControl: '31536000',
+    upsert: false,
+  })
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
 
-  const { data } = supabase.storage.from('media').getPublicUrl(ad)
+  const { data } = supabase.storage.from(depo).getPublicUrl(ad)
   return NextResponse.json({ ok: true, url: data.publicUrl, path: ad })
 }
 
@@ -105,7 +119,7 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ error: 'Geçersiz yol' }, { status: 400 })
   }
   const supabase = createServiceClient()
-  const { error } = await supabase.storage.from('media').remove([path])
+  const { error } = await supabase.storage.from(deposu(path)).remove([path])
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
   return NextResponse.json({ ok: true })
 }

@@ -18,7 +18,10 @@ import { SITE_URL } from '@/lib/seo'
 export const MEDYA_YOLU = /^\d{4}-\d{2}-\d{2}\/[a-z0-9][a-z0-9-]*\.(?:jpg|png|webp)$/
 
 /** Medya deposunun herkese açık kökü (bu proje). */
-export const MEDYA_DEPOSU = `${(process.env.NEXT_PUBLIC_SUPABASE_URL ?? '').trim().replace(/\/$/, '')}/storage/v1/object/public/media/`
+const DEPOLAR = `${(process.env.NEXT_PUBLIC_SUPABASE_URL ?? '').trim().replace(/\/$/, '')}/storage/v1/object/public/`
+export const MEDYA_DEPOSU = `${DEPOLAR}media/`
+/** Ürün videolarının deposu (api/panel/media ilk videoda kurar). */
+export const VIDEO_DEPOSU = `${DEPOLAR}video/`
 
 /** Depodaki fotoğrafın kendi alan adımızdaki adresi; başka adres olduğu gibi döner. */
 export function aramaAdresi(url: string): string {

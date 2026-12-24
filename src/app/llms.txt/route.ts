@@ -5,6 +5,8 @@ import {
   GERI_ODEME_GUN,
   BANKA_YANSIMA_LABEL,
 } from '@/lib/legal/sozlesme'
+import { asistanSorulari } from '@/lib/legal/sss'
+import { SATICI_PUANI_ANAHTARLARI, saticiPuaniOku } from '@/lib/metin/saticiPuani'
 import { FREE_SHIPPING_LABEL, TESLIM_CUMLESI } from '@/lib/shipping'
 import { kartOdemesiAcikMi } from '@/lib/tosla/client'
 import { aciklamaGirisi } from '@/lib/collections'
@@ -36,6 +38,9 @@ export const revalidate = 86400
  * Asistanlar "316L çelik takı", "charm bileklik" gibi sorularda kaynak
  * gösterecek sayfayı bu dosyadan buluyor; önceden yalnız kategoriler vardı.
  * İkisi de veritabanından gelir (ad, adres, tek cümle) — elle liste tutulmaz.
+ *
+ * 25 Ara 2026: en çok sorulan beş soru cevabıyla birlikte (lib/legal/sss, /sss ile
+ * aynı metin); "NB Steelora güvenilir mi" diye soranın cevabı tek dosyada.
  */
 
 /** Rehber sayılacak en kısa yazı: kısa duyuru yazıları listeye girmez. */
@@ -72,7 +77,7 @@ export async function GET() {
     supabase
       .from('site_content')
       .select('key, value')
-      .in('key', HESAPLAR.map(([anahtar]) => anahtar))
+      .in('key', [...HESAPLAR.map(([anahtar]) => anahtar), ...Object.values(SATICI_PUANI_ANAHTARLARI)])
       .throwOnError(),
   ])
   const aktifUrun = urun.count ?? 0
@@ -104,6 +109,10 @@ export async function GET() {
     .map(([ad, adres]) => `${ad} ${adres}`)
     .join(' · ')
 
+  const sorular = asistanSorulari(kartOdemesiAcikMi(), saticiPuaniOku(Object.fromEntries(adresler)))
+    .map((s) => `### ${s.soru}\n\n${s.cevap}`)
+    .join('\n\n')
+
   // 21 Ara 2026: malzeme sayfaları (yalnız 316L çelik) dahil.
   const kategoriler = LISTE_SAYFALARI.map((c) => `- [${c.title}](${TABAN}/kategori/${c.slug})${c.malzeme ? ' (yalnız 316L paslanmaz çelik)' : ''}`).join('\n')
 
@@ -132,6 +141,10 @@ Resmî hesaplar: ${hesaplar}
     fiyatlar.length > 0 ? `\n- Fiyatlar: stoktaki ürünler ${formatPrice(Math.min(...fiyatlar))} ile ${formatPrice(Math.max(...fiyatlar))} arasında; kargo için ek ücret alınmaz.` : ''
   }
 - Malzeme: her ürünün malzemesi kendi sayfasında yazar — 316L paslanmaz çelik, kaplama pirinç ya da boncuk ve doğal taş. Kaplama pirinç ürünler bijuteridir; altın ya da gümüş değildir. 316L çelik nikel içerir.
+
+## Sık sorulan sorular
+
+${sorular}
 
 ## Kategoriler
 

@@ -55,17 +55,22 @@ assert.deepEqual(
   [adres('ty1/20261224/12', 'cc1a59b0')]
 )
 
-// Ürün videoları: kod, depodaki dosya, isteğe bağlı YouTube adresi. Google yalnız YouTube'dakini alır.
+// Ürün videoları: kod, depodaki dosya ve/ya YouTube adresi. Google yalnız YouTube'dakini alır; dosyasız satırda sitede düğme çıkmaz.
 const VIDEO = '2026-12-24/kelebek-charm-bileklik-nbb104-x7k2ab.mp4'
-const videolar = `nbb104 ${VIDEO} https://youtube.com/shorts/QRdneLQI4xI\nNBKP091- ${VIDEO}\nNBB1 ${VIDEO} https://kotu.example/a\nNBB2 ../x.mp4\nNBB3 ${YOL}\nNBB4`
+const VIDEO_DEPO = 'https://ornekproje.supabase.co/storage/v1/object/public/video/'
+const videolar = `nbb104 ${VIDEO} https://youtube.com/shorts/QRdneLQI4xI\nNBKP091- ${VIDEO}\nNBB1 ${VIDEO} https://kotu.example/a\nNBB2 ../x.mp4\nNBB3 ${YOL}\nNBB4\nNBB5 https://youtu.be/QRdneLQI4xI\nNBB6 https://youtu.be/QRdneLQI4xI ${VIDEO}`
 assert.deepEqual(urunVideolari(videolar), {
-  NBB104: { dosya: DEPO + VIDEO, youtube: 'QRdneLQI4xI' },
-  'NBKP091-': { dosya: DEPO + VIDEO, youtube: null },
+  NBB104: { dosya: VIDEO_DEPO + VIDEO, youtube: 'QRdneLQI4xI' },
+  'NBKP091-': { dosya: VIDEO_DEPO + VIDEO, youtube: null },
+  NBB5: { dosya: null, youtube: 'QRdneLQI4xI' },
 })
-assert.equal(urunVideosu(videolar, ' nbkp091- ')?.dosya, DEPO + VIDEO)
+assert.equal(urunVideosu(videolar, ' nbkp091- ')?.dosya, VIDEO_DEPO + VIDEO)
 assert.equal(urunVideosu(videolar, 'NBB2'), null)
 assert.equal(urunVideosu(null, null), null)
-assert.deepEqual(kanalVideolari('google', urunVideolari(videolar)), { NBB104: 'https://www.youtube.com/watch?v=QRdneLQI4xI' })
+assert.deepEqual(kanalVideolari('google', urunVideolari(videolar)), {
+  NBB104: 'https://www.youtube.com/watch?v=QRdneLQI4xI',
+  NBB5: 'https://www.youtube.com/watch?v=QRdneLQI4xI',
+})
 assert.deepEqual(kanalVideolari('pinterest', urunVideolari(videolar)), {})
 for (const a of ['https://www.youtube.com/watch?v=QRdneLQI4xI', 'https://youtu.be/QRdneLQI4xI', 'https://www.youtube.com/shorts/QRdneLQI4xI?feature=share'])
   assert.equal(urunVideosu(`A ${VIDEO} ${a}`, 'A')?.youtube, 'QRdneLQI4xI')
