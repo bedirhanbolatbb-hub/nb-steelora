@@ -13,6 +13,7 @@ import { getSiteContent } from '@/lib/supabase/content'
 import { aramaAdresi } from '@/lib/gorsel/aramaAdresi'
 import { createPublicClient } from '@/lib/supabase/public'
 import { rehberDuzMetin } from '@/lib/metin/kategoriRehberi'
+import { listeOzeti } from '@/lib/metin/listeOzeti'
 import { sorulariOku } from '@/lib/metin/seckiSorulari'
 import { vitrinFiyati } from '@/lib/campaigns/vitrinFiyat'
 import { vitrinIndirimiGetir, type VitrinIndirimi } from '@/lib/campaigns/vitrinIndirimi'
@@ -122,12 +123,18 @@ export default async function KoleksiyonPage({
   params: Promise<{ slug: string }>
 }) {
   const { slug } = await params
-  const [data, icerik] = await Promise.all([seckiyiOku(slug), getSiteContent()])
+  const [data, icerik, indirim] = await Promise.all([seckiyiOku(slug), getSiteContent(), vitrinIndirimiGetir()])
   if (!data) notFound()
 
   const { collection, products, cover, kisayollar } = data
   const aciklama = aciklamaBol(collection.description)
   const sorular = sorulariOku(icerik[`koleksiyon_sss_${slug}`])
+  const ozet = listeOzeti(
+    products.map((u) => ({
+      fiyat: vitrinFiyati(Number(u.override_price ?? u.display_price), indirim).gosterilen,
+      stokta: Number(u.trendyol_stock) > 0,
+    }))
+  )
   // 22 Ara 2026: koleksiyonun kendi görseli yoksa kapak ilk ürünün fotoğrafıdır.
   // Telefonda hemen altındaki kartın aynısıydı ve ilk fiyatı ikinci ekrana
   // itiyordu; orada basılmaz. Tembel yüklendiği için gizliyken inmez de.
@@ -258,17 +265,21 @@ export default async function KoleksiyonPage({
 
       {/* Uzun açıklamanın devamı ürünlerin altında: alışveriş eden önce
           ürünleri görür, bilgi arayan metnin tamamını burada bulur. */}
-      {(aciklama.devam || sorular.length > 0) && (
+      {(aciklama.devam || sorular.length > 0 || ozet) && (
         <section className="border-t border-line bg-surface-muted">
           <div className="max-w-[1400px] mx-auto px-4 lg:px-8 py-10 lg:py-14 grid grid-cols-1 gap-10 lg:grid-cols-2 lg:gap-14">
-            {aciklama.devam && (
+            {(aciklama.devam || ozet) && (
               <div className="min-w-0 max-w-prose">
                 <h2 className="font-heading text-[22px] lg:text-[28px] font-medium text-ink">
                   Bu seçki hakkında
                 </h2>
-                <p className="text-[15px] lg:text-[16px] font-body text-ink-soft leading-relaxed mt-3">
-                  <RehberMetni metin={aciklama.devam} />
-                </p>
+                {/* Canlı rakamlı özet: kaç ürün, hangi fiyat aralığı (lib/metin/listeOzeti). */}
+                {ozet && <p className="text-[15px] lg:text-[16px] font-body text-ink leading-relaxed mt-3">{ozet}</p>}
+                {aciklama.devam && (
+                  <p className="text-[15px] lg:text-[16px] font-body text-ink-soft leading-relaxed mt-3">
+                    <RehberMetni metin={aciklama.devam} />
+                  </p>
+                )}
               </div>
             )}
             <RehberSorulari sorular={sorular} />

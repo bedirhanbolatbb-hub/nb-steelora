@@ -54,12 +54,14 @@ export function RehberSorulari({ sorular }: { sorular: RehberSorusu[] }) {
   )
 }
 
-export default function KategoriRehberi({ rehber }: { rehber: Rehber }) {
+export default function KategoriRehberi({ rehber, ozet }: { rehber: Rehber; ozet?: string | null }) {
   return (
     <section className="border-t border-line bg-surface-muted">
       <div className="max-w-[1400px] mx-auto px-4 lg:px-8 py-10 lg:py-14 grid grid-cols-1 gap-10 lg:grid-cols-2 lg:gap-14">
         <div className="min-w-0 max-w-prose">
           <h2 className="font-heading text-[22px] lg:text-[28px] font-medium text-ink">{rehber.baslik}</h2>
+          {/* Canlı rakamlı özet (lib/metin/listeOzeti): kaç model, hangi fiyat aralığı. */}
+          {ozet && <p className="mt-3 font-body text-[15px] leading-relaxed text-ink lg:text-[16px]">{ozet}</p>}
           <div className="mt-5 space-y-6">
             {rehber.bolumler.map((b) => (
               <div key={b.baslik}>

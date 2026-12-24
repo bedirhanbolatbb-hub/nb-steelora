@@ -137,6 +137,11 @@ const KATEGORI_METINLERI: Record<string, string[]> = {
     'İnce halkadan kalın halkaya, altın ve gümüş renkte halka küpe modelleri.',
     'Küçük ve büyük boy halka küpeler, tek çift ya da set olarak.',
   ],
+  'vintage-kupe': [
+    'Vintage görünümlü küpeler: kruvasan, sarmal, oval taşlı ve inci görünümlü modeller.',
+    'İri, bombeli ve taşlı vintage görünümlü küpeler, altın ve gümüş renkte.',
+    'Yeni üretim, eski dönem biçimli küpeler; malzemesi her kartta yazar.',
+  ],
   'tasli-kolye': [
     'Zirkon taşlı kolyeler: kalp, yonca, damla, güneş ve kelebek; 316L çelik ve kaplama pirinç.',
     'Zirkon taş detaylı kolye modelleri, altın ve gümüş renk seçenekleriyle.',
@@ -213,6 +218,7 @@ const KATEGORI_SEO_BASLIKLARI: Record<string, string> = {
   'kalp-kolye': 'Kalpli Kolye Modelleri ve Fiyatları',
   'inci-kolye': 'İnci Kolye Modelleri: 316L Çelik Zincir',
   'halka-kupe': 'Halka Küpe Modelleri: İnce, Kalın, Taşlı, Set',
+  'vintage-kupe': 'Vintage Küpe Modelleri: Büyük, Taşlı, Kruvasan',
   'tasli-kolye': 'Taşlı Kolye Modelleri: Zirkon Taşlı Kolye',
   'kelepce-bileklik': 'Kelepçe Bileklik Modelleri ve Fiyatları',
   'erkek-bileklik': 'Erkek Bileklik Modelleri: 316L Çelik Zincir',

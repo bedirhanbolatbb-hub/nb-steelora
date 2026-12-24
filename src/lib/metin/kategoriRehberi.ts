@@ -323,6 +323,7 @@ export const KATEGORI_REHBERLERI: Record<string, KategoriRehberi> = {
     h1: 'Küpe Modelleri',
     baglantilar: [
       { href: '/kategori/halka-kupe', label: 'Halka küpe' },
+      { href: '/kategori/vintage-kupe', label: 'Vintage küpe' },
       { href: '/kategori/celik-kupe', label: '316L çelik küpeler' },
       { href: '/kategori/tragus-piercing', label: 'Tragus küpe' },
       { href: '/blog/celik-kupe-nasil-secilir', label: 'Küpe seçme rehberi' },
@@ -807,6 +808,7 @@ export const KATEGORI_REHBERLERI: Record<string, KategoriRehberi> = {
     baglantilar: [
       { href: '/kategori/kupe', label: 'Tüm küpeler' },
       { href: '/koleksiyon/celik-halka-kupe', label: 'Çelik halka küpe' },
+      { href: '/kategori/vintage-kupe', label: 'Vintage küpe' },
       { href: '/blog/celik-kupe-nasil-secilir', label: 'Küpe seçme rehberi' },
       { href: '/blog/kupe-cesitleri-ve-isimleri', label: 'Küpe çeşitleri ve arkaları' },
       { href: '/blog/vintage-kupe-nedir', label: 'Vintage küpe nedir?' },
@@ -846,6 +848,59 @@ export const KATEGORI_REHBERLERI: Record<string, KategoriRehberi> = {
       {
         soru: 'Kulağı delik olmayanlar için halka küpe var mı?',
         cevap: 'Sıkıştırmalı halka küpe kulak memesini iki yandan tutar, delik gerektirmez. Bu tipte erkek modellerimiz var: gümüş renkli ve siyah, 316L paslanmaz çelik. [Erkek](/kategori/erkek) sayfasında da görebilirsiniz.',
+      },
+      {
+        soru: 'Küpe iade edilebilir mi?',
+        cevap: `Evet. Küpe ve piercing dahil bütün ürünler teslim tarihinden itibaren ${CAYMA_SURESI_GUN} gün içinde iade edilebilir; yalnız kişiye özel hazırlanan ürünler bunun dışındadır.`,
+      },
+      { soru: 'Kargo ve iade nasıl işliyor?', cevap: KARGO_IADE },
+    ],
+  },
+  'vintage-kupe': {
+    h1: 'Vintage Küpe Modelleri',
+    giris: 'Vintage görünümlü küpeler: kruvasan, sarmal, oval taşlı ve inci görünümlü modeller.',
+    baglantilar: [
+      { href: '/kategori/kupe', label: 'Tüm küpeler' },
+      { href: '/kategori/halka-kupe', label: 'Halka küpe' },
+      { href: '/blog/vintage-kupe-nedir', label: 'Vintage küpe nedir?' },
+      { href: '/blog/yuz-sekline-gore-kupe', label: 'Hangi yüze hangi küpe?' },
+      { href: '/blog/elbise-rengine-gore-taki', label: 'Elbise rengine göre takı' },
+      { href: '/koleksiyon/hediye-favorileri', label: 'Hediye takılar' },
+    ],
+    baslik: 'Vintage küpe seçerken',
+    bolumler: [
+      {
+        baslik: 'Yeni üretim, eski dönem biçimi',
+        paragraflar: [
+          'Buradaki küpeler vintage görünümlüdür: yeni üretimdir, ikinci el değildir. Kruvasan model çizgili ve bombeli bir yarım halkadır. Sarmal modelde metal kendi üzerine dolanır. Oval modellerde ortada tek renkli bir taş, çevresinde işlemeli bir çerçeve bulunur; inci görünümlü modelde taşın yerini iri bir yarım inci görünümü alır. Dönemlerin farkı [Vintage Küpe Nedir?](/blog/vintage-kupe-nedir) yazısında çizimle.',
+        ],
+      },
+      {
+        baslik: 'Büyük küpe neyle takılır?',
+        paragraflar: [
+          'İri küpe saçın altında kaybolur; saçı toplamak ya da kulağın arkasına almak yeter. Yakayı sade tutun, yanına iri kolye yerine ince bir zincir ya da yalnız bir yüzük takın. Kot ve beyaz tişört günlük kullanım için kolay bir başlangıçtır. Akşam için bordo ve siyah taşlı modeller düz renk elbiseyle dengelenir.',
+          'Büyük modeli birkaç saat takıp çıkarmanızı öneririz; uzun süre takılan ağır küpe kulak deliğini aşağı uzatabilir.',
+        ],
+      },
+      {
+        baslik: 'Malzeme ve bakım',
+        paragraflar: [
+          'Malzeme her kartta yazar. Bu biçimdeki küpeler çoğunlukla kaplama pirinçtir; kaplama zamanla incelebilir. Parfümü ve kremi küpeyi takmadan önce sürün, çıkarınca kuru bezle silip kutusunda saklayın. İşlemeli çerçevenin oyuklarını kuru ve yumuşak bir fırçayla alabilirsiniz. Kaplamanın ömrü [Pirinç Takı Nedir?](/blog/pirinc-taki-nedir) yazısında, çelik modeller [Çelik Küpe](/kategori/celik-kupe) sayfasında.',
+        ],
+      },
+    ],
+    sss: [
+      {
+        soru: 'Vintage küpe ne demek?',
+        cevap: 'Eski bir dönemde yapılmış küpe demektir. Bugün mağazalarda satılanların çoğu vintage görünümlüdür: yeni üretilmiştir, eski dönemlerin iri, bombeli ve taşlı biçimini taşır. Bu sayfadaki modeller de yeni üretimdir.',
+      },
+      {
+        soru: 'Vintage küpe hediye olarak alınır mı?',
+        cevap: 'Küpede ölçü bilmeniz gerekmez, kulağın delik olduğunu bilmeniz yeter. Her sipariş hediye kutusunda gönderilir; ödeme adımında yazdığınız notu kutuya ekliyoruz.',
+      },
+      {
+        soru: 'Büyük küpe kulağı ağrıtır mı?',
+        cevap: 'Ağır küpe uzun süre takıldığında kulak memesini çekebilir. Geniş diskli silikon arka kullanmak ve küpeyi birkaç saat sonra çıkarmak yükü azaltır. Delikte ağrı ya da kızarıklık varsa ara verin.',
       },
       {
         soru: 'Küpe iade edilebilir mi?',

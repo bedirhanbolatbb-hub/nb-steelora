@@ -17,7 +17,8 @@ import {
   type ListeUrunu,
 } from '@/lib/catalog/listing'
 import { renkHaritasiGetir } from '@/lib/catalog/renkVerisi'
-import { kartAdi } from '@/lib/catalog/variants'
+import { gosterilenFiyat } from '@/lib/catalog/fiyatKovalari'
+import { groupProducts, kartAdi } from '@/lib/catalog/variants'
 import { vitrinIndirimiGetir } from '@/lib/campaigns/vitrinIndirimi'
 import JsonLd from '@/components/seo/JsonLd'
 import { getSiteContent } from '@/lib/supabase/content'
@@ -25,6 +26,7 @@ import { aramaAdresi } from '@/lib/gorsel/aramaAdresi'
 import { breadcrumbJsonLd, faqJsonLd, itemListJsonLd, sayfaUstVerisi, webPageJsonLd } from '@/lib/seo'
 import { kategoriRehberi, rehberDuzMetin } from '@/lib/metin/kategoriRehberi'
 import KategoriRehberi from '@/components/store/KategoriRehberi'
+import { listeOzeti } from '@/lib/metin/listeOzeti'
 
 /**
  * Kategori sayfası üst verisi (Faz 11A).
@@ -121,6 +123,15 @@ export default async function KategoriGovdesi({ slug, sorgu }: { slug: string; s
   // sayfasında aynı metni basmak kendi kendini kopyalamak olurdu.
   const ilkSayfa = liste.sayfa === 1
   const ust = def.ust ? getCategory(def.ust) : undefined
+  // Rehberin başındaki özet: süzgeçten bağımsız, listenin tamamı. Kapak stoktaki
+  // üyedir (compareForCover); ürün başına değil kart başına sayılır.
+  const oran = vitrin?.fiyatGoster ? vitrin.oran : null
+  const ozet = listeOzeti(
+    groupProducts(malzemeyeGoreSuz(urunler, def.malzeme)).map((g) => ({
+      fiyat: gosterilenFiyat(Number(g.cover.display_price), oran),
+      stokta: Number(g.cover.trendyol_stock) > 0,
+    }))
+  )
 
   return (
     <>
@@ -164,7 +175,7 @@ export default async function KategoriGovdesi({ slug, sorgu }: { slug: string; s
         tanitim={icerik[`kategori_tanitim_${slug}`] || rehber?.giris || undefined}
         baglantilar={rehber?.baglantilar}
       />
-      {ilkSayfa && rehber && <KategoriRehberi rehber={rehber} />}
+      {ilkSayfa && rehber && <KategoriRehberi rehber={rehber} ozet={ozet} />}
     </>
   )
 }

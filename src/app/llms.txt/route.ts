@@ -9,6 +9,9 @@ import { FREE_SHIPPING_LABEL, TESLIM_CUMLESI } from '@/lib/shipping'
 import { kartOdemesiAcikMi } from '@/lib/tosla/client'
 import { aciklamaGirisi } from '@/lib/collections'
 import { YANIT_SAATLERI } from '@/lib/contact'
+import { gosterilenFiyat } from '@/lib/catalog/fiyatKovalari'
+import { vitrinIndirimiGetir } from '@/lib/campaigns/vitrinIndirimi'
+import { formatPrice } from '@/lib/utils'
 import { TRENDYOL_MAGAZA_URL } from '@/lib/kanallar'
 
 const TABAN = 'https://www.nbsteelora.com'
@@ -50,8 +53,10 @@ export async function GET() {
   // Okuma düşerse hata yukarı gider: eldeki son sağlam dosya verilir, yarım
   // özet bir gün önbellekte kalmaz (22 Ara 2026).
   const supabase = createServiceClient()
-  const [urun, kol, yazi, hesap] = await Promise.all([
+  const [urun, fiyat, indirim, kol, yazi, hesap] = await Promise.all([
     supabase.from('products').select('id', { count: 'exact', head: true }).eq('is_active', true).throwOnError(),
+    supabase.from('products_display').select('display_price').gt('trendyol_stock', 0).limit(2000).throwOnError(),
+    vitrinIndirimiGetir(),
     supabase
       .from('collections')
       .select('slug, name, description')
@@ -71,6 +76,9 @@ export async function GET() {
       .throwOnError(),
   ])
   const aktifUrun = urun.count ?? 0
+  // Müşterinin kartta gördüğü fiyat (lib/campaigns/vitrinFiyat ile aynı kural).
+  const oran = indirim?.fiyatGoster ? indirim.oran : null
+  const fiyatlar = (fiyat.data ?? []).map((u) => gosterilenFiyat(Number(u.display_price), oran)).filter((f) => f > 0)
   const koleksiyonlar = (kol.data ?? []) as { slug: string; name: string; description: string | null }[]
   const rehberler = ((yazi.data ?? []) as { slug: string; title: string; excerpt: string | null; content: string | null }[])
     .filter((y) => (y.content ?? '').length >= REHBER_EN_AZ_KARAKTER)
@@ -120,7 +128,9 @@ Resmî hesaplar: ${hesaplar}
       ? 'Ödeme kartla (Tosla güvenli ödeme sayfası, 3D Secure, tek çekim; kart bilgisi siteye girilmez) ya da havale/EFT ile, sitedeki satıcı adına kayıtlı hesaba alınır.'
       : 'Ödeme havale/EFT ile, sitedeki satıcı adına kayıtlı hesaba alınır. Kart bilgisi istenmez.'
   }
-- Her sipariş ücretsiz hediye kutusunda gönderilir.
+- Her sipariş ücretsiz hediye kutusunda gönderilir; ödeme adımında ücretsiz not eklenebilir.${
+    fiyatlar.length > 0 ? `\n- Fiyatlar: stoktaki ürünler ${formatPrice(Math.min(...fiyatlar))} ile ${formatPrice(Math.max(...fiyatlar))} arasında; kargo için ek ücret alınmaz.` : ''
+  }
 - Malzeme: her ürünün malzemesi kendi sayfasında yazar — 316L paslanmaz çelik, kaplama pirinç ya da boncuk ve doğal taş. Kaplama pirinç ürünler bijuteridir; altın ya da gümüş değildir. 316L çelik nikel içerir.
 
 ## Kategoriler

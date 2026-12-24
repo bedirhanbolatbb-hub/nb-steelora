@@ -158,6 +158,8 @@ export const CIP_SAYFALARI: CategoryDef[] = [
   { slug: 'kalp-kolye', title: 'Kalpli Kolye', patterns: ['Kolye'], ust: 'kolye', cip: 'kalp' },
   { slug: 'inci-kolye', title: 'İnci Kolye', patterns: ['Kolye'], ust: 'kolye', cip: 'inci' },
   { slug: 'halka-kupe', title: 'Halka Küpe', patterns: ['Küpe'], ust: 'kupe', cip: 'halka' },
+  // 24 Ara 2026: mağazanın en çok satan küpe ailesi; satıştaki 9 modelin ortak adı.
+  { slug: 'vintage-kupe', title: 'Vintage Küpe', patterns: ['Küpe'], ust: 'kupe', cip: 'vintage' },
   { slug: 'kelepce-bileklik', title: 'Kelepçe Bileklik', patterns: ['Bileklik', 'Bilezik'], ust: 'bileklik', cip: 'kelepce' },
   // Taş en geniş ayrım: kalpli ya da incili taşlı kolyenin üst sayfası kendi modelidir, bu yüzden sonda.
   { slug: 'tasli-kolye', title: 'Taşlı Kolye', patterns: ['Kolye'], ust: 'kolye', cip: 'tasli' },
