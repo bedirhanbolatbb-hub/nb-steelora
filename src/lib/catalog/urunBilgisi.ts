@@ -140,10 +140,12 @@ export function urunKunyesi(bloklar: AciklamaBloklari, urun: KunyeUrunu): UrunKu
   // kolyede zincirin boyudur. Sette ölçü parçanın kendi satırında kalır.
   const boyAdi = ['Zincir uzunluğu', 'Uzunluk', 'Ölçü'].find((ad) => yazili.has(ad))
   const kolye = kategori.includes('kolye')
-  const boy = boyAdi ? al(boyAdi) : setMi ? null : urunOlcusu(urun)
+  // "yaklaşık 16-17 cm, uzatma zinciri ile ayarlanır." — değer cümle değil: sondaki
+  // nokta, metni noktayla birleştiren yerlerde ".." oluyordu (24 Ara 2026).
+  const boy = (boyAdi ? al(boyAdi) : setMi ? null : urunOlcusu(urun))?.replace(/\s*\.\s*$/, '') || null
   if (boy) {
     const ad = boyAdi ?? (kolye ? 'Zincir uzunluğu' : 'Ölçü')
-    tablo.push([ad, boy])
+    tablo.push([ad, buyukBaslat(boy)])
     // Kolye dışında yalnız adda geçen ölçü ("… İnce Zincir Bileklik 1 mm") neyin
     // ölçüsü olduğunu söylemiyor; tabloda kalır, başlığın altına yazılmaz.
     if (boyAdi || kolye) parcalar.push(`${kolye ? 'zincir' : ad.toLocaleLowerCase('tr-TR')} ${boy}`)
@@ -166,7 +168,7 @@ export function urunKunyesi(bloklar: AciklamaBloklari, urun: KunyeUrunu): UrunKu
   if (cumleAl(/^çift olarak gönderilir/i)) {
     tablo.push(['Paket içeriği', kategori.includes('küpe') ? '1 çift küpe' : '1 çift'])
   }
-  for (const [ad, deger] of yazili) tablo.push([ad, buyukBaslat(deger)])
+  for (const [ad, deger] of yazili) tablo.push([ad, buyukBaslat(deger.replace(/\s*\.\s*$/, ''))])
 
   if (setMi) {
     const adet = bloklar.icerik.filter((x) => /^\d/.test(x)).length

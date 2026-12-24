@@ -80,6 +80,11 @@ esit('sette künye', urunKunyesi(set, { trendyol_title: 'Gold Renk Set', trendyo
 esit('düz metinde cümle içindeki ";" bölmez', aciklamaBloklari('Ürün materyali pirinçtir; Bakımı kolaydır; yumuşak bir bezle silin.').giris, [
   'Bakımı kolaydır; yumuşak bir bezle silin.',
 ])
+{
+  const k = urunKunyesi(aciklamaBloklari('<p>Bileklik.</p><p>Uzunluk: yaklaşık 16-17 cm, uzatma zinciri ile ayarlanır.</p>'), { trendyol_category: 'Bijuteri Bileklik' })
+  esit('cümle gibi yazılmış ölçü: nokta düşer, büyük harfle başlar', k.tablo, [['Uzunluk', 'Yaklaşık 16-17 cm, uzatma zinciri ile ayarlanır']])
+  esit('başlığın altındaki satırda nokta yok', k.satir.endsWith('ayarlanır'), true)
+}
 esit('elle yazılan yeni satır tabloya girer', urunKunyesi(aciklamaBloklari('<p>Bileklik.</p><p>Uzunluk: 18 cm</p><p>Paket içeriği: 2 bileklik</p>'), { trendyol_category: 'Çelik Bileklik' }).tablo, [
   ['Uzunluk', '18 cm'],
   ['Paket içeriği', '2 bileklik'],

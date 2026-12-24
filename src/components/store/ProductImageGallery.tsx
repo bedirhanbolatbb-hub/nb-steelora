@@ -8,6 +8,7 @@ import { kaydirmaKilidi } from '@/lib/ui/kaydirmaKilidi'
 import { IMAGE_QUALITY, gorselBoyutu, isRemoteMedia } from '@/lib/images'
 import { useYapayZekaMi } from './GorselContext'
 import ProductImage from './ProductImage'
+import UrunVideosu from './UrunVideosu'
 import YapayZekaNotu from './YapayZekaNotu'
 
 interface ProductImageGalleryProps {
@@ -19,6 +20,8 @@ interface ProductImageGalleryProps {
   morphAd?: string
   /** "Son 1 adet" / "Yeni" — kartlardaki gibi fotoğrafın sol üstünde. */
   rozet?: string | null
+  /** Ürünün kısa videosunun dosyası; fotoğrafın sağ üstünde "Video" düğmesi çıkar. */
+  video?: string | null
 }
 
 /** Fotoğrafın alt metni: ilki malzemeyi, sonrakiler kaçıncı kare olduğunu söyler. */
@@ -244,7 +247,7 @@ function BuyukGorunum({
  * PDP galerisi v2 ("Sessiz Atölye"): çerçevesiz geniş görünüm + ince thumbnail
  * şeridi (masaüstü); mobilde kaydırmalı şerit + sayaç.
  */
-export default function ProductImageGallery({ images, title, malzeme, morphAd, rozet = null }: ProductImageGalleryProps) {
+export default function ProductImageGallery({ images, title, malzeme, morphAd, rozet = null, video = null }: ProductImageGalleryProps) {
   const [activeIndex, setActiveIndex] = useState(0)
   const [buyukAcik, setBuyukAcik] = useState(false)
   const railRef = useRef<HTMLDivElement>(null)
@@ -252,6 +255,7 @@ export default function ProductImageGallery({ images, title, malzeme, morphAd, r
 
   const hasImages = images && images.length > 0
   const currentImage = hasImages ? images[activeIndex] : null
+  const videoDugmesi = video && <UrunVideosu dosya={video} kapak={images?.[0] ?? null} ad={title} />
 
   // Geri tuşu pencereyi kapatsın diye geçmişe bir kayıt eklenir. Adres
   // verilmediği için Next kendi durumunu bu kayda da kopyalar; geri gelince
@@ -327,6 +331,7 @@ export default function ProductImageGallery({ images, title, malzeme, morphAd, r
           })}
         </div>
         {rozet && <Rozet metin={rozet} className="left-4 top-3" />}
+        {videoDugmesi}
         {hasImages && images.length > 1 && (
           <span
             aria-hidden
@@ -376,15 +381,18 @@ export default function ProductImageGallery({ images, title, malzeme, morphAd, r
             ))}
           </div>
         )}
+        <div
+          className={cn(
+            'relative max-w-[max(17rem,calc((100svh_-_16rem)_*_0.8))]',
+            hasImages && images.length > 1 ? 'ml-[76px] w-[calc(100%_-_76px)]' : 'w-full'
+          )}
+        >
         <ViewTransition name={morphAd ? `urun-${morphAd}` : undefined} share="morph" default="none">
         <button
           type="button"
           onClick={ac}
           aria-label="Fotoğrafı büyüt"
-          className={cn(
-            'relative block aspect-[4/5] max-w-[max(17rem,calc((100svh_-_16rem)_*_0.8))] overflow-hidden rounded-[4px] bg-surface-muted cursor-zoom-in group',
-            hasImages && images.length > 1 ? 'ml-[76px] w-[calc(100%_-_76px)]' : 'w-full'
-          )}
+          className="relative block aspect-[4/5] w-full overflow-hidden rounded-[4px] bg-surface-muted cursor-zoom-in group"
         >
           <ProductImage
             src={currentImage}
@@ -401,6 +409,8 @@ export default function ProductImageGallery({ images, title, malzeme, morphAd, r
           {rozet && <Rozet metin={rozet} className="left-3 top-3" />}
         </button>
         </ViewTransition>
+        {videoDugmesi}
+        </div>
       </div>
 
       {buyukAcik && (

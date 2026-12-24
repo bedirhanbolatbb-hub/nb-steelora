@@ -81,6 +81,10 @@ export type BeslemeGorselleri = {
   haric: ReadonlySet<string>
   /** besleme_gorselleri — BARKOD → takının büyük göründüğü kareler; ilki ana görsel. */
   kareler: Readonly<Record<string, readonly string[]>>
+  /** urun_videolari — BARKOD → videonun adresi (yalnız Google; lib/besleme/gorselListeleri kanalVideolari). */
+  videolar?: Readonly<Record<string, string>>
+  /** Ana fotoğraftan sonra en çok kaç fotoğraf gider; verilmezse Google'ın sınırı (10). */
+  ekSiniri?: number
 }
 const GORSEL_LISTESI_YOK: BeslemeGorselleri = { haric: new Set(), kareler: {} }
 
@@ -347,7 +351,8 @@ function kalem(
   )
   ekle('g:link', `${SITE_URL}/urun/${u.slug}`)
   ekle('g:image_link', gorseller[0])
-  for (const g of gorseller.slice(1, 11)) ekle('g:additional_image_link', g)
+  for (const g of gorseller.slice(1, 1 + (gorselListesi.ekSiniri ?? 10))) ekle('g:additional_image_link', g)
+  ekle('g:video_link', gorselListesi.videolar?.[barkod.toLocaleUpperCase('en')])
   ekle('g:availability', (Number(u.trendyol_stock) || 0) > 0 ? 'in_stock' : 'out_of_stock')
   ekle('g:price', `${liste.toFixed(2)} TRY`)
   if (indirim && indirimli && indirimli < liste) {

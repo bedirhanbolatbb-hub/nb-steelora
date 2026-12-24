@@ -112,7 +112,7 @@ export const GRUPLAR: Grup[] = [
   {
     baslik: 'Görsel listeleri',
     neyiEtkiler:
-      'Ürün fotoğraflarıyla ilgili iki liste. İkisi de boş bırakılabilir; o zaman ürünün kendi fotoğrafları kullanılır.',
+      'Ürün fotoğrafları ve videolarıyla ilgili üç liste. Hepsi boş bırakılabilir; o zaman ürünün kendi fotoğrafları kullanılır, video düğmesi görünmez.',
     alanlar: [
       {
         anahtar: 'yz_gorselleri',
@@ -126,6 +126,13 @@ export const GRUPLAR: Grup[] = [
         etiket: 'Google ürün fotoğrafları',
         yardim:
           'Takının büyük göründüğü kare fotoğraflar. Her satıra ürün kodu ve görsel adresi, arada bir boşluk; aynı satıra ikinci bir görsel adresi de eklenebilir. Google ürün listesinde ve bağlantı paylaşıldığında ilk fotoğraf bu olur (Pinterest dikey fotoğraf istediği için ürünün kendi fotoğraflarını alır); ürün sayfasında "Ürün açıklaması" bölümünde "Yakından" başlığıyla görünür. Galerideki sıra değişmez. Örnek: NBB104 https://…/NBB104.jpg',
+        cokSatir: true,
+      },
+      {
+        anahtar: 'urun_videolari',
+        etiket: 'Ürün videoları',
+        yardim:
+          'Her satıra ürün kodu, medya deposundaki video dosyası ve YouTube adresi; aralarında birer boşluk. Ürün sayfasında fotoğrafın üstünde "Video" düğmesi çıkar. YouTube adresi yazılırsa video Google ürün listesine de gider; yazılmazsa yalnız sitede oynar. Örnek: NBB104 2026-12-24/kelebek-charm-bileklik-nbb104-x7k2ab.mp4 https://youtube.com/shorts/…',
         cokSatir: true,
       },
     ],

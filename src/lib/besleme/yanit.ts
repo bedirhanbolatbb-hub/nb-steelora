@@ -1,13 +1,20 @@
 import { createServiceClient } from '@/lib/supabase/service'
 import { vitrinIndirimiGetir } from '@/lib/campaigns/vitrinIndirimi'
 import { beslemeKalemleri, beslemeXml, type BeslemeIndirimi, type BeslemeUrunu } from '@/lib/besleme/kalemler'
-import { kanalKareleri, yakinKareler, yzGorselleri, type BeslemeKanali } from '@/lib/besleme/gorselListeleri'
+import {
+  kanalKareleri,
+  kanalVideolari,
+  urunVideolari,
+  yakinKareler,
+  yzGorselleri,
+  type BeslemeKanali,
+} from '@/lib/besleme/gorselListeleri'
 
 /**
  * Ürün beslemesinin yanıtı: /feed.xml (Google) ve onun Pinterest'e verilen ikizi
  * (/feed.xml?kanal=pinterest, next.config.ts rewrites). İkisi aynı veriyi okur;
- * tek fark kare yakın çekimler: Google'a önce onlar gider, Pinterest'e hiç
- * gitmez (gorselListeleri kanalKareleri).
+ * fark kare yakın çekimler ve ürün videosu (ikisi de yalnız Google'a gider;
+ * gorselListeleri kanalKareleri, kanalVideolari) ve Pinterest'te fotoğraf sayısı.
  *
  * Hangi ürünün hangi alanlarla gideceği lib/besleme/kalemler.ts'te, başlık
  * lib/catalog/aramaBasligi.ts'te, açıklama lib/besleme/aciklama.ts'te. Tek kaynak
@@ -21,6 +28,14 @@ import { kanalKareleri, yakinKareler, yzGorselleri, type BeslemeKanali } from '@
 
 /** Bunun altında kalem çıkıyorsa veri eksik okunmuştur (katalog 400 dolayında). */
 const EN_AZ_KALEM = 100
+
+/**
+ * Pinterest'e ana fotoğrafın yanında bir fotoğraf gider (24 Ara 2026). Alım her
+ * fotoğrafı yeniden indiriyor ve süresi dolunca yarıda kesiliyor: ürün başına
+ * dört fotoğrafla 24 Ara alımı üç buçuk saatte 411 ürünün 3'ünü bitirebildi
+ * (hata 1014); 22 Ara'da daha az fotoğrafla 360'ı tamamlanmıştı.
+ */
+const PINTEREST_EK_FOTOGRAF = 1
 
 /** Merchant tarih aralığı: 2026-08-21T00:00:00.000Z/2026-08-31T20:59:00.000Z */
 function tarihAraligi(baslangic: string | null, bitis: string | null): string | null {
@@ -43,7 +58,7 @@ export async function beslemeYaniti(kanal: BeslemeKanali): Promise<Response> {
       )
       .limit(2000),
     supabase.from('products').select('id, trendyol_color, trendyol_model_code').eq('is_active', true).limit(2000),
-    supabase.from('site_content').select('key, value').in('key', ['yz_gorselleri', 'besleme_gorselleri']),
+    supabase.from('site_content').select('key, value').in('key', ['yz_gorselleri', 'besleme_gorselleri', 'urun_videolari']),
     vitrinIndirimiGetir(),
   ])
   if (gorunum.error) throw new Error(`besleme: ürünler okunamadı: ${gorunum.error.message}`)
@@ -71,6 +86,8 @@ export async function beslemeYaniti(kanal: BeslemeKanali): Promise<Response> {
   const kalemler = beslemeKalemleri(urunler, indirim, {
     haric: yzGorselleri(liste.yz_gorselleri),
     kareler: kanalKareleri(kanal, yakinKareler(liste.besleme_gorselleri)),
+    videolar: kanalVideolari(kanal, urunVideolari(liste.urun_videolari)),
+    ekSiniri: kanal === 'pinterest' ? PINTEREST_EK_FOTOGRAF : undefined,
   })
   if (kalemler.length < EN_AZ_KALEM) throw new Error(`besleme: yalnız ${kalemler.length} kalem çıktı, yayınlanmadı`)
 

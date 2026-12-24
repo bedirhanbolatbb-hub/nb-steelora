@@ -8,6 +8,8 @@ const IZINLI = new Map([
   ['image/jpeg', 'jpg'],
   ['image/png', 'png'],
   ['image/webp', 'webp'],
+  // Ürün videosu (24 Ara 2026): Site Metinleri → Görsel listeleri → Ürün videoları.
+  ['video/mp4', 'mp4'],
 ])
 const MAX_BAYT = 10 * 1024 * 1024
 
@@ -27,10 +29,10 @@ const dosyaAdi = (ham: unknown): string =>
  * benzersiz ad üretilir ve public URL dönülür.
  */
 /**
- * İçeriğin ilk baytlarından gerçek görsel türünü doğrular.
- * JPEG: FF D8 FF · PNG: 89 50 4E 47 · WebP: "RIFF"…"WEBP"
+ * İçeriğin ilk baytlarından gerçek türü doğrular.
+ * JPEG: FF D8 FF · PNG: 89 50 4E 47 · WebP: "RIFF"…"WEBP" · MP4: 5. bayttan "ftyp"
  */
-function gorselMi(b: Uint8Array, bildirilen: string): boolean {
+function turuDogruMu(b: Uint8Array, bildirilen: string): boolean {
   const jpeg = b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff
   const png = b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47
   const webp =
@@ -39,6 +41,7 @@ function gorselMi(b: Uint8Array, bildirilen: string): boolean {
   if (bildirilen === 'image/jpeg') return jpeg
   if (bildirilen === 'image/png') return png
   if (bildirilen === 'image/webp') return webp
+  if (bildirilen === 'video/mp4') return b[4] === 0x66 && b[5] === 0x74 && b[6] === 0x79 && b[7] === 0x70
   return false
 }
 
@@ -54,7 +57,7 @@ export async function POST(request: Request) {
   }
   const uzanti = IZINLI.get(dosya.type)
   if (!uzanti) {
-    return NextResponse.json({ error: 'Yalnız JPEG, PNG ya da WebP' }, { status: 400 })
+    return NextResponse.json({ error: 'Yalnız JPEG, PNG, WebP ya da MP4' }, { status: 400 })
   }
   // Boyut kontrolü gövde okunmadan ÖNCE (Faz 27): eskiden dosya tamamen
   // belleğe alındıktan sonra bakılıyordu.
@@ -65,8 +68,8 @@ export async function POST(request: Request) {
   // Faz 27: tür YALNIZ istemcinin bildirdiği MIME'a göre belirleniyordu.
   // İçeriğin ilk baytları gerçek türü söyler; uyuşmuyorsa reddedilir.
   const ilkBaytlar = new Uint8Array(await dosya.slice(0, 12).arrayBuffer())
-  if (!gorselMi(ilkBaytlar, dosya.type)) {
-    return NextResponse.json({ error: 'Dosya içeriği görsel değil' }, { status: 400 })
+  if (!turuDogruMu(ilkBaytlar, dosya.type)) {
+    return NextResponse.json({ error: 'Dosya içeriği bildirilen türde değil' }, { status: 400 })
   }
 
   // Verildiyse dosya adı fotoğrafı anlatır ("samanyolu-bileklik-nbb083-x7k2ab.jpg"):

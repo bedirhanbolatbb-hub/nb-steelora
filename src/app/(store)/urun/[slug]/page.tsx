@@ -28,7 +28,7 @@ import { ONERI_KOLONLARI, satistaOlanlar, urunOnerileri } from '@/lib/catalog/on
 import type { OneriUrunu } from '@/lib/catalog/oneri'
 import { sssUrun } from '@/lib/legal/sss'
 import { adiBekliyorMu, harfi, renkDegeri } from '@/lib/besleme/kalemler'
-import { gercekFotograflar, urunKareleri, yzGorselleri } from '@/lib/besleme/gorselListeleri'
+import { gercekFotograflar, urunKareleri, urunVideosu, yzGorselleri } from '@/lib/besleme/gorselListeleri'
 import { aramaAdresi } from '@/lib/gorsel/aramaAdresi'
 import { markaKategoriYolu, urunUstSayfalari } from '@/lib/catalog/categories'
 import { urunOlcusu } from '@/lib/catalog/olculer'
@@ -254,6 +254,8 @@ export default async function UrunDetayPage({
   // Yakın çekim kareler: ürün beslemesinin ilk fotoğrafları (panel: Site Metinleri → Görsel listeleri).
   const kareler = urunKareleri(icerik.besleme_gorselleri, product.trendyol_barcode).map(aramaAdresi)
   const cokKare = kareler.length > 1
+  // Ürünün kısa videosu (panel: aynı bölüm).
+  const video = urunVideosu(icerik.urun_videolari, product.trendyol_barcode)
   // Vitrin kampanyası (kart ile aynı kaynak).
   const listeFiyati = Number(mergedProduct.override_price ?? product.display_price) || 0
   const fiyat = vitrinFiyati(listeFiyati, vitrinIndirimi)
@@ -364,6 +366,7 @@ export default async function UrunDetayPage({
             // Tek rozet: Son 1 adet > elle girilen badge > Yeni. Kartlarda olduğu
             // gibi fotoğrafın üstünde; fiyatla düğmenin arasında 36 px yer tutuyordu.
             rozet={badge?.label ?? null}
+            video={video?.dosya ?? null}
           />
         </div>
 

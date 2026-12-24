@@ -4,13 +4,13 @@ import { isAdminRequest } from '@/lib/admin/requireAdmin'
 import { createServiceClient } from '@/lib/supabase/service'
 import { SATICI_PUANI_ANAHTARLARI, puanSayisi, puanTarihi } from '@/lib/metin/saticiPuani'
 import { SITE_METNI_ANAHTARLARI } from '@/lib/panel/siteMetniAlanlari'
-import { gorselListesiHatasi, yakinKareler, yzGorselleri } from '@/lib/besleme/gorselListeleri'
+import { gorselListesiHatasi, urunVideolari, yakinKareler, yzGorselleri } from '@/lib/besleme/gorselListeleri'
 import { HEDEFLI_TAZELEME_SINIRI, beslemeTazele, kategoriTazele, urunSayfasiTazele, vitriniYenile } from '@/lib/cache/vitrin'
 import { setListesiHatasi } from '@/lib/catalog/setler'
 import { indexNowBildir } from '@/lib/indexnow'
 import { SITE_URL } from '@/lib/seo'
 
-const GORSEL_LISTELERI = ['yz_gorselleri', 'besleme_gorselleri']
+const GORSEL_LISTELERI = ['yz_gorselleri', 'besleme_gorselleri', 'urun_videolari']
 
 /**
  * Kayıttan sonra yalnız metnin göründüğü sayfalar tazelenir (22 Ara 2026).
@@ -27,13 +27,16 @@ async function kayittanSonra(key: string, eski: string, yeni: string) {
     }
     return
   }
-  if (key === 'besleme_gorselleri') {
-    const onceki = yakinKareler(eski)
-    const sonraki = yakinKareler(yeni)
-    const degisen = new Set(Object.keys({ ...onceki, ...sonraki }).filter((kod) => String(onceki[kod]) !== String(sonraki[kod])))
+  if (key === 'besleme_gorselleri' || key === 'urun_videolari') {
+    const oku: (metin: string) => Record<string, unknown> = key === 'urun_videolari' ? urunVideolari : yakinKareler
+    const onceki = oku(eski)
+    const sonraki = oku(yeni)
+    const degisen = new Set(
+      Object.keys({ ...onceki, ...sonraki }).filter((kod) => JSON.stringify(onceki[kod]) !== JSON.stringify(sonraki[kod]))
+    )
     if (degisen.size === 0) return
     beslemeTazele()
-    // Aynı kareler ürün sayfasında ve site haritasında da var.
+    // Aynı kareler ürün sayfasında ve site haritasında da var; video yalnız ürün sayfasında.
     const { data } =
       degisen.size > HEDEFLI_TAZELEME_SINIRI
         ? { data: null }
