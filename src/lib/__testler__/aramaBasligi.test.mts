@@ -1,5 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { addakiMetalRengi, aramaBasligi, digerRenk, setParcaSayisi, sinirda, type BaslikGirdisi } from '@/lib/catalog/aramaBasligi'
+import { paketsizAd } from '@/lib/catalog/paketsizAd'
 
 /** Besleme başlığı — çalıştır: npx tsx src/lib/__testler__/aramaBasligi.test.mts */
 
@@ -60,6 +61,23 @@ const durumlar: [string, BaslikGirdisi, string][] = [
 let gecen = 0
 for (const [ne, girdi, beklenen] of durumlar) {
   assert.equal(aramaBasligi(girdi).baslik, beklenen, ne)
+  gecen++
+}
+
+// Trendyol adına eklenen "Hediye Kutulu" (24 Ara 2026) hiçbir başlığı değiştirmez.
+for (const [ne, girdi, beklenen] of durumlar) {
+  const ad = String(girdi.trendyolAdi)
+  const yeniAd = /Hediye Seti$/.test(ad) ? ad.replace(/Hediye Seti$/, 'Hediye Kutulu Takı Seti') : `${ad} Hediye Kutulu`
+  assert.equal(aramaBasligi({ ...girdi, trendyolAdi: yeniAd }).baslik, beklenen, `${ne}, yeni adıyla`)
+  gecen++
+}
+for (const [ad, beklenen] of [
+  ['Sarmal Küpe Hediye Takı Seti', 'Sarmal Küpe Hediye Seti'],
+  ['Hediye Kutulu Çelik Kolye', 'Çelik Kolye'],
+  ['Hediye Seti', 'Hediye Seti'],
+  [null, ''],
+] as const) {
+  assert.equal(paketsizAd(ad), beklenen)
   gecen++
 }
 

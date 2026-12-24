@@ -11,6 +11,7 @@
  */
 
 import { markaKategorisi } from './categories'
+import { paketsizAd } from './paketsizAd'
 import { metalRengi, urunRengi } from './urunBilgisi'
 import { adHarfi, compareForCover, getGroupKey, normalizeTitle } from './variants'
 
@@ -34,7 +35,7 @@ export type OneriUrunu = {
 }
 
 const kelimeler = (ad: string | null | undefined) =>
-  normalizeTitle(ad)
+  normalizeTitle(paketsizAd(ad))
     .split(/[^0-9a-zçğıöşü]+/)
     .filter(Boolean)
 

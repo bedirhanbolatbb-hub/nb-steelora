@@ -1,5 +1,6 @@
 import { aramaNormalize, ekliHali, kelimeEslesir, yazimFarki } from './aramaMetni'
 import type { ListingCard } from './listing'
+import { paketsizAd } from './paketsizAd'
 import { renkGrubu } from './renk'
 import { adHarfi, getGroupKey, groupProducts, type GroupableProduct, type ProductGroup } from './variants'
 
@@ -185,9 +186,9 @@ export function dizinKur<T extends AramaSatiri>(satirlar: T[], ekler?: ReadonlyM
         kelimeler.set(w, Math.max(agirlik, kelimeler.get(w) ?? 0))
       }
     }
-    yaz(satir.display_title, AGIRLIK.ad)
+    yaz(paketsizAd(satir.display_title), AGIRLIK.ad)
     yaz(satir.trendyol_category, AGIRLIK.ad)
-    yaz(satir.trendyol_title, AGIRLIK.baslik)
+    yaz(paketsizAd(satir.trendyol_title), AGIRLIK.baslik)
     yaz(metalRengi ? RENK_ADI[renk] : (ek?.renk ?? '').trim().length > 2 ? ek?.renk : '', AGIRLIK.ozellik, true)
     yaz(malzeme, AGIRLIK.ozellik, true)
 
@@ -255,6 +256,9 @@ export function aramaYap<T extends AramaSatiri>(dizin: AramaDizini<T>, q: string
   // ── 2) Metin → kelimeler ──
   let metin = aramaNormalize(q)
   for (const [desen, karsilik] of IFADELER) metin = metin.replace(desen, karsilik)
+  // "hediye kutulu kolye": her ürün kutusunda gider, söz sonucu daraltmaz.
+  const kutusuz = metin.replace(/\bhediye (?:kutulu|paketli)\b/g, ' ')
+  if (kutusuz.trim()) metin = kutusuz
   // "925 ayar gümüş": gümüş ürün yok, gümüş rengi modeller yakın sonuçtur (çivisi 925 olan setler aranmıyorsa).
   const gumusAyari = /\b925\b/.test(metin) && !/\bcivi/.test(metin)
   if (gumusAyari) metin = metin.replace(/\b925(?: ?ayar)?\b/g, 'gumus')

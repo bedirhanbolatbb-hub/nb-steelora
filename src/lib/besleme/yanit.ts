@@ -1,15 +1,13 @@
 import { createServiceClient } from '@/lib/supabase/service'
 import { vitrinIndirimiGetir } from '@/lib/campaigns/vitrinIndirimi'
 import { beslemeKalemleri, beslemeXml, type BeslemeIndirimi, type BeslemeUrunu } from '@/lib/besleme/kalemler'
-import { yakinKareler, yzGorselleri } from '@/lib/besleme/gorselListeleri'
-import { aramaAdresi } from '@/lib/gorsel/aramaAdresi'
+import { kanalKareleri, yakinKareler, yzGorselleri, type BeslemeKanali } from '@/lib/besleme/gorselListeleri'
 
 /**
  * Ürün beslemesinin yanıtı: /feed.xml (Google) ve onun Pinterest'e verilen ikizi
  * (/feed.xml?kanal=pinterest, next.config.ts rewrites). İkisi aynı veriyi okur;
- * tek fark kırpılmış ilk fotoğrafın adresi:
- *   · Google    → kendi alan adımız (lib/gorsel/aramaAdresi)
- *   · Pinterest → medya deposu; bot kalkanı görsel okuyucusunu sitede durduruyor
+ * tek fark kare yakın çekimler: Google'a önce onlar gider, Pinterest'e hiç
+ * gitmez (gorselListeleri kanalKareleri).
  *
  * Hangi ürünün hangi alanlarla gideceği lib/besleme/kalemler.ts'te, başlık
  * lib/catalog/aramaBasligi.ts'te, açıklama lib/besleme/aciklama.ts'te. Tek kaynak
@@ -20,7 +18,6 @@ import { aramaAdresi } from '@/lib/gorsel/aramaAdresi'
  * da ikinci sorgu düşünce renksiz, ailesiz bir besleme) bir saat önbellekte
  * kalıyordu; eksik beslemeyi okuyan Merchant Center ürünleri listeden siler.
  */
-export type BeslemeKanali = 'google' | 'pinterest'
 
 /** Bunun altında kalem çıkıyorsa veri eksik okunmuştur (katalog 400 dolayında). */
 const EN_AZ_KALEM = 100
@@ -71,13 +68,9 @@ export async function beslemeYaniti(kanal: BeslemeKanali): Promise<Response> {
 
   // Kayıt yoksa ürünün kendi fotoğrafları gider.
   const liste = Object.fromEntries(listeler.data.map((s) => [s.key, s.value]))
-  const kareler = yakinKareler(liste.besleme_gorselleri)
   const kalemler = beslemeKalemleri(urunler, indirim, {
     haric: yzGorselleri(liste.yz_gorselleri),
-    kareler:
-      kanal === 'google'
-        ? Object.fromEntries(Object.entries(kareler).map(([kod, adresler]) => [kod, adresler.map(aramaAdresi)]))
-        : kareler,
+    kareler: kanalKareleri(kanal, yakinKareler(liste.besleme_gorselleri)),
   })
   if (kalemler.length < EN_AZ_KALEM) throw new Error(`besleme: yalnız ${kalemler.length} kalem çıktı, yayınlanmadı`)
 

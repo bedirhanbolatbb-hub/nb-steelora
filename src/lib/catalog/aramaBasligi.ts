@@ -24,6 +24,8 @@
  *   · Sayfadaki H1 değişmez; müşteri yine vitrin adını görür.
  */
 
+import { paketsizAd } from './paketsizAd'
+
 export type BaslikGirdisi = {
   /** Vitrin adı (display_title). */
   gorunenAd?: string | null
@@ -171,7 +173,7 @@ const kok = (k: string) => {
 const kelimeler = (s: string) => topla(s).split(' ').filter(Boolean)
 
 function duzelt(ad: string | null | undefined): string {
-  let s = ` ${String(ad ?? '')} `
+  let s = ` ${paketsizAd(ad)} `
   for (const [d, y] of DUZELT) s = s.replace(d, y)
   return topla(s)
 }

@@ -8,10 +8,10 @@ import { SITE_URL } from '@/lib/seo'
  * sonucunun yanındaki küçük resimde de kullanmaz. Aynı dosya kendi alan
  * adımızdan (app/gorsel) o başlık olmadan verilir.
  *
- * İKİ YERDE DEPO ADRESİ KALIR: Pinterest beslemesi ve paylaşım görseli
- * (og:image). Sitenin bot kalkanı Pinterest'in görsel okuyucusunu ve telefonların
- * bağlantı önizlemesini kendi adresimizde durduruyor (22–23 Ara ölçümü); medya
- * deposunun önünde kalkan yok.
+ * PAYLAŞIM GÖRSELİNDE (og:image) DEPO ADRESİ KALIR: sitenin bot kalkanı
+ * telefonların bağlantı önizlemesini kendi adresimizde durduruyor (22–23 Ara
+ * ölçümü); medya deposunun önünde kalkan yok. Pinterest beslemesine bu kareler
+ * hiç girmez (lib/besleme/gorselListeleri kanalKareleri).
  */
 
 /** api/panel/media'nın ürettiği yol: "2026-12-24/samanyolu-bileklik-nbb083-x7k2ab.jpg". */

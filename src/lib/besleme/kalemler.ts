@@ -441,13 +441,15 @@ export function beslemeKalemleri(
   })
 
   // Adı aynı kalan ayrı ürünler (12 örgü zincir erkek kolye) model koduyla ayrılır.
+  // En sonda "Hediye Kutulu": her ürün kutusunda gider ve söz aramada yazılıyor;
+  // ürünü anlatan kelimelerin önüne geçmesin diye sığarsa sona eklenir (24 Ara 2026).
   const sayi = new Map<string, number>()
   for (const a of adaylar) sayi.set(a.b.baslik, (sayi.get(a.b.baslik) ?? 0) + 1)
   return adaylar
     .map((a) => {
-      if ((sayi.get(a.b.baslik) ?? 0) < 2) return a
-      const kod = urunKodu(a.u)
-      return kod ? { ...a, b: { ...a.b, baslik: sinirda([a.b.baslik, `Model ${kod}`]) } } : a
+      const kod = (sayi.get(a.b.baslik) ?? 0) < 2 ? '' : urunKodu(a.u)
+      const paket = a.b.tur === 'Takı Seti' ? '' : 'Hediye Kutulu'
+      return { ...a, b: { ...a.b, baslik: sinirda([a.b.baslik, kod && `Model ${kod}`, paket]) } }
     })
     .map((a) => kalem(a, indirim, gorselListesi))
     .filter((k): k is Alan[] => k !== null)

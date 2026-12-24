@@ -1,5 +1,6 @@
 import { strict as assert } from 'node:assert'
 import { beslemeAciklamasi } from '@/lib/besleme/aciklama'
+import { kanalKareleri } from '@/lib/besleme/gorselListeleri'
 import { aciklamaBloklari } from '@/lib/catalog/description'
 import { aileKimligi, aileler, aileUyeleri, beslemeKalemleri, beslemeXml, renkDegeri, urunAilesi, URUN_KODU_GONDERILSIN, type Alan, type BeslemeUrunu } from '@/lib/besleme/kalemler'
 import type { OneriUrunu } from '@/lib/catalog/oneri'
@@ -97,8 +98,8 @@ const kalem = (u: BeslemeUrunu) => beslemeKalemleri([u], null)[0]
   e('harfi yazmayan ailede tek kapak', aileUyeleri(adsiz).map((a) => [a.u.id, a.secenekler]), [['K-1', []]])
   const adli = beslemeKalemleri([harf('K-1', 'Balon Harf Kolye — Gold · A', '2026-01-01'), harf('K-2', 'Balon Harf Kolye — Gold · S', '2026-01-02')], null)
   e('harfi yazan ailede hepsi', adli.map((k) => tek(k, 'g:title')), [
-    'A Harfli Balon Kadın Çelik Harf Kolye, Gold Renk, 316L Paslanmaz Çelik',
-    'S Harfli Balon Kadın Çelik Harf Kolye, Gold Renk, 316L Paslanmaz Çelik',
+    'A Harfli Balon Kadın Çelik Harf Kolye, Gold Renk, 316L Paslanmaz Çelik, Hediye Kutulu',
+    'S Harfli Balon Kadın Çelik Harf Kolye, Gold Renk, 316L Paslanmaz Çelik, Hediye Kutulu',
   ])
   e('desen alanı', adli.map((k) => tek(k, 'g:pattern')), ['A harfi', 'S harfi'])
   // 23 Ara 2026: Trendyol adı harfle başlıyor; harf iki kez yazılmaz.
@@ -114,13 +115,23 @@ const kalem = (u: BeslemeUrunu) => beslemeKalemleri([u], null)[0]
       trendyol_category: 'Çelik Yüzük', material_type: 'stainless_steel', variant_label: no,
     })
   const k = beslemeKalemleri([yuzuk('6'), yuzuk('7')], null)
-  e('ölçü alanı ve adı', k.map((x) => [tek(x, 'g:size'), String(tek(x, 'g:title')).endsWith(`Ölçü ${tek(x, 'g:size')}`)]), [['6', true], ['7', true]])
+  e('ölçü alanı ve adı', k.map((x) => [tek(x, 'g:size'), String(tek(x, 'g:title')).endsWith(`Ölçü ${tek(x, 'g:size')}, Hediye Kutulu`)]), [['6', true], ['7', true]])
 }
 
 // ── Adı aynı ayrı ürünler
 {
   const k = beslemeKalemleri([urun('NBB1'), urun('nbb2')], null)
-  e('model koduyla ayrılır', k.map((x) => String(tek(x, 'g:title')).split(', ').pop()), ['Model NBB1', 'Model NBB2'])
+  e('model koduyla ayrılır', k.map((x) => String(tek(x, 'g:title')).split(', ').at(-2)), ['Model NBB1', 'Model NBB2'])
+}
+
+// ── "Hediye Kutulu" bir kez ve en sonda; Trendyol adında yazması başlığı değiştirmez
+{
+  const baslik = (u: BeslemeUrunu) => String(tek(kalem(u), 'g:title'))
+  const ad = 'Kelebek Figürlü Charm Tasarımlı Gold Renk Kadın Bileklik'
+  e('sona eklenir', baslik(urun('A')), 'Kelebek Figürlü Kadın Charm Bileklik, Gold Renk, Kaplama Pirinç, Hediye Kutulu')
+  e('Trendyol adındaki söz yinelenmez', baslik(urun('A', { trendyol_title: `${ad} Hediye Kutulu` })), baslik(urun('A')))
+  const uzun = `${'Çok Uzun Figürlü '.repeat(7)}Kadın Bileklik`
+  e('sığmıyorsa eklenmez, 150 aşılmaz', [baslik(urun('A', { trendyol_title: uzun, display_title: uzun })).length <= 150], [true])
 }
 
 // ── Birkaç ayrı ürünün paylaştığı vitrin adı kanıt sayılmaz; ürüne özel ad kelime verir
@@ -142,6 +153,10 @@ const kalem = (u: BeslemeUrunu) => beslemeKalemleri([u], null)[0]
   e('yapay zekâ karesi gitmez; ikinci yakın çekim ve gerçek fotoğraf kalır', al(k, 'g:additional_image_link'), ['https://ornek.test/kirpik2.jpg', 'https://ornek.test/1.jpg'])
   const yalnizYz = beslemeKalemleri([urun('NBB9', { display_images: ['https://ornek.test/yz.jpg'] })], null, { ...liste, kareler: {} })[0]
   e('başka fotoğrafı yoksa ürün düşmez', tek(yalnizYz, 'g:image_link'), 'https://ornek.test/yz.jpg')
+  // Pinterest dikey fotoğraf istiyor: kare yakın çekimler yalnız Google'a gider.
+  e('Google kareyi alır', kanalKareleri('google', liste.kareler), liste.kareler)
+  const pin = beslemeKalemleri([u], null, { ...liste, kareler: kanalKareleri('pinterest', liste.kareler) })[0]
+  e("Pinterest'te ana görsel ürünün kendi fotoğrafı", [tek(pin, 'g:image_link'), al(pin, 'g:additional_image_link')], ['https://ornek.test/1.jpg', []])
 }
 
 // ── Set: malzeme ancak her parçada yazıyorsa gider
@@ -154,6 +169,7 @@ const kalem = (u: BeslemeUrunu) => beslemeKalemleri([u], null)[0]
     }))
   e('hepsi yazıyor', tek(set(' Materyal: pirinç.'), 'g:material'), 'Paslanmaz Çelik/Kaplama Pirinç')
   e('biri eksik: alan boş', al(set(''), 'g:material'), [])
+  e('sette söz zaten "Hediye Seti"', /Hediye Seti$/.test(String(tek(set(''), 'g:title'))), true)
   e('kategori ve tür', [tek(set(''), 'g:google_product_category'), tek(set(''), 'g:product_type')], ['Apparel & Accessories > Jewelry > Jewelry Sets', 'Takı > Takı Seti'])
 }
 
