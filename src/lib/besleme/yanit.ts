@@ -30,12 +30,12 @@ import {
 const EN_AZ_KALEM = 100
 
 /**
- * Pinterest'e ana fotoğrafın yanında bir fotoğraf gider (24 Ara 2026). Alım her
- * fotoğrafı yeniden indiriyor ve süresi dolunca yarıda kesiliyor: ürün başına
- * dört fotoğrafla 24 Ara alımı üç buçuk saatte 411 ürünün 3'ünü bitirebildi
- * (hata 1014); 22 Ara'da daha az fotoğrafla 360'ı tamamlanmıştı.
+ * Pinterest'e yalnız ana fotoğraf gider (25 Ara 2026). Alım her fotoğrafı yeniden
+ * indiriyor ve süresi dolunca yarıda kesiliyor: ürün başına dört fotoğrafla 24 Ara
+ * alımı 3 üründe, iki fotoğrafla yinelenen alım 1 üründe kaldı (hata 1014).
+ * Katalog yedi günde bir baştan sona okunmazsa ürünler dağıtımdan kalkıyor.
  */
-const PINTEREST_EK_FOTOGRAF = 1
+const PINTEREST_EK_FOTOGRAF = 0
 
 /** Merchant tarih aralığı: 2026-08-21T00:00:00.000Z/2026-08-31T20:59:00.000Z */
 function tarihAraligi(baslangic: string | null, bitis: string | null): string | null {

@@ -160,7 +160,7 @@ const kalem = (u: BeslemeUrunu) => beslemeKalemleri([u], null)[0]
   e('video adresi', al(beslemeKalemleri([u], null, { ...liste, videolar: { NBB9: 'https://www.youtube.com/watch?v=abcdefghijk' } })[0], 'g:video_link'), ['https://www.youtube.com/watch?v=abcdefghijk'])
   e('videosu yoksa alan yok', al(k, 'g:video_link'), [])
   const dort = urun('NBB8', { display_images: ['1', '2', '3', '4'].map((n) => `https://ornek.test/${n}.jpg`) })
-  e('ek fotoğraf sınırı', [undefined, 1].map((ekSiniri) => al(beslemeKalemleri([dort], null, { haric: new Set(), kareler: {}, ekSiniri })[0], 'g:additional_image_link').length), [3, 1])
+  e('ek fotoğraf sınırı', [undefined, 1, 0].map((ekSiniri) => al(beslemeKalemleri([dort], null, { haric: new Set(), kareler: {}, ekSiniri })[0], 'g:additional_image_link').length), [3, 1, 0])
   e("Pinterest'te ana görsel ürünün kendi fotoğrafı", [tek(pin, 'g:image_link'), al(pin, 'g:additional_image_link')], ['https://ornek.test/1.jpg', []])
 }
 

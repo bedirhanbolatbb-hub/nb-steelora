@@ -53,6 +53,14 @@ export const REHBER_VIDEOLARI: Readonly<Record<string, VideoKaydi>> = {
     youtube: '5G7MZ0SBJ9M',
     tarih: '2026-12-23T07:57:00+03:00',
   },
+  'kulak-piercing-cesitleri': {
+    baslik: 'Kulağın haritası: helix, tragus, conch nerede?',
+    metin:
+      'Kulağın haritası. Helix, tragus, conch nerede? On durak, on piercing yeri: lob, üst lob, snug, helix, ön helix, rook, daith, conch, tragus, antitragus. Lob kulak memesi, helix üst dış kenar, daith kanal üstündeki iç kıvrım, antitragus tragusun karşısı.',
+    saniye: 28,
+    youtube: 'ZCBxkDSY2AA',
+    tarih: '2026-12-25T16:15:00+03:00',
+  },
 }
 
 export type RehberVideosu = VideoKaydi & { dosya: string; kapak: string; youtubeAdresi: string }
