@@ -28,6 +28,15 @@ interface ProductImageGalleryProps {
 const kareAdi = (title: string, malzeme: string | null | undefined, i: number) =>
   i === 0 ? [title, malzeme].filter(Boolean).join(', ') : `${title}, ${i + 1}. fotoğraf`
 
+/**
+ * Yapay zekâ karesinin köşesinde gömülü yazı da var; 4:5 kırpımda yarısı görünüyordu
+ * (27 Ara 2026). Kare %7 büyür, gömülü yazı kadrajın dışında kalır; notu sayfa basar.
+ */
+const YZ_KARE = 'scale-[1.07]'
+
+/** Not ve sayaç kutusuz okunsun diye fotoğrafın altına inen hafif gölge. */
+const ALT_GOLGE = 'pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/45 to-transparent'
+
 function Rozet({ metin, className }: { metin: string; className: string }) {
   return (
     <span
@@ -301,7 +310,7 @@ export default function ProductImageGallery({ images, title, malzeme, morphAd, r
                 type="button"
                 onClick={ac}
                 aria-label="Fotoğrafı büyüt"
-                className="relative block aspect-[4/5] w-full shrink-0 snap-center bg-surface-muted focus-visible:-outline-offset-2"
+                className="relative block aspect-[4/5] w-full shrink-0 snap-center overflow-hidden bg-surface-muted focus-visible:-outline-offset-2"
               >
                 <ProductImage
                   src={img}
@@ -315,9 +324,10 @@ export default function ProductImageGallery({ images, title, malzeme, morphAd, r
                   enBoy={900}
                   bulanik
                   priority={i === 0}
-                  className="object-cover"
+                  className={cn('object-cover', yapayZekaMi(img) && YZ_KARE)}
                 />
-                {yapayZekaMi(img) && <YapayZekaNotu className="absolute bottom-3 left-3" />}
+                {hasImages && <span aria-hidden className={ALT_GOLGE} />}
+                {yapayZekaMi(img) && <YapayZekaNotu sade className="absolute bottom-3.5 left-4" />}
               </button>
             )
             // Faz 12: ilk kare karttan akarak gelir (paylaşılan geçiş).
@@ -335,7 +345,7 @@ export default function ProductImageGallery({ images, title, malzeme, morphAd, r
         {hasImages && images.length > 1 && (
           <span
             aria-hidden
-            className="pointer-events-none absolute bottom-3 right-3 rounded-full bg-ink/60 px-2.5 py-1 font-body text-[12px] font-medium leading-none text-white lining-nums tabular-nums"
+            className="pointer-events-none absolute bottom-4 right-4 font-body text-[12px] leading-none [text-shadow:0_0_3px_rgb(0_0_0/.6)] text-white lining-nums tabular-nums"
           >
             {activeIndex + 1} / {images.length}
           </span>
@@ -403,9 +413,17 @@ export default function ProductImageGallery({ images, title, malzeme, morphAd, r
             enBoy={1200}
             bulanik
             priority
-            className="object-cover transition-transform duration-700 group-hover:scale-[1.03]"
+            className={cn(
+              'object-cover transition-transform duration-700',
+              yapayZekaMi(currentImage) ? `${YZ_KARE} group-hover:scale-[1.1]` : 'group-hover:scale-[1.03]'
+            )}
           />
-          {yapayZekaMi(currentImage) && <YapayZekaNotu className="absolute bottom-3 left-3" />}
+          {yapayZekaMi(currentImage) && (
+            <>
+              <span aria-hidden className={ALT_GOLGE} />
+              <YapayZekaNotu sade className="absolute bottom-3.5 left-4" />
+            </>
+          )}
           {rozet && <Rozet metin={rozet} className="left-3 top-3" />}
         </button>
         </ViewTransition>

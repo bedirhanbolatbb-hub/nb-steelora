@@ -52,6 +52,16 @@ export const kartAdi = (ad: string | null | undefined, digerSecenek = 1): string
 export const adSatiri = (ad: string): string =>
   ad.replace(/ — /g, '\u00a0— ').replace(/ · (\S)$/, '\u00a0·\u00a0$1')
 
+/**
+ * Ürün sayfasının büyük başlığı renksiz okunur; renk hemen altındaki satırda yazar
+ * (27 Ara 2026, BB: "sade, elit"). "Balon Harf Kolye — Gümüş Rengi · A" →
+ * ad "Balon Harf Kolye · A", renk "Gümüş rengi". Metal rengi taşımayan ad olduğu gibi kalır.
+ */
+export function adVeRenk(ad: string): { ad: string; renk: string | null } {
+  const m = ad.match(/^(.+?) — (Altın|Gümüş) Rengi( · .+)?$/)
+  return m ? { ad: `${m[1]}${m[3] ?? ''}`, renk: `${m[2]} rengi` } : { ad, renk: null }
+}
+
 /** trim + Türkçe-duyarlı küçük harf + çoklu boşluğu tekle. */
 export function normalizeTitle(title: string | null | undefined): string {
   return (title ?? '')

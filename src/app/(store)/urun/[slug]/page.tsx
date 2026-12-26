@@ -22,7 +22,7 @@ import { kartOdemesiAcikMi } from '@/lib/tosla/client'
 import { saticiPuaniOku } from '@/lib/metin/saticiPuani'
 import { SaticiPuaniKarti } from '@/components/store/SaticiPuani'
 import { aciklamaBloklari, iddiaTemizle } from '@/lib/catalog/description'
-import { materialLabel, materialNote } from '@/lib/catalog/material'
+import { materialLabel, materialNote, materialShort } from '@/lib/catalog/material'
 import { bakimBolumu, urunKunyesi, yuzukOlcusu } from '@/lib/catalog/urunBilgisi'
 import { ONERI_KOLONLARI, satistaOlanlar, urunOnerileri } from '@/lib/catalog/oneriVerisi'
 import type { OneriUrunu } from '@/lib/catalog/oneri'
@@ -46,17 +46,18 @@ import AddToCartButton from '@/components/store/AddToCartButton'
 import StickyBuyBar, { BUY_BLOCK_ID } from '@/components/store/StickyBuyBar'
 import JsonLd from '@/components/seo/JsonLd'
 import KirintiYolu from '@/components/seo/KirintiYolu'
-import { adSatiri } from '@/lib/catalog/variants'
+import { adSatiri, adVeRenk } from '@/lib/catalog/variants'
 import { ORG_NAME, SITE_URL, plainText, productJsonLd, sayfaUstVerisi } from '@/lib/seo'
 import RelatedProducts from '@/components/store/RelatedProducts'
 import ReviewList from '@/components/store/ReviewList'
 import RecentlyViewedTracker from '@/components/store/RecentlyViewedTracker'
 import RecentlyViewed from '@/components/store/RecentlyViewed'
 import { YANIT_SAATLERI, whatsappUrl } from '@/lib/contact'
-import UrunFiyati, { TrendyolKarsiligi } from '@/components/store/UrunFiyati'
+import UrunFiyati, { TrendyolKarsiligi, UyelikTeklifi } from '@/components/store/UrunFiyati'
 import TahminiTeslim from '@/components/store/TahminiTeslim'
 import SatistaDegil from './SatistaDegil'
-import UstSatir from './UstSatir'
+import AltSatir from './AltSatir'
+import SaticiBilgisi from './SaticiBilgisi'
 
 // Aciliyet ve rozet mantığı lib/catalog/badge.ts'te: "Son 1 adet" yalnız gerçekten
 // son adette basılır; katalogda stok 1-5 arası ürün çoğunlukta olduğu için eşik
@@ -280,10 +281,8 @@ export default async function UrunDetayPage({
       : []),
     // Uzaktan satışta ürünü ve satıcısını tanıtan bilgiler ilanda yazar (22 Ara 2026).
     ['Marka', ORG_NAME],
-    ...(icerik.veri_sorumlusu_unvan?.trim()
-      ? ([['Satıcı', icerik.veri_sorumlusu_unvan.trim()]] as [string, string][])
-      : []),
   ]
+  const { ad: baslik, renk: baslikRengi } = adVeRenk(product.display_title)
 
   // Yapısal veri sayfada YAZANDAN üretilir: aynı giriş, aynı tablo. Puan yalnız
   // gerçek onaylı yorum varsa basılır.
@@ -365,7 +364,8 @@ export default async function UrunDetayPage({
             morphAd={String(product.id)}
             // Tek rozet: Son 1 adet > elle girilen badge > Yeni. Kartlarda olduğu
             // gibi fotoğrafın üstünde; fiyatla düğmenin arasında 36 px yer tutuyordu.
-            rozet={badge?.label ?? null}
+            // 27 Ara 2026: "Çok Satan" ve "Yeni" yalnız kartlarda; burada yalnız gerçek stok bilgisi.
+            rozet={badge?.tone === 'urgent' ? badge.label : null}
             video={video?.dosya ?? null}
           />
         </div>
@@ -374,21 +374,23 @@ export default async function UrunDetayPage({
             seçenek, düğme, üç kısa söz, ürünün bilgileri; mağaza bilgisi en sonda.
             Eskiden düğme ile ürün bilgisi arasında 700 px mağaza bilgisi vardı. */}
         <div>
-          <UstSatir urun={product} malzeme={material} />
-
           {/* Set adları 70–90 harf: telefonda bir kademe küçük, üç satırda düğme ekrandan çıkıyordu. */}
           <h1
-            className={`mt-1.5 font-heading font-medium text-ink leading-[1.16] sm:text-[34px] lg:text-[40px] lg:leading-[1.12] ${
-              product.display_title.length > 60 ? 'text-[22px]' : 'text-[26px]'
+            className={`mt-3 font-heading font-medium text-ink leading-[1.16] sm:mt-0 sm:text-[34px] lg:text-[40px] lg:leading-[1.12] ${
+              baslik.length > 60 ? 'text-[22px]' : 'text-[26px]'
             }`}
           >
-            {adSatiri(product.display_title)}
+            {adSatiri(baslik)}
+            {baslikRengi && <span className="sr-only"> ({baslikRengi})</span>}
           </h1>
 
-          {/* Müşterinin ilk sorduğu bilgi: renk, boy, "ayarlanabilir mi", "çivisi gümüş mü". */}
-          {kunye.satir && (
-            <p className="mt-1.5 font-body text-[14px] leading-[1.4] text-ink-soft lg:mt-3 lg:text-[15px]">{kunye.satir}</p>
-          )}
+          {/* Müşterinin ilk sorduğu bilgi: renk, malzeme, boy, "ayarlanabilir mi", "çivisi gümüş mü". */}
+          <AltSatir
+            urun={product}
+            renk={baslikRengi}
+            kunye={kunye.satir}
+            malzeme={materialShort(product.material_type, product.trendyol_category)}
+          />
 
           {/* Fiyat — tarayıcıda çizilir (14 Kas 2026): sayfa önbellekten geldiği için
               kampanyanın bitişi sepetle aynı kaynaktan (KampanyaSaglayici) izlenir. */}
@@ -408,6 +410,7 @@ export default async function UrunDetayPage({
                 : null
             }
             renkEsi={renkEsi}
+            renk={kunye.renk}
           />
           {set && !set.seti && <ParcaToplami parcalar={set.parcalar} setFiyati={listeFiyati} />}
 
@@ -438,6 +441,7 @@ export default async function UrunDetayPage({
                 kararın verildiği sayfada yoktu. */}
             <WishlistButton productId={product.id} gorunum="kutu" />
           </div>
+          {stock > 0 && <UyelikTeklifi slug={product.slug} listeFiyati={listeFiyati} />}
 
           {/* Üç kısa söz + ödeme (22 Ara 2026): beş satırlık 420 px'lik listenin
               yerine. Ayrıntılar aşağıda, "Kargo ve iade" ile "Sık sorulanlar"da.
@@ -472,7 +476,7 @@ export default async function UrunDetayPage({
             </li>
             <li className="flex items-start gap-2.5 text-[12px] text-muted">
               <ShieldCheck size={17} strokeWidth={1.5} className="shrink-0 text-accent-deep" aria-hidden />
-              <span>{odemeGuvenceKisa(kartAcik)}</span>
+              <span>{odemeGuvenceKisa(kartAcik)} · fiyatlara KDV dahildir</span>
             </li>
           </ul>
 
@@ -507,6 +511,11 @@ export default async function UrunDetayPage({
                           <dd className="min-w-0 text-ink">{deger}</dd>
                         </div>
                       ))}
+                      <SaticiBilgisi
+                        unvan={icerik.veri_sorumlusu_unvan}
+                        adres={icerik.veri_sorumlusu_adres}
+                        eposta={icerik.veri_sorumlusu_eposta}
+                      />
                     </dl>
                     {bloklar.icerik.length > 0 && (
                       <div>

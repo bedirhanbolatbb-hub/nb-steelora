@@ -4,7 +4,7 @@ import { useWishlist } from '@/hooks/useWishlist'
 
 /**
  * `kutu` görünümü (Faz 11A): ürün sayfasında kalp, Sepete Ekle'nin YANINDA
- * durur ve onunla aynı yüksekliktedir. Kartlardaki serbest ikon görünümü
+ * durur ve onunla aynı yüksekliktedir; çerçevesizdir (27 Ara 2026). Kartlardaki serbest ikon görünümü
  * (`ikon`) olduğu gibi kalır.
  */
 export default function WishlistButton({
@@ -32,7 +32,7 @@ export default function WishlistButton({
       }}
       className={
         kutu
-          ? 'shrink-0 flex items-center justify-center min-h-[52px] w-[52px] border border-line-strong rounded-[4px] transition-colors hover:border-ink'
+          ? 'shrink-0 flex items-center justify-center min-h-[52px] w-11 -mr-2 rounded-[4px] transition-colors sm:w-[52px]'
           : 'p-2 transition-transform hover:scale-110'
       }
       title={inWishlist ? 'Favorilerden çıkar' : 'Favorilere ekle'}

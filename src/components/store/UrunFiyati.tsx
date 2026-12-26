@@ -6,6 +6,7 @@ import { formatPrice } from '@/lib/utils'
 import { kampanyaEtiketi } from '@/lib/campaignLabel'
 import { urunKampanyasi, uyeFiyati, uyelikKaydi, vitrinFiyati } from '@/lib/campaigns/vitrinFiyat'
 import type { RenkEsi } from '@/lib/catalog/oneriVerisi'
+import type { RenkGrubu } from '@/lib/catalog/renk'
 import { IMAGE_QUALITY, gorselBoyutu, isRemoteMedia } from '@/lib/images'
 import { kisaTarihAraligi, tarihAraligi } from '@/lib/campaigns/kampanyaVitrini'
 import { useOturumVar } from '@/hooks/useOturumVar'
@@ -24,12 +25,16 @@ import { useVitrinIndirimi } from './KampanyaContext'
  * 22 Ara 2026: üyelik teklifi düz yazıydı ("Üyelere ilk siparişte %25") — ne
  * tutarı ne bağlantısı vardı. Artık tutarı ve tarih aralığını yazan TEK satırlık
  * bağlantı; ikinci satıra taşarsa "Sepete ekle" telefonda ilk ekrandan çıkıyor.
+ *
+ * 27 Ara 2026 (BB: "sade, elit"): fiyat satırında yalnız fiyat ve renk noktaları kalır.
+ * Üyelik teklifi düğmenin ALTINA indi (UyelikTeklifi), "KDV dahil" ödeme satırına geçti.
  */
 export default function UrunFiyati({
   urun,
   listeFiyati,
   ustCiziliFiyat,
   renkEsi,
+  renk,
 }: {
   urun: { id: string; slug: string } & Parameters<typeof urunKampanyasi>[1]
   listeFiyati: number
@@ -37,27 +42,23 @@ export default function UrunFiyati({
   ustCiziliFiyat: number | null
   /** Aynı modelin öteki rengi; fiyat satırının sağında, ek yükseklik almaz. */
   renkEsi: RenkEsi | null
+  /** Bu ürünün rengi; renk noktalarında seçili olan. */
+  renk: RenkGrubu | null
 }) {
   const vitrinIndirimi = useVitrinIndirimi()
-  const oturum = useOturumVar()
-  // Ürünün kapsamına girdiği kampanya ile üyelik teklifi ayrı satırlardır, tarihleri de ayrı.
   const kampanya = urunKampanyasi(vitrinIndirimi, urun, listeFiyati)
-  const uyelik = uyelikKaydi(vitrinIndirimi)
   const fiyat = vitrinFiyati(listeFiyati, kampanya)
-  const uyeTutari = uyeFiyati(listeFiyati, uyelik)
-  const tarihi = (k: typeof kampanya) => kisaTarihAraligi(k?.baslangic ?? null, k?.bitis ?? null)
-  const tarih = tarihi(kampanya)
-  const uyelikTarihi = tarihi(uyelik)
+  const tarih = kisaTarihAraligi(kampanya?.baslangic ?? null, kampanya?.bitis ?? null)
 
   return (
     // 24 Kas 2026 tasarım denetimi: fiyat MÜREKKEP renginde (altın yazı beyaz
     // zeminde zayıf okunuyordu; altın yalnız indirim rozetinde kalır). Alt
     // satır "sepette … kazanıyorsunuz" diyordu — indirim sepette ayrıca
     // düşecekmiş gibi okunuyordu; oysa yazan fiyata zaten yansımış durumda.
-    <div className="mt-3 lg:mt-6 lg:border-t lg:border-line lg:pt-6">
+    <div className="mt-5 lg:mt-6 lg:border-t lg:border-line lg:pt-6">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 sm:justify-start sm:gap-10">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <p className="price text-[28px] leading-none text-ink">{formatPrice(fiyat.gosterilen)}</p>
+          <p className="price text-[24px] leading-none text-ink lg:text-[28px]">{formatPrice(fiyat.gosterilen)}</p>
           {fiyat.indirimliMi ? (
             <>
               <EskiFiyat tutar={listeFiyati} className="price text-[16px] font-normal text-muted" />
@@ -70,44 +71,12 @@ export default function UrunFiyati({
               <EskiFiyat tutar={ustCiziliFiyat} className="price text-[16px] font-normal text-muted" />
             )
           )}
-          <span className="font-body text-[12px] text-muted">KDV dahil</span>
         </div>
 
         {/* 22 Ara 2026: adı "— Gold / — Silver" diye ayrılan modeller birbirine
             hiç bağlanmıyordu; altın rengi sayfada gümüş renginin olduğu
             bilinmiyordu. Seçenekler gibi geçmişe eklenmez, sayfa başa atmaz. */}
-        {renkEsi && (
-          <Link
-            prefetch={false}
-            replace
-            scroll={false}
-            href={`/urun/${renkEsi.slug}`}
-            className="group -my-2 flex shrink-0 items-center gap-2.5 font-body text-[12px] leading-[1.4]"
-          >
-            {renkEsi.gorsel && (
-              <span className="relative h-11 w-9 overflow-hidden rounded-[3px] bg-surface-muted">
-                <Image
-                  src={gorselBoyutu(renkEsi.gorsel, 128)}
-                  unoptimized={isRemoteMedia(renkEsi.gorsel)}
-                  alt={renkEsi.ad}
-                  fill
-                  className="object-cover"
-                  sizes="36px"
-                  quality={IMAGE_QUALITY}
-                />
-              </span>
-            )}
-            <span>
-              <span className="block text-muted">Diğer rengi</span>
-              <span className="block font-medium text-ink transition-colors group-hover:text-accent-deep">
-                {renkEsi.renk}
-                {renkEsi.listeFiyati !== listeFiyati &&
-                  ` · ${formatPrice(vitrinFiyati(renkEsi.listeFiyati, vitrinIndirimi).gosterilen)}`}{' '}
-                <span aria-hidden>›</span>
-              </span>
-            </span>
-          </Link>
-        )}
+        {renkEsi && <RenkNoktalari es={renkEsi} renk={renk} fiyat={vitrinFiyati(renkEsi.listeFiyati, vitrinIndirimi).gosterilen} />}
       </div>
 
       {fiyat.indirimliMi && (
@@ -125,26 +94,79 @@ export default function UrunFiyati({
           {tarih && ` · ${tarih}`}
         </p>
       )}
-
-      {uyeTutari != null &&
-        (oturum ? (
-          <p className="mt-2 font-body text-[13px] text-accent-deep">
-            {/* Üyenin ilk siparişini verip vermediği burada bilinmez: kural yazılır, söz verilmez. */}
-            {uyelik!.uyeTeklifi!.ilkSiparis ? 'Üyelerin ilk siparişinde' : 'Üyelere'} %{uyelik!.uyeTeklifi!.oran} indirim
-            sepette uygulanır.
-          </p>
-        ) : (
-          <Link
-            prefetch={false}
-            href={`/kayit?donus=/urun/${urun.slug}`}
-            className="-mb-2.5 -mt-0.5 block py-2.5 font-body text-[13px] leading-[1.4] tracking-[-0.005em] text-accent-deep transition-colors hover:text-ink"
-          >
-            {uyelik!.uyeTeklifi!.ilkSiparis ? 'Üyelere ilk siparişte' : 'Üyelere'}{' '}
-            <span className="font-semibold text-ink">{formatPrice(uyeTutari)}</span>
-            {uyelikTarihi && ` · ${uyelikTarihi}`} <span aria-hidden>›</span>
-          </Link>
-        ))}
     </div>
+  )
+}
+
+const NOKTA: Record<string, string> = {
+  altın: 'linear-gradient(135deg,#e9cf8f,#b8923f)',
+  gümüş: 'linear-gradient(135deg,#eceded,#a3a6a8)',
+}
+
+/** Seçili renk ile öteki rengin bağlantısı. Metal olmayan renkte küçük yuvarlak fotoğraf basılır. */
+function RenkNoktalari({ es, renk, fiyat }: { es: RenkEsi; renk: RenkGrubu | null; fiyat: number }) {
+  const secili = renk === 'altin' ? NOKTA['altın'] : renk === 'gumus' ? NOKTA['gümüş'] : null
+  const zemin = NOKTA[es.renk]
+  return (
+    <div className="-my-3 -mr-[11px] flex shrink-0 items-center">
+      {secili && (
+        <span aria-hidden className="mr-1 h-[22px] w-[22px] rounded-full ring-1 ring-ink ring-offset-[3px] ring-offset-bg" style={{ background: secili }} />
+      )}
+      <Link
+        prefetch={false}
+        replace
+        scroll={false}
+        href={`/urun/${es.slug}`}
+        aria-label={`Diğer rengi: ${es.renk}, ${formatPrice(fiyat)}`}
+        title={`Diğer rengi: ${es.renk}`}
+        className="flex h-11 w-11 items-center justify-center"
+      >
+        <span
+          className="relative h-[22px] w-[22px] overflow-hidden rounded-full ring-1 ring-line-strong ring-offset-1 ring-offset-bg"
+          style={zemin ? { background: zemin } : undefined}
+        >
+          {!zemin && es.gorsel && (
+            <Image
+              src={gorselBoyutu(es.gorsel, 128)}
+              unoptimized={isRemoteMedia(es.gorsel)}
+              alt=""
+              fill
+              className="object-cover"
+              sizes="22px"
+              quality={IMAGE_QUALITY}
+            />
+          )}
+        </span>
+      </Link>
+    </div>
+  )
+}
+
+/**
+ * Üyelik fiyatı — düğmenin altında tek sakin satır (27 Ara 2026). Fiyatın hemen
+ * altındayken asıl fiyatla yarışıyordu. Tarih aralığı kalır: indirimin süresi yazılır.
+ */
+export function UyelikTeklifi({ slug, listeFiyati }: { slug: string; listeFiyati: number }) {
+  const uyelik = uyelikKaydi(useVitrinIndirimi())
+  const oturum = useOturumVar()
+  const tutar = uyeFiyati(listeFiyati, uyelik)
+  if (tutar == null) return null
+  const teklif = uyelik!.uyeTeklifi!
+  const tarih = kisaTarihAraligi(uyelik!.baslangic ?? null, uyelik!.bitis ?? null)
+  const sinif = 'block py-2.5 text-center font-body text-[13px] leading-[1.4] text-ink-soft'
+
+  // Üyenin ilk siparişini verip vermediği burada bilinmez: kural yazılır, söz verilmez.
+  if (oturum)
+    return (
+      <p className={sinif}>
+        {teklif.ilkSiparis ? 'Üyelerin ilk siparişinde' : 'Üyelere'} %{teklif.oran} indirim sepette uygulanır.
+      </p>
+    )
+  return (
+    <Link prefetch={false} href={`/kayit?donus=/urun/${slug}`} className={`${sinif} transition-colors hover:text-ink`}>
+      {teklif.ilkSiparis ? 'Üyelere ilk siparişte' : 'Üyelere'} {formatPrice(tutar)}
+      {tarih && ` · ${tarih}`}
+    </Link>
   )
 }
 
