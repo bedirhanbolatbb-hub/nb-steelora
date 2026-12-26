@@ -4,6 +4,7 @@ import { faturaIsi } from '@/lib/fatura/is'
 import { ozetiGonder } from '@/lib/fatura/ozet'
 import { pdfOnizlemesi } from '@/lib/fatura/yukleme'
 import { yuklemeAcikMi, yuklemeyiAyarla } from '@/lib/fatura/anahtar'
+import { gibAcikMi, gibAyarla } from '@/lib/fatura/gibAnahtari'
 import { trendyolDosyasiniOku } from '@/lib/fatura/dosyaDogrula'
 import { siparisPaketleri } from '@/lib/fatura/trendyolSiparis'
 import { kartSupurgesiniBaslat } from '@/lib/odeme/kartSupurgesi'
@@ -23,6 +24,8 @@ import { gonderileriYokla } from '@/lib/shipping/yoklama'
  *  POST panel oturumu: şimdi kes (anahtar kapalı olsa da; bilerek tetiklenir).
  *       ?yukle=evet  : imzalıları da yükle (anahtara bakmadan).
  *       ?yukleme=ac | kapat: sabah turunun yükleme anahtarı.
+ *       ?gib=ac | kapat: sitenin GİB'e girme izni (lib/fatura/gibAnahtari.ts). Kapalıyken
+ *                     tur GİB'e hiç gitmez; faturasız siparişleri listeler ve özeti yollar.
  *
  * Panel karşılığı: buton yok; sonuç maille gelir, önizleme bu uçtan okunur.
  */
@@ -42,6 +45,8 @@ export async function GET(request: Request) {
     const sonuc = await faturaIsi('kes', { yukle: await yuklemeAcikMi() })
     const mail = await ozetiGonder(sonuc).catch((e: Error) => `hata: ${e.message}`)
     return NextResponse.json({
+      gib: sonuc.gib,
+      kesilecek: sonuc.kesilecek.length,
       kesildi: sonuc.kesildi.length,
       yukleme: sonuc.yukleme,
       yuklendi: sonuc.yuklendi.length,
@@ -110,6 +115,12 @@ export async function POST(request: Request) {
   if (anahtar === 'ac' || anahtar === 'kapat') {
     await yuklemeyiAyarla(anahtar === 'ac')
     return NextResponse.json({ otomatikYukleme: (await yuklemeAcikMi()) ? 'açık' : 'kapalı' })
+  }
+
+  const gib = parametre.get('gib')
+  if (gib === 'ac' || gib === 'kapat') {
+    await gibAyarla(gib === 'ac')
+    return NextResponse.json({ gib: (await gibAcikMi()) ? 'açık' : 'kapalı' })
   }
 
   const sonuc = await faturaIsi('kes', { yukle: parametre.get('yukle') === 'evet' })

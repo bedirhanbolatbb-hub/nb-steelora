@@ -20,6 +20,7 @@ type Durum = {
   hatalar: string[]
   durduruldu: boolean
   otomatikYukleme?: string
+  gib?: string
   zaman?: string
 }
 
@@ -34,6 +35,8 @@ export default function FaturaClient() {
   const [okunuyor, setOkunuyor] = useState(false)
   const [calisan, setCalisan] = useState<null | 'kes' | 'yukle'>(null)
   const [sonuc, setSonuc] = useState<Sonuc | null>(null)
+  const [gibCalisan, setGibCalisan] = useState(false)
+  const [acSor, setAcSor] = useState(false)
 
   const oku = useCallback(async () => {
     setOkunuyor(true)
@@ -50,6 +53,7 @@ export default function FaturaClient() {
         hatalar: j.hatalar ?? [],
         durduruldu: !!j.durduruldu,
         otomatikYukleme: j.otomatikYukleme,
+        gib: j.gib,
         zaman: j.zaman,
       })
     } catch (e) {
@@ -61,6 +65,22 @@ export default function FaturaClient() {
   useEffect(() => {
     oku()
   }, [oku])
+
+  const gibAyarla = async (is: 'ac' | 'kapat') => {
+    if (gibCalisan) return
+    setGibCalisan(true)
+    try {
+      const r = await fetch(`/api/fatura?gib=${is}`, { method: 'POST' })
+      if (!r.ok) throw new Error(r.status === 401 ? 'Panel oturumu kapanmış; yeniden giriş yapın.' : 'Ayar kaydedilemedi.')
+      const j = await r.json()
+      toast(j.gib === 'açık' ? 'Site yeniden GİB’e girecek.' : 'Site artık GİB’e girmiyor.', 'success')
+      setAcSor(false)
+      await oku()
+    } catch (e) {
+      toast((e as Error).message, 'danger')
+    }
+    setGibCalisan(false)
+  }
 
   const calistir = async (is: 'kes' | 'yukle') => {
     if (calisan) return // çift dokunma koruması
@@ -105,15 +125,51 @@ export default function FaturaClient() {
   // Trendyol ya da GİB yanıt vermediyse "0" yanıltır: faturası kesilmemiş sipariş
   // yokmuş gibi görünür. Hata varken 0 yerine "?" basılır.
   const okunamadi = !durum || durum.hatalar.length > 0
+  const gibKapali = durum?.gib === 'kapalı'
   const sayi = (n: number | undefined) => (okunuyor && !durum ? '…' : okunamadi && !n ? '?' : String(n ?? 0))
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      <PSayfaNotu>
+      <PCard>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0 flex-1 space-y-1">
+            <p className="text-[13px] font-medium text-[var(--p-ink)]">
+              Sitenin GİB’e girişi: {durum ? (gibKapali ? 'kapalı' : 'açık') : '…'}
+            </p>
+            <p className="text-[12px] text-[var(--p-muted)]">
+              {gibKapali
+                ? 'Site GİB’e girmez, taslak açmaz, fatura yüklemez. Faturaları GİB’de siz hazırlayıp imzalar, Trendyol’a siz yüklersiniz. Faturasız siparişler burada görünür, yenisi olunca e-posta gelir.'
+                : 'Site her gün GİB’e kayıtlı bilgilerle kendisi girer ve taslakları hazırlar.'}
+            </p>
+          </div>
+          {durum && !gibKapali && (
+            <PButton variant="ghost" onClick={() => gibAyarla('kapat')} disabled={gibCalisan}>
+              Girişi kapat
+            </PButton>
+          )}
+          {gibKapali && !acSor && (
+            <PButton variant="ghost" onClick={() => setAcSor(true)} disabled={gibCalisan}>
+              Girişi aç
+            </PButton>
+          )}
+          {gibKapali && acSor && (
+            <div className="flex flex-wrap gap-2">
+              <PButton onClick={() => gibAyarla('ac')} disabled={gibCalisan}>
+                Evet, site GİB’e girsin
+              </PButton>
+              <PButton variant="ghost" onClick={() => setAcSor(false)} disabled={gibCalisan}>
+                Vazgeç
+              </PButton>
+            </div>
+          )}
+        </div>
+      </PCard>
+
+      {!gibKapali && <PSayfaNotu>
         Trendyol ve nbsteelora.com siparişlerinin faturaları her gün 07.10 ve 18.10’da kendiliğinden kesilir; imzadan sonra Trendyol
         siparişininki Trendyol’a yüklenir, site siparişininki müşterinin e-postasına PDF olarak gider. Beklemek istemediğinizde üç adım:
         kes, GİB’de imzala, yükle ve gönder. Bu sayfayı telefonunuzun ana ekranına ya da Dock’a ekleyebilirsiniz.
-      </PSayfaNotu>
+      </PSayfaNotu>}
 
       <div className="grid gap-3 sm:grid-cols-3">
         <PCard>
@@ -123,8 +179,8 @@ export default function FaturaClient() {
               KES
             </div>
             <p className="text-[28px] font-semibold leading-none text-[var(--p-ink)]">{sayi(durum?.kesilecek)}</p>
-            <p className="text-[12px] text-[var(--p-muted)]">faturası kesilmemiş sipariş</p>
-            <PButton className="mt-auto min-h-[52px] text-[15px]" onClick={() => calistir('kes')} disabled={!!calisan}>
+            <p className="text-[12px] text-[var(--p-muted)]">{gibKapali ? 'faturası henüz yüklenmemiş sipariş' : 'faturası kesilmemiş sipariş'}</p>
+            <PButton className="mt-auto min-h-[52px] text-[15px]" onClick={() => calistir('kes')} disabled={!!calisan || !durum || gibKapali}>
               <FileText size={16} />
               {calisan === 'kes' ? 'Kesiliyor… (~30 sn)' : 'Faturaları kes'}
             </PButton>
@@ -137,7 +193,7 @@ export default function FaturaClient() {
               <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--p-ink)] text-[12px] text-white">2</span>
               İMZALA
             </div>
-            <p className="text-[28px] font-semibold leading-none text-[var(--p-ink)]">{sayi(durum?.imzaBekleyen)}</p>
+            <p className="text-[28px] font-semibold leading-none text-[var(--p-ink)]">{gibKapali ? '–' : sayi(durum?.imzaBekleyen)}</p>
             <p className="text-[12px] text-[var(--p-muted)]">imza bekleyen taslak (GİB’de, tek SMS)</p>
             <a
               href={GIB}
@@ -157,9 +213,9 @@ export default function FaturaClient() {
               <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--p-ink)] text-[12px] text-white">3</span>
               YÜKLE
             </div>
-            <p className="text-[28px] font-semibold leading-none text-[var(--p-ink)]">{sayi(durum?.yuklenecek)}</p>
+            <p className="text-[28px] font-semibold leading-none text-[var(--p-ink)]">{gibKapali ? '–' : sayi(durum?.yuklenecek)}</p>
             <p className="text-[12px] text-[var(--p-muted)]">imzalı, gitmeye hazır (Trendyol’a; site siparişi müşterinin e-postasına)</p>
-            <PButton className="mt-auto min-h-[52px] text-[15px]" onClick={() => calistir('yukle')} disabled={!!calisan}>
+            <PButton className="mt-auto min-h-[52px] text-[15px]" onClick={() => calistir('yukle')} disabled={!!calisan || !durum || gibKapali}>
               <Upload size={16} />
               {calisan === 'yukle' ? 'Yükleniyor… (~40 sn)' : 'Yükle ve gönder'}
             </PButton>

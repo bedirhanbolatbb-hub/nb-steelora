@@ -137,7 +137,7 @@ export default function EkFaturalar() {
           <p className="text-[12px] text-[var(--p-muted)]">
             Trendyol’da kabul ettiğiniz ve sitede ödemesi iade edilen siparişler, 8 Aralık 2026’dan itibaren. Siparişin tamamı iade edildiyse
             asıl faturaya GİB’de iptal talebi açılır; bir kısmı iade edildiyse o kalemler için e-Arşiv İADE faturası taslağı açılır (imza
-            sizde). Her sabah kendiliğinden çalışır. Önce bakmak isterseniz “Göster”.
+            sizde). Sitenin GİB girişi açıkken her sabah kendiliğinden çalışır. Önce bakmak isterseniz “Göster”.
           </p>
           <div className="flex flex-wrap gap-2">
             <PButton variant="ghost" onClick={() => iadeCalistir('bak')} disabled={!!iadeCalisan}>

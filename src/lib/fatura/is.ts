@@ -37,6 +37,7 @@ import type { GibKaydi } from './eslesme'
 import { taslakHazirla, type FaturaTuru, type TrendyolPaket } from './taslak'
 import { DONEN, KESILECEK, paketDurumu, sonPaketler } from './trendyolSiparis'
 import { imzalilariYukle, type YuklemeSonucu } from './yukleme'
+import { gibAcikMi } from './gibAnahtari'
 import { eArsivKaydi, siteKesilebilir, sitePaketi, siteSiparisleri, type SiteSiparisi } from './siteSiparis'
 import { siteFaturalariniGonder, type SiteTeslimSonucu } from './siteTeslim'
 
@@ -50,9 +51,10 @@ export interface FaturaIsiSonucu {
   kip: 'onizleme' | 'kes'
   zaman: string
   paket: number
-  gib: 'bağlandı' | 'bilgi yok' | 'hata'
+  /** 'kapalı': giriş izni yok (gibAnahtari.ts); yalnız faturasız siparişler listelenir. */
+  gib: 'bağlandı' | 'bilgi yok' | 'hata' | 'kapalı'
   mevcut: number
-  kesilecek: { siparis: string; tur: FaturaTuru; tutar: number; urunler: string[] }[]
+  kesilecek: { siparis: string; tur: FaturaTuru; tutar: number; urunler: string[]; tarih: string }[]
   kesildi: { siparis: string; tur: FaturaTuru; tutar: number; belge: string | null }[]
   yukleme: 'kapalı' | 'önizleme' | 'açık'
   imzaBekleyen: number
@@ -134,10 +136,14 @@ export async function faturaIsi(
 
   const kullanici = process.env.GIB_KULLANICI?.trim()
   const sifre = process.env.GIB_SIFRE?.trim()
-  if (kip === 'kes' && !(kullanici && sifre)) {
+  const gibAcik = await gibAcikMi()
+  if (!gibAcik) s.gib = 'kapalı'
+  if (kip === 'kes' && gibAcik && !(kullanici && sifre)) {
     s.hatalar.push('GİB giriş bilgisi tanımlı değil (GIB_KULLANICI, GIB_SIFRE)')
     return s
   }
+
+  const siparisGunu = (ms: number | undefined) => (ms ? istanbulSimdi(new Date(ms)).tarih : '')
 
   let oturum: GibOturum | null = null
   let kilit: string | null = null
@@ -167,7 +173,7 @@ export async function faturaIsi(
     }
 
     let gibKayitlari = { harita: new Map<string, GibKaydi[]>(), ettnler: new Set<string>() }
-    if (kullanici && sifre) {
+    if (gibAcik && kullanici && sifre) {
       try {
         oturum = await gibGiris(kullanici, sifre)
       } catch (e) {
@@ -194,7 +200,7 @@ export async function faturaIsi(
         s.elle.push({ siparis: no, neden: t.neden })
         continue
       }
-      s.kesilecek.push({ siparis: no, tur: t.tur, tutar: t.toplam, urunler: t.urunler })
+      s.kesilecek.push({ siparis: no, tur: t.tur, tutar: t.toplam, urunler: t.urunler, tarih: siparisGunu(p.orderDate) })
       isler.push({ no, tur: t.tur, toplam: t.toplam, jp: t.jp })
     }
     // nbsteelora.com siparişleri (1 Ara 2026'dan): aynı taslak biçimi, notta "SİPARİŞ NO:NBS-…".
@@ -229,7 +235,7 @@ export async function faturaIsi(
         s.elle.push({ siparis: no, neden: t.neden })
         continue
       }
-      s.kesilecek.push({ siparis: no, tur: t.tur, tutar: t.toplam, urunler: t.urunler })
+      s.kesilecek.push({ siparis: no, tur: t.tur, tutar: t.toplam, urunler: t.urunler, tarih: siparisGunu(sp.paket.orderDate) })
       isler.push({ no, tur: t.tur, toplam: t.toplam, jp: t.jp })
     }
 

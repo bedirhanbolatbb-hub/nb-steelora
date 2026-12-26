@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { adminIstegiMi, cronIstegiMi } from '@/lib/admin/requireAdmin'
+import { gibAcikMi } from '@/lib/fatura/gibAnahtari'
 import { iadeIsi } from '@/lib/fatura/iadeIsi'
 
 /**
@@ -21,6 +22,7 @@ const yanit = (govde: unknown, durum = 200) =>
 export async function GET(request: Request) {
   if (cronIstegiMi(request)) {
     if (process.env.FATURA_OTOMATIK?.trim() !== 'evet') return yanit({ kapali: true })
+    if (!(await gibAcikMi())) return yanit({ gib: 'kapalı' })
     const s = await iadeIsi('kes')
     return yanit({ aday: s.aday, iptal: s.iptalEdildi.length, kesildi: s.kesildi.length, elle: s.elle.length, hata: s.hatalar.length })
   }

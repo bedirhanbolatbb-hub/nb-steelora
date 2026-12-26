@@ -84,6 +84,18 @@ Vercel → nb-steelora → Settings → Environment Variables (Production):
 erişen herkes bu bilgiyle fatura kesebilir; Vercel hesabının iki adımlı
 doğrulaması açık olmalı.
 
+## GİB girişi anahtarı (27 Ara 2026)
+
+BB'nin kararı: e-Arşiv Portal'a girişi kendisi yapıyor; "aç" diyene kadar site
+girmez. Tek kapı `gibGiris()` (gib.ts → `gibAnahtari.ts`): `alert_state`
+satırı `gib_giris` = `acik` değilse giriş denenmez (satır yoksa da kapalı).
+
+- Kapalıyken 07.10 ve 18.10 turu GİB'e gitmez; Trendyol'da ve sitede faturası
+  görünmeyen siparişleri okur, liste değişince "Faturası kesilecek sipariş"
+  özetini yollar. 07.25 (iade) ve 07.35 (Trendyol talepleri) hemen biter.
+- Açma/kapama: panel → Fatura, ya da `POST /api/fatura?gib=ac|kapat`. Yayın
+  gerekmez. Kayıtlı giriş bilgisi silinmez; kaldırma kararı BB'nin.
+
 ## Deneme
 
 - Önizleme: panel oturumu açıkken `GET /api/fatura`. Neyin kesileceğini JSON

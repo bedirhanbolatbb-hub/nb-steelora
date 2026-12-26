@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { adminIstegiMi, cronIstegiMi } from '@/lib/admin/requireAdmin'
+import { gibAcikMi } from '@/lib/fatura/gibAnahtari'
 import { trendyolaFatura } from '@/lib/fatura/trendyolaFaturaIsi'
 import { trendyolaGonder } from '@/lib/fatura/trendyolaGonder'
 import { talepDenetimi, talepKaydet, talepKalemi, talepleriOku, talepSil } from '@/lib/fatura/trendyolTalepleri'
@@ -70,6 +71,7 @@ async function otomatikTur() {
 export async function GET(request: Request) {
   if (cronIstegiMi(request)) {
     if (process.env.FATURA_OTOMATIK?.trim() !== 'evet') return yanit({ kapali: true })
+    if (!(await gibAcikMi())) return yanit({ gib: 'kapalı' })
     return yanit({ tur: await otomatikTur() })
   }
   if (!(await adminIstegiMi(request))) return yanit({ error: 'Yetkisiz' }, 401)
