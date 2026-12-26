@@ -1,6 +1,9 @@
 import Link from 'next/link'
 import { urunUstSayfalari } from '@/lib/catalog/categories'
 
+/** Uzun ölçü cümlesi ("ölçü yaklaşık 3,7 cm boyunda, 2 cm eninde") satırı doldurur; "Ürün bilgileri"nde yazar. */
+const PARCA_AZAMI = 26
+
 const kucukBaslat = (m: string) => m.charAt(0).toLocaleLowerCase('tr-TR') + m.slice(1)
 
 /**
@@ -22,7 +25,10 @@ export default function AltSatir({
   malzeme: string | null
 }) {
   const yol = urunUstSayfalari(urun).malzeme?.path
-  const parcalar = [renk, kunye].filter((x): x is string => !!x)
+  const kunyeParcalari = kunye.split(' · ').filter((x, i) => x && (i === 0 || x.length <= PARCA_AZAMI))
+  // Künye rengi zaten yazıyorsa ("Altın rengi, zirkon taş detaylı") başlıktan gelen yinelenmez.
+  const renkVar = !!renk && kunyeParcalari[0]?.toLocaleLowerCase('tr-TR').startsWith(renk.toLocaleLowerCase('tr-TR'))
+  const parcalar = renk && !renkVar ? [renk, ...kunyeParcalari] : kunyeParcalari
   if (!parcalar.length && !malzeme) return null
   const yazi = parcalar.map((x, i) => (i ? kucukBaslat(x) : x)).join(' · ')
   const malzemeYazisi = malzeme && (yazi ? kucukBaslat(malzeme) : malzeme)

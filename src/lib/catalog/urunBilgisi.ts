@@ -143,7 +143,12 @@ export function urunKunyesi(bloklar: AciklamaBloklari, urun: KunyeUrunu): UrunKu
   // "yaklaşık 16-17 cm, uzatma zinciri ile ayarlanır." — değer cümle değil: sondaki
   // nokta, metni noktayla birleştiren yerlerde ".." oluyordu (24 Ara 2026).
   const boy = (boyAdi ? al(boyAdi) : setMi ? null : urunOlcusu(urun))?.replace(/\s*\.\s*$/, '') || null
-  if (boy) {
+  // Kolyede 20 cm'den kısa ölçü zincirin değil UCUN boyudur ("Zincir uzunluğu 2,8 cm"
+  // yazıyordu: NBK201, NBK151; 27 Ara 2026). Ucun satırı zaten varsa yinelenmez.
+  const ucBoyu = kolye && !!boy && /cm/i.test(boy) && parseFloat(boy.replace(/^\D+/, '').replace(',', '.')) < 20
+  if (boy && ucBoyu) {
+    if (![...yazili.keys()].some((k) => /kolye ucu/i.test(k))) tablo.push(['Kolye ucu', buyukBaslat(boy)])
+  } else if (boy) {
     const ad = boyAdi ?? (kolye ? 'Zincir uzunluğu' : 'Ölçü')
     tablo.push([ad, buyukBaslat(boy)])
     // Kolye dışında yalnız adda geçen ölçü ("… İnce Zincir Bileklik 1 mm") neyin
