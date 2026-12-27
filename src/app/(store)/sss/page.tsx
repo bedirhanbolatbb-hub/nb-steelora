@@ -3,6 +3,7 @@ import Link from 'next/link'
 import LegalPageLayout from '@/components/store/LegalPageLayout'
 import JsonLd from '@/components/seo/JsonLd'
 import { sssTamami } from '@/lib/legal/sss'
+import { RENK_GARANTISI_ANAHTARI, renkGarantisiKodlari } from '@/lib/legal/renkGarantisi'
 import { saticiPuaniOku } from '@/lib/metin/saticiPuani'
 import { getSiteContent } from '@/lib/supabase/content'
 import { kartOdemesiAcikMi } from '@/lib/tosla/client'
@@ -26,7 +27,12 @@ export const metadata: Metadata = sayfaUstVerisi({
  */
 export default async function SssPage() {
   // Ödeme cevabı kart (Tosla) açık mı sorusuna göre seçilir (12 Kas 2026).
-  const SSS_TAMAMI = sssTamami(kartOdemesiAcikMi(), saticiPuaniOku(await getSiteContent()))
+  const icerik = await getSiteContent()
+  const SSS_TAMAMI = sssTamami(
+    kartOdemesiAcikMi(),
+    saticiPuaniOku(icerik),
+    renkGarantisiKodlari(icerik[RENK_GARANTISI_ANAHTARI]).size > 0
+  )
   return (
     <>
       <JsonLd

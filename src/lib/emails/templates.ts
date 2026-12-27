@@ -1,6 +1,7 @@
 import { formatPrice } from '@/lib/utils'
 import { htmlKacir } from '@/lib/guvenlik/girdi'
 import { HAZIRLIK_LABEL, TASIMA_LABEL, tahminiTeslim, tahminiTeslimEtiketi } from '@/lib/shipping'
+import { RENK_GARANTISI_AY, renkGarantisiMaddeleri } from '@/lib/legal/renkGarantisi'
 import {
   AZAMI_TESLIM_GUN,
   BANKA_YANSIMA_LABEL,
@@ -12,7 +13,7 @@ import {
 import { ORG_EMAIL } from '@/lib/seo'
 import { IADE_TASIYICI_LISTESI, subeIfadesi } from '@/lib/shipping/firmalar'
 import { DURUM_ETIKETLERI, type KargoDurumu } from '@/lib/shipping/providers/types'
-import { havaleMi, kalemKimligi, odemeZamani, type SiparisSatiri } from '@/lib/orders/siparisTipi'
+import { havaleMi, kalemKimligi, odemeZamani, siparisKalemleri, type SiparisSatiri } from '@/lib/orders/siparisTipi'
 import { sonOdemeGunu, tarihYaz } from '@/lib/orders/havaleTakibi'
 import {
   BOS_EK,
@@ -133,6 +134,7 @@ export function orderConfirmationEmail(order: SiparisSatiri, ek: SiparisEki = BO
       ${dugme('Siparişimi takip et', takipAdresi(order.order_number))}
       ${siparisBlogu(order, ek)}
       ${adresBlogu(order)}
+      ${garantiBlogu(order, ek)}
       ${onBilgilendirmeOzeti(order)}`,
       {
         onMetin: `${urunSayisi(order)} ürün, ${formatPrice(order.total)}.${tahmin ? ` Tahmini teslim: ${tahmin}.` : ''}`,
@@ -140,6 +142,27 @@ export function orderConfirmationEmail(order: SiparisSatiri, ek: SiparisEki = BO
       }
     ),
   }
+}
+
+/**
+ * Kararmaya karşı garanti metni (27 Ara 2026). İhtiyari garanti tüketiciye yazılı
+ * ya da kalıcı veri saklayıcısıyla verilmek zorunda (6502 m.57/4): kapsamdaki
+ * ürünü alan müşteriye şartların tamamı bu postada gider. Kapsamda ürün yoksa boş.
+ */
+function garantiBlogu(order: SiparisSatiri, ek: SiparisEki): string {
+  const kapsam = new Set(ek.renkGarantisi ?? [])
+  const adlar = siparisKalemleri(order.items)
+    .filter((k) => kapsam.has(kalemKimligi(k) ?? ''))
+    .map((k) => htmlKacir(k.name))
+  if (adlar.length === 0) return ''
+  const P = 'margin: 0 0 10px; font-size: 13px; line-height: 1.7; color: #2A1E1E;'
+  const satirlar = [
+    ...renkGarantisiMaddeleri(ORG_EMAIL),
+    { ad: 'Garanti veren', metin: [ek.satici ?? 'NB Steelora', ORG_EMAIL].join(' · ') },
+  ]
+  return kutu(`${etiket(`KARARMAYA KARŞI ${RENK_GARANTISI_AY} AY GARANTİ`)}
+      <p style="${P}"><strong>Garantili ürünler:</strong> ${adlar.join(', ')}</p>
+      ${satirlar.map((m) => `<p style="${P}"><strong>${m.ad}:</strong> ${htmlKacir(m.metin)}</p>`).join('\n      ')}`)
 }
 
 /**
@@ -259,6 +282,7 @@ export function havaleTalimatiEmail(order: SiparisSatiri, ek: SiparisEki = BOS_E
       ${siparisBlogu(order, ek, { toplamEtiketi: 'Ödenecek tutar (KDV dahil)' })}
       ${adresBlogu(order)}
       <p style="${KUCUK_YAZI}">Siparişinizin durumunu <a href="${htmlKacir(takipAdresi(order.order_number))}" style="${BAGLANTI}">Siparişimi takip et</a> bağlantısından görebilirsiniz.</p>
+      ${garantiBlogu(order, ek)}
       ${onBilgilendirmeOzeti(order)}`,
       {
         onMetin: `Ödenecek tutar ${formatPrice(order.total)}${sonGun ? `, son gün ${sonGun}` : ''}.`,

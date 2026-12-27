@@ -3,6 +3,7 @@ import Link from 'next/link'
 import LegalPageLayout from '@/components/store/LegalPageLayout'
 import { getSiteContent } from '@/lib/supabase/content'
 import { AYIP_ISPAT_AY, AYIP_ZAMANASIMI_YIL, AZAMI_TESLIM_GUN, BANKA_YANSIMA_LABEL, CAYMA_SURESI_GUN, GERI_GONDERME_GUN, GERI_ODEME_GUN, HAKEM_HEYETI_SINIRI_TL, HAKEM_HEYETI_YILI, ONARIM_DEGISIM_IS_GUNU, SOZLESME_YOLLARI } from '@/lib/legal/sozlesme'
+import { RENK_GARANTISI_ANAHTARI, RENK_GARANTISI_AY, RENK_GARANTISI_SATIRI, renkGarantisiKodlari, renkGarantisiMaddeleri } from '@/lib/legal/renkGarantisi'
 import { FREE_SHIPPING_LABEL, HAZIRLIK_LABEL, TASIMA_LABEL, TESLIM_CUMLESI } from '@/lib/shipping'
 import { IADE_TASIYICI_LISTESI } from '@/lib/shipping/firmalar'
 import { ORG_EMAIL, sayfaUstVerisi } from '@/lib/seo'
@@ -32,6 +33,9 @@ export const revalidate = 86400
 export default async function KargoVeIadePage() {
   const icerik = await getSiteContent()
   const yanitSuresi = (icerik.yanit_suresi_taahhudu ?? '').trim()
+  const garantiVar = renkGarantisiKodlari(icerik[RENK_GARANTISI_ANAHTARI]).size > 0
+  // Garanti verenin adı ve iletişimi metinde yazmak zorunda (6502 m.57/3).
+  const garantiVeren = ['unvan', 'adres', 'telefon'].map((k) => (icerik[`veri_sorumlusu_${k}`] ?? '').trim()).filter(Boolean)
   const iadeFirmasi = (icerik.iade_kargo_firmasi ?? '').trim()
 
   return (
@@ -190,6 +194,31 @@ export default async function KargoVeIadePage() {
         eksik parça veya yanlış ürün gibi gerçek kusurlarda yukarıdaki haklarınız aynen
         saklıdır.
       </p>
+
+      {garantiVar && (
+        <>
+          <h2 id="renk-garantisi" className="scroll-mt-24">
+            Kararmaya Karşı {RENK_GARANTISI_AY} Ay Garanti
+          </h2>
+          <p>
+            Sayfasında &quot;{RENK_GARANTISI_SATIRI}&quot; yazan gümüş renkli 316L çelik
+            ürünlerde, bu siteden verilen siparişler için geçerlidir. Altın renkli ve siyah
+            ürünler, kaplama pirinç ürünler ve sayfasında bu satır bulunmayan ürünler kapsamda
+            değildir.
+          </p>
+          <ul>
+            {renkGarantisiMaddeleri(ORG_EMAIL).map((m) => (
+              <li key={m.ad}>
+                <strong>{m.ad}:</strong> {m.metin}
+              </li>
+            ))}
+            <li>
+              <strong>Garanti veren:</strong> {[...garantiVeren, ORG_EMAIL].join(' · ')}
+            </li>
+          </ul>
+          <p>Garanti şartları, kapsamdaki ürünün sipariş e-postasında da yazılı olarak gönderilir.</p>
+        </>
+      )}
 
       <h2>Uyuşmazlık Çözümü</h2>
       <p>

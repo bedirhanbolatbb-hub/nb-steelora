@@ -5,6 +5,7 @@ import {
   GERI_ODEME_GUN,
   BANKA_YANSIMA_LABEL,
 } from '@/lib/legal/sozlesme'
+import { RENK_GARANTISI_AY, RENK_GARANTISI_ANAHTARI, RENK_GARANTISI_YOLU, renkGarantisiKodlari } from '@/lib/legal/renkGarantisi'
 import { asistanSorulari } from '@/lib/legal/sss'
 import { SATICI_PUANI_ANAHTARLARI, saticiPuaniOku } from '@/lib/metin/saticiPuani'
 import { FREE_SHIPPING_LABEL, TESLIM_CUMLESI } from '@/lib/shipping'
@@ -77,7 +78,7 @@ export async function GET() {
     supabase
       .from('site_content')
       .select('key, value')
-      .in('key', [...HESAPLAR.map(([anahtar]) => anahtar), ...Object.values(SATICI_PUANI_ANAHTARLARI)])
+      .in('key', [...HESAPLAR.map(([anahtar]) => anahtar), ...Object.values(SATICI_PUANI_ANAHTARLARI), RENK_GARANTISI_ANAHTARI])
       .throwOnError(),
   ])
   const aktifUrun = urun.count ?? 0
@@ -109,7 +110,8 @@ export async function GET() {
     .map(([ad, adres]) => `${ad} ${adres}`)
     .join(' · ')
 
-  const sorular = asistanSorulari(kartOdemesiAcikMi(), saticiPuaniOku(Object.fromEntries(adresler)))
+  const garantiVar = renkGarantisiKodlari(adresler.get(RENK_GARANTISI_ANAHTARI)).size > 0
+  const sorular = asistanSorulari(kartOdemesiAcikMi(), saticiPuaniOku(Object.fromEntries(adresler)), garantiVar)
     .map((s) => `### ${s.soru}\n\n${s.cevap}`)
     .join('\n\n')
 
@@ -130,7 +132,11 @@ Resmî hesaplar: ${hesaplar}
 - Kargo: ${FREE_SHIPPING_LABEL}. ${TESLIM_CUMLESI}
 - Cayma hakkı: teslim tarihinden itibaren ${CAYMA_SURESI_GUN} gün, gerekçesiz. Üyelik gerekmez — iade talebi kargo takip sayfasından sipariş numarası ve e-posta ile açılır.
 - İade kargo ücreti satıcıya aittir; müşteriden alınmaz.
-- Geri ödeme: ürün kargoya verildikten sonra en geç ${GERI_ODEME_GUN} gün içinde yapılır; karta yansıması bankaya bağlı olarak ${BANKA_YANSIMA_LABEL} sürer.
+${
+    garantiVar
+      ? `- Renk garantisi: gümüş renkli 316L çelik erkek zincir ve bilekliklerde, çelik bileklik ve küpelerde, ürün sayfasında yazıyorsa, kararmaya karşı ${RENK_GARANTISI_AY} ay yazılı garanti. Kararan ürünün aynısı ücretsiz gönderilir, eski ürün geri istenmez. Yalnız bu siteden verilen siparişlerde. Altın renkli ve kaplama pirinç ürünlerde renk garantisi yoktur. Koşullar: ${TABAN}${RENK_GARANTISI_YOLU}\n`
+      : ''
+  }- Geri ödeme: ürün kargoya verildikten sonra en geç ${GERI_ODEME_GUN} gün içinde yapılır; karta yansıması bankaya bağlı olarak ${BANKA_YANSIMA_LABEL} sürer.
 - Cayma hakkı yalnız kişiye özel hazırlanan ürünlerde kullanılamaz; küpe ve piercing dâhil diğer tüm ürünler iade edilebilir.
 - ${
     kartOdemesiAcikMi()

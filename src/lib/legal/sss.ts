@@ -1,4 +1,5 @@
 import { CAYMA_SURESI_GUN, GERI_ODEME_GUN } from './sozlesme'
+import { RENK_GARANTISI_AY, RENK_GARANTISI_SATIRI } from './renkGarantisi'
 import { saticiPuaniCumlesi, type SaticiPuani } from '@/lib/metin/saticiPuani'
 import { FREE_SHIPPING_LABEL, GONDERIM_BOLGESI, TESLIM_CUMLESI } from '@/lib/shipping'
 import { CELIK_KAPLAMA_METNI, CELIK_SU_METNI, materialNote } from '@/lib/catalog/material'
@@ -11,7 +12,8 @@ import { CELIK_KAPLAMA_METNI, CELIK_SU_METNI, materialNote } from '@/lib/catalog
  *    CELIK_SU_METNI — 22 Ara 2026'dan beri sitede tek cevap budur)
  *  · iade süreleri    → lib/legal/sozlesme.ts (tek kaynak)
  *  · kargo ifadesi    → lib/shipping.ts
- * YENİ VAAT YAZILMAZ. Sitede karşılığı olmayan bir söz (garanti süresi,
+ *  · renk garantisi   → lib/legal/renkGarantisi.ts (27 Ara 2026)
+ * YENİ VAAT YAZILMAZ. Sitede karşılığı olmayan bir söz (başka garanti süresi,
  * hediye paketi, hijyen mührü) buraya GİRMEZ.
  *
  * HİJYEN MÜHRÜ ÖZELLİKLE YOK: mühür kullanmama kararı verildi, dolayısıyla
@@ -92,7 +94,7 @@ export function sssUrun(
   malzeme: string | null | undefined,
   kartAcik: boolean,
   /** lib/catalog/urunBilgisi `urunKunyesi` — ürünün kendi metninden okunan iki bilgi. */
-  urun: { altinRengi?: boolean; gumusCivi?: boolean } = {},
+  urun: { altinRengi?: boolean; gumusCivi?: boolean; renkGarantisi?: boolean } = {},
   puan: SaticiPuani | null = null
 ): SssSorusu[] {
   // Mağazaya dair iki soru, ürünün sorularından sonra.
@@ -108,7 +110,10 @@ export function sssUrun(
         soru: 'Bu ürün kararır mı?',
         cevap: urun.altinRengi
           ? `Gövdesi 316L paslanmaz çeliktir; gündelik su ve ter temasına dayanıklıdır. ${CELIK_KAPLAMA_METNI}`
-          : 'Gövdesi 316L paslanmaz çeliktir; gündelik su ve ter temasına dayanıklıdır. Rengini korumak için parfüm, krem ve temizlik ürünleriyle temas ettirmeyin; kullandıktan sonra yumuşak, kuru bir bezle silin.',
+          : 'Gövdesi 316L paslanmaz çeliktir; gündelik su ve ter temasına dayanıklıdır. Rengini korumak için parfüm, krem ve temizlik ürünleriyle temas ettirmeyin; kullandıktan sonra yumuşak, kuru bir bezle silin.' +
+            (urun.renkGarantisi
+              ? ` Teslimden itibaren ${RENK_GARANTISI_AY} ay içinde kararırsa aynısını ücretsiz göndeririz; koşullar Kargo, İade ve Değişim sayfasındadır.`
+              : ''),
       },
       { soru: SSS_SU_SORUSU, cevap: CELIK_SU_METNI },
       { soru: SSS_PARFUM_SORUSU, cevap: PARFUM_ORTAK },
@@ -194,6 +199,13 @@ export function guvenCevabi(kartAcik: boolean, puan: SaticiPuani | null): string
     .join(' ')
 }
 
+/** Panelde garanti kapsamına alınmış ürün yoksa eski, garantisiz cevap verilir. */
+const garantiCevabi = (garantiVar: boolean): string =>
+  (garantiVar
+    ? `Sayfasında "${RENK_GARANTISI_SATIRI}" yazan gümüş renkli 316L çelik ürünlerde evet: teslimden itibaren ${RENK_GARANTISI_AY} ay içinde kararırsa aynısını ücretsiz göndeririz, stokta yoksa bedelini iade ederiz; eski ürünü geri istemeyiz. Garanti yalnız bu siteden verilen siparişlerde geçerlidir. Altın renkli çelikte, kaplama pirinçte ve sayfasında bu satır bulunmayan ürünlerde renk için süre garantisi vermiyoruz.`
+    : 'Hayır, renk için süre garantisi vermiyoruz. Altın renkli çelikte ve kaplama pirinçte renk kaplamadan gelir ve zamanla incelebilir.') +
+  ` Ürünü teslim aldığınız günden itibaren ${CAYMA_SURESI_GUN} gün içinde iade edebilirsiniz; ayıplı ürüne ilişkin yasal haklarınız saklıdır.`
+
 /** Ödeme dışındaki sorular — ödeme cevabı aşağıdaki `sssTamami` ile eklenir. */
 const SSS_TAMAMI_SABIT: SssSorusu[] = [
   ...SSS_URUN,
@@ -206,10 +218,6 @@ const SSS_TAMAMI_SABIT: SssSorusu[] = [
   {
     soru: 'Harfli takılar iade edilebilir mi?',
     cevap: `Evet. Harfler siparişe göre hazırlanmaz, hazır seçeneklerdir; ürünü teslim aldığınız günden itibaren ${CAYMA_SURESI_GUN} gün içinde iade edebilirsiniz.`,
-  },
-  {
-    soru: SSS_GARANTI_SORUSU,
-    cevap: `Hayır, renk için süre garantisi vermiyoruz. Altın renkli çelikte ve kaplama pirinçte renk kaplamadan gelir ve zamanla incelebilir. Ürünü teslim aldığınız günden itibaren ${CAYMA_SURESI_GUN} gün içinde iade edebilirsiniz; ayıplı ürüne ilişkin yasal haklarınız saklıdır.`,
   },
   {
     soru: 'Kargo ücreti var mı?',
@@ -247,9 +255,10 @@ export function odemeCevabi(kartAcik: boolean): string {
  * metinlerin kısa hâli: süre lib/shipping'den, üyesiz sipariş ve takip
  * kargo-ve-iade sayfasından, ödeme `odemeCevabi` ile aynı gerçeklerden.
  */
-export function sssTamami(kartAcik: boolean, puan: SaticiPuani | null = null): SssSorusu[] {
+export function sssTamami(kartAcik: boolean, puan: SaticiPuani | null = null, garantiVar = false): SssSorusu[] {
   return [
     ...SSS_TAMAMI_SABIT,
+    { soru: SSS_GARANTI_SORUSU, cevap: garantiCevabi(garantiVar) },
     {
       soru: 'Siparişim ne zaman gelir?',
       cevap: `${TESLIM_CUMLESI} Tahmini teslim tarihini ürün sayfasında ve sepetinizde görürsünüz. ${GONDERIM_BOLGESI}.`,
@@ -271,8 +280,8 @@ export function sssTamami(kartAcik: boolean, puan: SaticiPuani | null = null): S
 }
 
 /** /llms.txt'e düz metin giren sorular: asistanlara en çok sorulanlar, cevaplar /sss ile aynı. */
-export function asistanSorulari(kartAcik: boolean, puan: SaticiPuani | null): SssSorusu[] {
-  const hepsi = sssTamami(kartAcik, puan)
+export function asistanSorulari(kartAcik: boolean, puan: SaticiPuani | null, garantiVar = false): SssSorusu[] {
+  const hepsi = sssTamami(kartAcik, puan, garantiVar)
   return [SSS_MARKA_SORUSU, SSS_KARARMA_SORUSU, SSS_GARANTI_SORUSU, SSS_SU_SORUSU, SSS_NIKEL_SORUSU].flatMap((soru) =>
     hepsi.filter((s) => s.soru === soru)
   )

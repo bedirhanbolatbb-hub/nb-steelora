@@ -1,4 +1,5 @@
 import { LISTE_SAYFALARI } from '@/lib/catalog/categories'
+import { RENK_GARANTISI_AY, RENK_GARANTISI_ANAHTARI, RENK_GARANTISI_SATIRI } from '@/lib/legal/renkGarantisi'
 import { HEDIYE_VARSAYILAN } from '@/lib/metin/hediyeMetni'
 import {
   SATICI_PUANI_ALT_SINIR,
@@ -160,6 +161,18 @@ export const GRUPLAR: Grup[] = [
         yardim: 'Kargo ve iade sayfasında yazar. Boş bırakırsanız cümle hiç basılmaz. Örnek: 1 iş günü',
       },
       { anahtar: 'bildirim_eposta', etiket: 'Bildirim adresi', yardim: 'Yeni sipariş, iade ve yorum bildirimleri bu adrese gider.' },
+    ],
+  },
+  {
+    baslik: 'Renk garantisi',
+    neyiEtkiler: `Listedeki ürünlerin sayfasında "${RENK_GARANTISI_SATIRI}" satırı, sipariş e-postasında garanti şartları görünür. Liste boşsa garanti hiçbir yerde yazmaz. Listeden çıkarılan üründe daha önce verilmiş siparişlerin garantisi sürer.`,
+    alanlar: [
+      {
+        anahtar: RENK_GARANTISI_ANAHTARI,
+        etiket: 'Garantili ürünler',
+        yardim: `Ürün kodları, aralarında boşluk ya da her satıra bir kod. Yalnız gümüş renkli 316L çelik ürün kabul edilir. Kararan ürünün aynısı ${RENK_GARANTISI_AY} ay boyunca ücretsiz gönderilir. Örnek: NBB026 NBK032`,
+        cokSatir: true,
+      },
     ],
   },
   {

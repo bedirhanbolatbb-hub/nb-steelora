@@ -60,7 +60,7 @@ const BAKIM =
   'Takıyı duş, havuz ve deniz öncesinde çıkarmanızı öneririz; klor ve tuz uzun temasta yüzeyi, en çok da kaplamayı yıpratır. Parfüm ve kremi takıyı takmadan önce sürün. Yumuşak bir bezle silip kendi kutusunda saklamak yüzeyi çizilmeden korur. Temizliğin adımları [Kararan Takı Nasıl Temizlenir?](/blog/kararan-taki-nasil-temizlenir) rehberinde.'
 
 const KARARIR_MI_CELIK =
-  '316L paslanmaz çelik, yüzeyindeki krom oksit katmanı sayesinde pirinç ya da çinko alaşımından yapılan takılara göre kolay kararmaz. Altın renkli modellerde kaplama zamanla incelebilir; bu nedenle renk için süre garantisi vermiyoruz. Ayrıntılar [Çelik Takı Kararır mı?](/blog/celik-taki-kararir-mi) rehberinde.'
+  '316L paslanmaz çelik, yüzeyindeki krom oksit katmanı sayesinde pirinç ya da çinko alaşımından yapılan takılara göre kolay kararmaz. Altın renkli modellerde kaplama zamanla incelebilir; bu nedenle altın renginde süre garantisi vermiyoruz; sayfasında garanti yazan gümüş renkli modeller ise kararmaya karşı garanti kapsamındadır ([koşullar](/kargo-ve-iade)). Ayrıntılar [Çelik Takı Kararır mı?](/blog/celik-taki-kararir-mi) rehberinde.'
 
 const ALERJI_CELIK =
   "316L çelikte nikel bulunur ama alaşımın içinde bağlıdır. Avrupa Birliği'nin cilde uzun süre temas eden takılar için koyduğu nikel salımı sınırı haftada 0,5 µg/cm², delinmiş bölgeye takılan parçalar için 0,2 µg/cm²'dir. Nikel alerjiniz varsa kullanmadan önce dermatoloğunuza danışmanızı öneririz. Ayrıntılar [Çelik Takı Zararlı mı?](/blog/celik-taki-saglikli-mi) rehberinde."
@@ -272,7 +272,7 @@ export const KATEGORI_REHBERLERI: Record<string, KategoriRehberi> = {
     sss: [
       {
         soru: 'Kolyeler kararır mı?',
-        cevap: '316L çelik kolyeler kolay kararmaz; kaplama pirinç kolyelerde kaplama zamanla incelebilir. Renk için süre garantisi vermiyoruz. Ayrıntılar [Kararmayan Takı Nasıl Anlaşılır?](/blog/kararmayan-taki-nasil-anlasilir) rehberinde.',
+        cevap: '316L çelik kolyeler kolay kararmaz; kaplama pirinç kolyelerde kaplama zamanla incelebilir. Kararmaya karşı garanti yalnız sayfasında garanti yazan gümüş renkli çelik ürünlerde vardır; koşulları [Kargo, İade ve Değişim](/kargo-ve-iade) sayfasında. Ayrıntılar [Kararmayan Takı Nasıl Anlaşılır?](/blog/kararmayan-taki-nasil-anlasilir) rehberinde.',
       },
       { soru: 'Kargo ve iade nasıl işliyor?', cevap: KARGO_IADE },
     ],
@@ -313,7 +313,7 @@ export const KATEGORI_REHBERLERI: Record<string, KategoriRehberi> = {
     sss: [
       {
         soru: 'Bileklikler kararır mı?',
-        cevap: '316L çelik bileklikler kolay kararmaz; kaplama pirinç bilekliklerde kaplama zamanla incelebilir. Renk için süre garantisi vermiyoruz. Ayrıntılar [Çelik Takı Kararır mı?](/blog/celik-taki-kararir-mi) rehberinde.',
+        cevap: '316L çelik bileklikler kolay kararmaz; kaplama pirinç bilekliklerde kaplama zamanla incelebilir. Kararmaya karşı garanti yalnız sayfasında garanti yazan gümüş renkli çelik ürünlerde vardır; koşulları [Kargo, İade ve Değişim](/kargo-ve-iade) sayfasında. Ayrıntılar [Çelik Takı Kararır mı?](/blog/celik-taki-kararir-mi) rehberinde.',
       },
       { soru: 'Kargo ve iade nasıl işliyor?', cevap: KARGO_IADE },
     ],

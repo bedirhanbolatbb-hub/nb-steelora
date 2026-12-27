@@ -2,12 +2,13 @@ import type { Metadata } from 'next'
 import Image from 'next/image'
 import Link from 'next/link'
 import { cache } from 'react'
-import { Gift, RotateCcw, ShieldCheck, Truck } from 'lucide-react'
+import { BadgeCheck, Gift, RotateCcw, ShieldCheck, Truck } from 'lucide-react'
 import { createPublicClient } from '@/lib/supabase/public'
 import { createServiceClient } from '@/lib/supabase/service'
 import { notFound, permanentRedirect } from 'next/navigation'
 import { formatPrice } from '@/lib/utils'
 import { CAYMA_SURESI_GUN, KUSURLU_URUN_KISA, URUN_TOLERANS_KISA } from '@/lib/legal/sozlesme'
+import { RENK_GARANTISI_ANAHTARI, RENK_GARANTISI_SATIRI, RENK_GARANTISI_YOLU, renkGarantisiKodlari, renkGarantisindeMi } from '@/lib/legal/renkGarantisi'
 import { vitrinIndirimiGetir } from '@/lib/campaigns/vitrinIndirimi'
 import { vitrinFiyati } from '@/lib/campaigns/vitrinFiyat'
 import {
@@ -251,6 +252,7 @@ export default async function UrunDetayPage({
     ])
   // 8 Kas 2026: Trendyol satıcı puanı (panel: Site Metinleri). Boş/eski/düşükse null.
   const saticiPuani = saticiPuaniOku(icerik)
+  const renkGarantisi = renkGarantisindeMi(product, renkGarantisiKodlari(icerik[RENK_GARANTISI_ANAHTARI]))
   const stock = Number(product.trendyol_stock) || 0
   // Yakın çekim kareler: ürün beslemesinin ilk fotoğrafları (panel: Site Metinleri → Görsel listeleri).
   const kareler = urunKareleri(icerik.besleme_gorselleri, product.trendyol_barcode).map(aramaAdresi)
@@ -470,6 +472,17 @@ export default async function UrunDetayPage({
                 <span className="block text-[13px] text-ink-soft">{KUSURLU_URUN_KISA}</span>
               </span>
             </li>
+            {renkGarantisi && (
+              <li className="flex items-start gap-2.5">
+                <BadgeCheck size={17} strokeWidth={1.5} className="mt-px shrink-0 text-accent-deep" aria-hidden />
+                <span>
+                  {RENK_GARANTISI_SATIRI} ·{' '}
+                  <Link prefetch={false} href={RENK_GARANTISI_YOLU} className="-my-3 inline-block py-3 underline underline-offset-2">
+                    koşullar
+                  </Link>
+                </span>
+              </li>
+            )}
             <li className="flex items-start gap-2.5">
               <Gift size={17} strokeWidth={1.5} className="mt-px shrink-0 text-accent-deep" aria-hidden />
               <span>Ücretsiz hediye kutusu ve hediye notu</span>
@@ -623,7 +636,7 @@ export default async function UrunDetayPage({
                     {sssUrun(
                       product.material_type,
                       kartAcik,
-                      { altinRengi: kunye.renk === 'altin', gumusCivi: kunye.gumusCivi },
+                      { altinRengi: kunye.renk === 'altin', gumusCivi: kunye.gumusCivi, renkGarantisi },
                       saticiPuani
                     ).map((s) => (
                       <div key={s.soru}>

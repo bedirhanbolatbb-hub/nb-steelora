@@ -46,6 +46,7 @@ const KOLEKSIYON = [
   'celik-halka-kupe', 'arkadasa-hediye-taki',
 ]
 const GECERLI = new Set([
+  '/kargo-ve-iade',
   ...BLOG.map((s) => `/blog/${s}`),
   ...KOLEKSIYON.map((s) => `/koleksiyon/${s}`),
   ...LISTE_SAYFALARI.map((c) => `/kategori/${c.slug}`),

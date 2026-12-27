@@ -1,5 +1,6 @@
 import { createServiceClient } from '@/lib/supabase/service'
 import { kampanyaEtiketi } from '@/lib/campaignLabel'
+import { RENK_GARANTISI_ANAHTARI, renkGarantisiKodlari, renkGarantisindeMi } from '@/lib/legal/renkGarantisi'
 import { kunyeGetir } from '@/lib/legal/veriSorumlusu'
 import { kalemKimligi, siparisKalemleri, type SiparisSatiri } from '@/lib/orders/siparisTipi'
 import type { SiparisEki } from './parcalar'
@@ -21,17 +22,22 @@ export async function siparisEkiGetir(
   const kimlikler = [...new Set(siparisKalemleri(order.items).map(kalemKimligi).filter((x): x is string => Boolean(x)))]
   const supabase = createServiceClient()
 
-  const [urunler, kampanya, kunye] = await Promise.all([
+  const [urunler, kampanya, kunye, garanti] = await Promise.all([
     kimlikler.length
-      ? supabase.from('products').select('id, slug, override_images, trendyol_images').in('id', kimlikler)
+      ? supabase.from('products').select('id, slug, override_images, trendyol_images, trendyol_barcode, material_type').in('id', kimlikler)
       : null,
     order.applied_campaign_id
       ? supabase.from('campaigns').select('name').eq('id', order.applied_campaign_id).maybeSingle()
       : null,
     kunyeGetir().catch(() => null),
+    kimlikler.length
+      ? supabase.from('site_content').select('value').eq('key', RENK_GARANTISI_ANAHTARI).maybeSingle()
+      : null,
   ])
 
   const ek: SiparisEki = { gorseller: {}, sayfalar: {}, kampanyaAdi: null, satici: null }
+  const garantiKodlari = renkGarantisiKodlari(garanti?.data?.value)
+  ek.renkGarantisi = (urunler?.data ?? []).filter((u) => renkGarantisindeMi(u, garantiKodlari)).map((u) => String(u.id))
   for (const u of urunler?.data ?? []) {
     const ilk = [u.override_images, u.trendyol_images].map((l) => (Array.isArray(l) ? l[0] : null)).find(Boolean)
     if (typeof ilk === 'string') ek.gorseller[u.id] = ilk

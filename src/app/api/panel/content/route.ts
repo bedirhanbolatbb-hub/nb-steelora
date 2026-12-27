@@ -4,6 +4,8 @@ import { isAdminRequest } from '@/lib/admin/requireAdmin'
 import { createServiceClient } from '@/lib/supabase/service'
 import { SATICI_PUANI_ANAHTARLARI, puanSayisi, puanTarihi } from '@/lib/metin/saticiPuani'
 import { SITE_METNI_ANAHTARLARI } from '@/lib/panel/siteMetniAlanlari'
+import { RENK_GARANTISI_ANAHTARI, renkGarantisiKodlari } from '@/lib/legal/renkGarantisi'
+import { renkDegeri } from '@/lib/besleme/kalemler'
 import { gorselListesiHatasi, urunVideolari, yakinKareler, yzGorselleri } from '@/lib/besleme/gorselListeleri'
 import { HEDEFLI_TAZELEME_SINIRI, beslemeTazele, kategoriTazele, urunSayfasiTazele, vitriniYenile } from '@/lib/cache/vitrin'
 import { setListesiHatasi } from '@/lib/catalog/setler'
@@ -48,6 +50,20 @@ async function kayittanSonra(key: string, eski: string, yeni: string) {
     revalidatePath('/sitemap.xml')
     return
   }
+  if (key === RENK_GARANTISI_ANAHTARI) {
+    const onceki = renkGarantisiKodlari(eski)
+    const sonraki = renkGarantisiKodlari(yeni)
+    const degisen = [...new Set([...onceki, ...sonraki])].filter((kod) => onceki.has(kod) !== sonraki.has(kod))
+    if (degisen.length === 0) return
+    if (degisen.length > HEDEFLI_TAZELEME_SINIRI) return vitriniYenile()
+    const { data } = await createServiceClient().from('products').select('slug, trendyol_barcode').limit(2000)
+    if (!data) return vitriniYenile()
+    for (const u of data) {
+      if (u.slug && degisen.includes(String(u.trendyol_barcode ?? '').trim().toLocaleUpperCase('en'))) urunSayfasiTazele(u.slug)
+    }
+    for (const yol of ['/kargo-ve-iade', '/sss', '/llms.txt']) revalidatePath(yol)
+    return
+  }
   if (key === 'yz_gorselleri') {
     const onceki = yzGorselleri(eski)
     const sonraki = yzGorselleri(yeni)
@@ -57,6 +73,20 @@ async function kayittanSonra(key: string, eski: string, yeni: string) {
     beslemeTazele()
   }
   vitriniYenile()
+}
+
+/** Garanti yalnız gümüş renkli çelik ürüne verilir; yanlış kod yazılırsa kayıt durur. */
+async function renkGarantisiHatasi(metin: string): Promise<string | null> {
+  const kodlar = [...renkGarantisiKodlari(metin)]
+  if (kodlar.length === 0) return null
+  const { data, error } = await createServiceClient().from('products').select('*').limit(2000)
+  if (error) return `Ürünler okunamadı: ${error.message}`
+  const urunler = new Map((data ?? []).map((u) => [String(u.trendyol_barcode ?? '').trim().toLocaleUpperCase('en'), u]))
+  const uygunsuz = kodlar.filter((kod) => {
+    const u = urunler.get(kod)
+    return !u || u.material_type !== 'stainless_steel' || !/^gümüş/i.test(renkDegeri(u) ?? '')
+  })
+  return uygunsuz.length ? `Gümüş renkli çelik ürün değil ya da bulunamadı: ${uygunsuz.join(', ')}` : null
 }
 
 /**
@@ -100,7 +130,9 @@ export async function PATCH(request: Request) {
     ? gorselListesiHatasi(key, value)
     : key === 'set_parcalari'
       ? setListesiHatasi(value)
-      : null
+      : key === RENK_GARANTISI_ANAHTARI
+        ? await renkGarantisiHatasi(value)
+        : null
   if (listeHatasi) return NextResponse.json({ error: listeHatasi }, { status: 400 })
 
   const supabase = createServiceClient()

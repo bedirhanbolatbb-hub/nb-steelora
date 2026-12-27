@@ -37,6 +37,8 @@ export type SiparisEki = {
   kampanyaAdi: string | null
   /** Satıcı künyesinin tek satırlık hâli (panel → Site Metinleri). */
   satici: string | null
+  /** Kararmaya karşı garantisi olan ürünlerin kimlikleri (lib/legal/renkGarantisi). */
+  renkGarantisi?: string[]
 }
 
 export const BOS_EK: SiparisEki = { gorseller: {}, sayfalar: {}, kampanyaAdi: null, satici: null }
