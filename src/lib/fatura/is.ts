@@ -1,6 +1,10 @@
 /**
- * Otomatik fatura işi — Trendyol siparişleri için e-Arşiv TASLAĞI açar; BB'nin
+ * Fatura işi — Trendyol siparişleri için e-Arşiv TASLAĞI açar; BB'nin
  * imzaladığı faturaları Trendyol'a yükler (14 Kas 2026'dan, yukleme.ts).
+ *
+ * 27 Ara 2026: GİB'e yalnız paneldeki düğmeyle girilir (gibAnahtari.ts) ve her
+ * düğme yalnız kendi işini yapar: 'kes' taslak açar, yüklemez; 'yukle' imzalıları
+ * yükler, taslak açmaz. 'onizleme' GİB'e girmez, faturasız siparişleri listeler.
  *
  * Akış: Trendyol'dan son 13 günün paketleri → GİB'de son 21 günün belgeleri
  * (nottaki sipariş numarasıyla eşlenir, harita.ts) → faturası olmayan uygun
@@ -20,10 +24,6 @@
  *     iki tur aynı boşluğu görüp ikisi birden kesmesin ya da yüklemesin.
  * Bir belgenin notu okunamazsa tur hiç iş yapmadan biter (kapalı başarısızlık).
  *
- * Yükleme yalnız açıkça istendiğinde çalışır (`yukle`): cron'da yükleme
- * anahtarı (anahtar.ts) açıksa, panelden POST ?yukle=evet. Önizleme
- * yükleneceklerin listesini gösterir, hiçbir şey yazmaz.
- *
  * Süre: rota 60 sn ile sınırlı; yeni yükleme SURE_PAYI_MS dolduktan sonra
  * başlatılmaz, kalan sonraki tura kalır.
  *
@@ -37,7 +37,7 @@ import type { GibKaydi } from './eslesme'
 import { taslakHazirla, type FaturaTuru, type TrendyolPaket } from './taslak'
 import { DONEN, KESILECEK, paketDurumu, sonPaketler } from './trendyolSiparis'
 import { imzalilariYukle, type YuklemeSonucu } from './yukleme'
-import { gibAcikMi } from './gibAnahtari'
+import { dugmelerAcikMi, dugmeMi } from './gibAnahtari'
 import { eArsivKaydi, siteKesilebilir, sitePaketi, siteSiparisleri, type SiteSiparisi } from './siteSiparis'
 import { siteFaturalariniGonder, type SiteTeslimSonucu } from './siteTeslim'
 
@@ -48,10 +48,10 @@ const KILIT_OMRU_MS = 10 * 60_000
 const SURE_PAYI_MS = 40_000
 
 export interface FaturaIsiSonucu {
-  kip: 'onizleme' | 'kes'
+  kip: 'onizleme' | 'kes' | 'yukle'
   zaman: string
   paket: number
-  /** 'kapalı': giriş izni yok (gibAnahtari.ts); yalnız faturasız siparişler listelenir. */
+  /** 'kapalı': bu istekte GİB'e girilmedi (gibAnahtari.ts); yalnız faturasız siparişler listelenir. */
   gib: 'bağlandı' | 'bilgi yok' | 'hata' | 'kapalı'
   mevcut: number
   kesilecek: { siparis: string; tur: FaturaTuru; tutar: number; urunler: string[]; tarih: string }[]
@@ -64,7 +64,7 @@ export interface FaturaIsiSonucu {
   elle: { siparis: string; neden: string }[]
   uyari: { siparis: string; durum: string; belge: string; onay: string }[]
   hatalar: string[]
-  /** Trendyol'daki bir dosya doğrulanamadı; otomatik yükleme kapatıldı. */
+  /** Trendyol'daki bir dosya doğrulanamadı; bu basışta başka yükleme yapılmadı. */
   durduruldu: boolean
   /** nbsteelora.com: penceredeki sipariş sayısı ve müşteriye iletilen faturalar (siteSiparis.ts, siteTeslim.ts). */
   site: number
@@ -105,13 +105,10 @@ export async function kilitBirak(damga: string): Promise<void> {
   }
 }
 
-export async function faturaIsi(
-  kip: 'onizleme' | 'kes',
-  secenek: { yukle?: boolean } = {}
-): Promise<FaturaIsiSonucu> {
+export async function faturaIsi(kip: 'onizleme' | 'kes' | 'yukle'): Promise<FaturaIsiSonucu> {
   const basla = Date.now()
   const an = istanbulSimdi()
-  const yukle = kip === 'kes' && secenek.yukle === true
+  const yukle = kip === 'yukle'
   const s: FaturaIsiSonucu = {
     kip,
     zaman: `${an.tarih} ${an.saat}`,
@@ -136,9 +133,9 @@ export async function faturaIsi(
 
   const kullanici = process.env.GIB_KULLANICI?.trim()
   const sifre = process.env.GIB_SIFRE?.trim()
-  const gibAcik = await gibAcikMi()
+  const gibAcik = dugmeMi() && (await dugmelerAcikMi())
   if (!gibAcik) s.gib = 'kapalı'
-  if (kip === 'kes' && gibAcik && !(kullanici && sifre)) {
+  if (kip !== 'onizleme' && gibAcik && !(kullanici && sifre)) {
     s.hatalar.push('GİB giriş bilgisi tanımlı değil (GIB_KULLANICI, GIB_SIFRE)')
     return s
   }
@@ -148,7 +145,7 @@ export async function faturaIsi(
   let oturum: GibOturum | null = null
   let kilit: string | null = null
   try {
-    if (kip === 'kes') {
+    if (kip !== 'onizleme') {
       kilit = await kilitAl()
       if (!kilit) {
         s.hatalar.push('başka bir fatura turu sürüyor; bu tur atlandı')
@@ -272,10 +269,10 @@ export async function faturaIsi(
       }
     }
 
-    // İmzalılar → Trendyol (önizlemede yalnız liste).
-    if (kip === 'onizleme' || yukle) {
+    // İmzalılar → Trendyol.
+    if (yukle) {
       const y = await imzalilariYukle({
-        kip,
+        kip: 'kes',
         oturum,
         adaylar,
         coklu,
@@ -294,7 +291,7 @@ export async function faturaIsi(
       // doğrulama hatasıyla durduysa bu tur hiçbir yere gönderim yapılmaz.
       if (!s.durduruldu) {
         const st = await siteFaturalariniGonder({
-          kip,
+          kip: 'kes',
           oturum,
           siparisler: siteListesi,
           belgeler: mevcut,

@@ -2,32 +2,22 @@ import { after, NextResponse } from 'next/server'
 import { adminIstegiMi, cronIstegiMi } from '@/lib/admin/requireAdmin'
 import { faturaIsi } from '@/lib/fatura/is'
 import { ozetiGonder } from '@/lib/fatura/ozet'
-import { pdfOnizlemesi } from '@/lib/fatura/yukleme'
-import { yuklemeAcikMi, yuklemeyiAyarla } from '@/lib/fatura/anahtar'
-import { gibAcikMi, gibAyarla } from '@/lib/fatura/gibAnahtari'
+import { dugmelerAcikMi, dugmeleriAyarla, dugmeyle } from '@/lib/fatura/gibAnahtari'
 import { trendyolDosyasiniOku } from '@/lib/fatura/dosyaDogrula'
 import { siparisPaketleri } from '@/lib/fatura/trendyolSiparis'
 import { kartSupurgesiniBaslat } from '@/lib/odeme/kartSupurgesi'
 import { gonderileriYokla } from '@/lib/shipping/yoklama'
 
 /**
- * Otomatik fatura — ayrıntı: lib/fatura/is.ts, docs/fatura-otomatik.md.
+ * Fatura — ayrıntı: lib/fatura/is.ts, docs/fatura-otomatik.md.
  *
- *  GET  cron        : FATURA_OTOMATIK=evet ise faturası olmayan siparişlere
- *                     e-Arşiv taslağı açar; yükleme anahtarı açıksa
- *                     (lib/fatura/anahtar.ts) imzalı faturaları Trendyol'a
- *                     yükler; gerekirse BB'ye özet atar.
- *  GET  panel oturumu: önizleme — neyin kesileceğini ve yükleneceğini
- *                     gösterir, HİÇBİR şey yazmaz.
- *       ?pdf=<sipariş no>: o siparişin Trendyol'a gidecek PDF'si (aynı
- *                     denetimlerle; imzasız taslağınki de gösterilir).
- *  POST panel oturumu: şimdi kes (anahtar kapalı olsa da; bilerek tetiklenir).
- *       ?yukle=evet  : imzalıları da yükle (anahtara bakmadan).
- *       ?yukleme=ac | kapat: sabah turunun yükleme anahtarı.
- *       ?gib=ac | kapat: sitenin GİB'e girme izni (lib/fatura/gibAnahtari.ts). Kapalıyken
- *                     tur GİB'e hiç gitmez; faturasız siparişleri listeler ve özeti yollar.
- *
- * Panel karşılığı: buton yok; sonuç maille gelir, önizleme bu uçtan okunur.
+ *  GET  cron        : faturası görünmeyen siparişleri listeler; liste değiştiyse BB'ye
+ *                     hatırlatma postası gider. GİB'e GİRMEZ, kesmez, yüklemez.
+ *  GET  panel oturumu: aynı liste + düğmelerin durumu. GİB'e girmez, yazmaz.
+ *       ?dosya=<sipariş no>: Trendyol'daki fatura dosyasının belge numaraları.
+ *  POST ?gib=ac | kapat: düğmelerin izni (lib/fatura/gibAnahtari.ts).
+ *  POST ?islem=kes  : yalnız taslakları açar ("Faturaları kes").
+ *  POST ?islem=yukle: yalnız imzalıları yükler ("Yükle ve gönder").
  */
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
@@ -42,19 +32,12 @@ export async function GET(request: Request) {
       after(() => kargo)
     }
     if (process.env.FATURA_OTOMATIK?.trim() !== 'evet') return NextResponse.json({ kapali: true })
-    const sonuc = await faturaIsi('kes', { yukle: await yuklemeAcikMi() })
+    const sonuc = await faturaIsi('onizleme')
     const mail = await ozetiGonder(sonuc).catch((e: Error) => `hata: ${e.message}`)
     return NextResponse.json({
-      gib: sonuc.gib,
-      kesilecek: sonuc.kesilecek.length,
-      kesildi: sonuc.kesildi.length,
-      yukleme: sonuc.yukleme,
-      yuklendi: sonuc.yuklendi.length,
+      faturasiz: sonuc.kesilecek.length,
       siteSiparis: sonuc.site,
-      musteriyeGonderildi: sonuc.musteriyeGonderildi.length,
-      imzaBekleyen: sonuc.imzaBekleyen,
       elle: sonuc.elle.length,
-      uyari: sonuc.uyari.length,
       hata: sonuc.hatalar.length,
       mail,
     })
@@ -85,21 +68,8 @@ export async function GET(request: Request) {
         imzasiz: o.imzasiz,
       })
     }
-    const pdfSiparis = new URL(request.url).searchParams.get('pdf')
-    if (pdfSiparis) {
-      const o = await pdfOnizlemesi(pdfSiparis.trim())
-      if ('hata' in o) return NextResponse.json({ hata: o.hata }, { status: 422 })
-      return new Response(new Uint8Array(o.pdf), {
-        headers: {
-          'Content-Type': 'application/pdf',
-          'Content-Disposition': `inline; filename="${o.dosyaAdi}"`,
-          'Cache-Control': 'private, no-store, max-age=0',
-          'X-Robots-Tag': 'noindex, nofollow',
-        },
-      })
-    }
-    const [sonuc, otomatikYukleme] = await Promise.all([faturaIsi('onizleme'), yuklemeAcikMi()])
-    return NextResponse.json({ ...sonuc, otomatikYukleme: otomatikYukleme ? 'açık' : 'kapalı' })
+    const [sonuc, acik] = await Promise.all([faturaIsi('onizleme'), dugmelerAcikMi()])
+    return NextResponse.json({ ...sonuc, dugmeler: acik ? 'açık' : 'kapalı' })
   }
   return NextResponse.json({ error: 'Yetkisiz' }, { status: 401 })
 }
@@ -107,23 +77,19 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   if (!(await adminIstegiMi(request))) return NextResponse.json({ error: 'Yetkisiz' }, { status: 401 })
   const kaynak = request.headers.get('origin')
-  if (kaynak && kaynak !== new URL(request.url).origin) {
+  if (!kaynak || kaynak !== new URL(request.url).origin) {
     return NextResponse.json({ error: 'Yetkisiz' }, { status: 403 })
   }
   const parametre = new URL(request.url).searchParams
-  const anahtar = parametre.get('yukleme')
-  if (anahtar === 'ac' || anahtar === 'kapat') {
-    await yuklemeyiAyarla(anahtar === 'ac')
-    return NextResponse.json({ otomatikYukleme: (await yuklemeAcikMi()) ? 'açık' : 'kapalı' })
-  }
-
   const gib = parametre.get('gib')
   if (gib === 'ac' || gib === 'kapat') {
-    await gibAyarla(gib === 'ac')
-    return NextResponse.json({ gib: (await gibAcikMi()) ? 'açık' : 'kapalı' })
+    await dugmeleriAyarla(gib === 'ac')
+    return NextResponse.json({ dugmeler: (await dugmelerAcikMi()) ? 'açık' : 'kapalı' })
   }
 
-  const sonuc = await faturaIsi('kes', { yukle: parametre.get('yukle') === 'evet' })
+  const islem = parametre.get('islem')
+  if (islem !== 'kes' && islem !== 'yukle') return NextResponse.json({ error: 'Bilinmeyen işlem' }, { status: 400 })
+  const sonuc = await dugmeyle(() => faturaIsi(islem))
   const mail = await ozetiGonder(sonuc, true).catch((e: Error) => `hata: ${e.message}`)
   return NextResponse.json({ ...sonuc, mail })
 }

@@ -20,21 +20,19 @@
  *  7. Trendyol'dan yeniden okunur: pakette fatura görünüyor mu; görünüyorsa
  *     Trendyol'un SAKLADIĞI dosya indirilip içindeki belge no / ETTN
  *     yüklediğimiz belgeyle karşılaştırılır (dosyaDogrula.ts). Doğrulanamazsa
- *     ya da tutmazsa bu turda başka yükleme yapılmaz ve otomatik yükleme
- *     KAPANIR (anahtar.ts); BB'ye giden özet "durduruldu" başlığıyla gider.
+ *     ya da tutmazsa bu basışta başka yükleme yapılmaz; BB'ye giden özet
+ *     "durduruldu" başlığıyla gider.
  * Trendyol'a giden PDF'yi geri alan bir uç yok; şüphede yükleme yapılmaz,
  * BB'ye "elle" satırı yazılır.
  *
  * Kişisel veri loglanmaz: sonuçta yalnız sipariş/paket/belge no ve tutar.
  */
 import type { Browser } from 'puppeteer-core'
-import { faturaGoruntusu, gibCikis, gibGiris, type GibOturum } from './gib'
+import { faturaGoruntusu, type GibOturum } from './gib'
 import { goruntuBelgeyleUyumlu, IMZALI, yuklemeDenetimi, type GibKaydi } from './eslesme'
-import { faturaHaritasi, GIB_GUNU } from './harita'
 import { faturaPdf, pdfTarayicisiAc, pdfTarayicisiKapat } from './pdf'
 import { faturaDosyasiGonder } from './trendyolFatura'
 import { yuklenenDosyayiDogrula, type DosyaDogrulama } from './dosyaDogrula'
-import { yuklemeyiAyarla } from './anahtar'
 import { KESILECEK, paketDurumu, siparisPaketleri } from './trendyolSiparis'
 import type { TrendyolPaket } from './taslak'
 
@@ -49,7 +47,7 @@ export interface YuklemeSonucu {
   yuklendi: { siparis: string; paket: number; belge: string; tutar: number; dogrulandi: boolean }[]
   elle: { siparis: string; neden: string }[]
   hatalar: string[]
-  /** Trendyol'daki dosya doğrulanamadı → tur kesildi, otomatik yükleme kapatıldı. */
+  /** Trendyol'daki dosya doğrulanamadı → yükleme orada kesildi. */
   durduruldu: boolean
 }
 
@@ -233,13 +231,8 @@ export async function imzalilariYukle(g: {
         // Kapalı başarısızlık: doğrulanamayan bir yüklemeden sonra devam edilmez.
         s.durduruldu = true
         s.hatalar.push(
-          `${no}: Trendyol'daki fatura dosyası doğrulanamadı (${dosya.neden}); otomatik yükleme durduruldu, bu turda başka yükleme yapılmadı`
+          `${no}: Trendyol'daki fatura dosyası doğrulanamadı (${dosya.neden}); başka yükleme yapılmadı`
         )
-        try {
-          await yuklemeyiAyarla(false)
-        } catch (e) {
-          s.hatalar.push(`otomatik yükleme kapatılamadı: ${mesaj(e)} — panelden kapatın`)
-        }
         break
       }
       await bekle(400)
@@ -248,41 +241,4 @@ export async function imzalilariYukle(g: {
     await pdfTarayicisiKapat(tarayici)
   }
   return s
-}
-
-/**
- * Panel önizlemesi: bir siparişin Trendyol'a gidecek PDF'si, aynı
- * denetimlerden geçirilerek. İmza şartı burada yok (taslağın PDF'sine de
- * bakılabilsin); hiçbir şey yazmaz, Trendyol'a gitmez.
- */
-export async function pdfOnizlemesi(siparisNo: string): Promise<{ pdf: Buffer; dosyaAdi: string } | { hata: string }> {
-  if (!/^\d{8,}$/.test(siparisNo)) return { hata: 'geçersiz sipariş numarası' }
-  const kullanici = process.env.GIB_KULLANICI?.trim()
-  const sifre = process.env.GIB_SIFRE?.trim()
-  if (!kullanici || !sifre) return { hata: 'GİB giriş bilgisi tanımlı değil' }
-  let oturum: GibOturum | null = null
-  let tarayici: Browser | null = null
-  try {
-    const paketler = await siparisPaketleri(siparisNo)
-    if (paketler.length !== 1) return { hata: `Trendyol'da siparişin ${paketler.length} paketi görünüyor` }
-    oturum = await gibGiris(kullanici, sifre)
-    const { harita } = await faturaHaritasi(oturum, GIB_GUNU)
-    const kayitlar = harita.get(siparisNo) ?? []
-    if (kayitlar.length !== 1) return { hata: `siparişi anan ${kayitlar.length} e-Arşiv belgesi var` }
-    const k = kayitlar[0]
-    const d = yuklemeDenetimi(paketler[0], k, new Date(), false)
-    if (!d.tamam) return { hata: d.neden }
-    const html = await faturaGoruntusu(oturum, k.ettn, k.onay)
-    if (!goruntuBelgeyleUyumlu(html, k.belge, k.ettn)) return { hata: 'görüntü belgeyle eşleşmedi' }
-    tarayici = await pdfTarayicisiAc()
-    return {
-      pdf: await faturaPdf(tarayici, html, k.belge, k.ettn, { imzasizOlabilir: k.onay !== IMZALI }),
-      dosyaAdi: `${siparisNo}.pdf`,
-    }
-  } catch (e) {
-    return { hata: mesaj(e) }
-  } finally {
-    await pdfTarayicisiKapat(tarayici)
-    if (oturum) await gibCikis(oturum)
-  }
 }

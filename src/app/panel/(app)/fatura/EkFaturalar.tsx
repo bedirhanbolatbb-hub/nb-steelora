@@ -40,10 +40,14 @@ type Onizleme = {
   gonderildi?: boolean
 }
 
-export default function EkFaturalar() {
+/** Ekranda onaylanan iptalin kimliği; sunucudaki iptalOnayi ile aynı (lib/fatura/iadeIsi.ts). */
+const iptalKimligi = (k: { siparis: string; asilBelge: string }) => `${k.siparis}|${k.asilBelge}`
+
+export default function EkFaturalar({ kapali }: { kapali: boolean }) {
   const { push: toast } = useToast()
   const [iade, setIade] = useState<Iade | null>(null)
-  const [iadeCalisan, setIadeCalisan] = useState<null | 'bak' | 'kes'>(null)
+  const [iadeCalisan, setIadeCalisan] = useState<null | 'goster' | 'taslak' | 'iptal'>(null)
+  const [iptalSor, setIptalSor] = useState(false)
   const [talepler, setTalepler] = useState<Talep[]>([])
   const [secili, setSecili] = useState<{ kod: string; tur: 'kes' | 'gonder'; o: Onizleme } | null>(null)
   const [calisan, setCalisan] = useState<string | null>(null)
@@ -62,32 +66,43 @@ export default function EkFaturalar() {
     listeyiOku()
   }, [listeyiOku])
 
-  const iadeCalistir = async (is: 'bak' | 'kes') => {
+  const iadeCalistir = async (is: 'goster' | 'taslak' | 'iptal') => {
     if (iadeCalisan) return
     setIadeCalisan(is)
     try {
-      const r = await fetch('/api/fatura/iade', { method: is === 'kes' ? 'POST' : 'GET', cache: 'no-store' })
+      const r = await fetch(`/api/fatura/iade?islem=${is}`, {
+        method: 'POST',
+        cache: 'no-store',
+        ...(is === 'iptal' && {
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ onaylanan: (iade?.iptalEdilecek ?? []).map(iptalKimligi) }),
+        }),
+      })
       if (r.status === 401) throw new Error('Panel oturumu kapanmış; yeniden giriş yapın.')
-      const j = (await r.json()) as Iade
-      setIade(j)
-      if (is === 'kes') toast(
-          [j.iptalEdildi?.length ? `${j.iptalEdildi.length} faturaya iptal talebi açıldı.` : '', j.kesildi?.length ? `${j.kesildi.length} iade belgesi taslağı açıldı; GİB'de imzalayın.` : '']
-            .filter(Boolean)
-            .join(' ') || 'Yapılacak iade işlemi yok.',
-          'success'
-        )
+      const j = await r.json()
+      if (!r.ok) throw new Error(j.error ?? 'İade işlemi yapılamadı')
+      setIade(j as Iade)
+      if (is === 'taslak')
+        toast(j.kesildi?.length ? `${j.kesildi.length} iade belgesi taslağı açıldı; GİB'de imzalayın.` : 'Açılacak iade taslağı yok.', 'success')
+      if (is === 'iptal')
+        toast(j.iptalEdildi?.length ? `${j.iptalEdildi.length} faturaya iptal talebi gönderildi.` : 'İptal talebi gönderilmedi.', j.iptalEdildi?.length ? 'success' : 'danger')
     } catch (e) {
       toast((e as Error).message || 'İade belgeleri okunamadı', 'danger')
     }
+    setIptalSor(false)
     setIadeCalisan(null)
   }
+
+  // Bu basışta gönderilenler listede "iptal talebi açıldı" diye durur; yeniden sorulmaz.
+  const gonderilen = new Set((iade?.iptalEdildi ?? []).map(iptalKimligi))
+  const iptalBekleyen = (iade?.iptalEdilecek ?? []).filter((k) => !gonderilen.has(iptalKimligi(k)))
 
   const onizle = async (kod: string, tur: 'kes' | 'gonder') => {
     if (calisan) return
     setCalisan(kod)
     setSecili(null)
     try {
-      const r = await fetch(`/api/fatura/trendyol?kod=${encodeURIComponent(kod)}${tur === 'gonder' ? '&gonder=1' : ''}`, { cache: 'no-store' })
+      const r = await fetch(`/api/fatura/trendyol?islem=onizle&kod=${encodeURIComponent(kod)}${tur === 'gonder' ? '&gonder=1' : ''}`, { method: 'POST', cache: 'no-store' })
       setSecili({ kod, tur, o: (await r.json()) as Onizleme })
     } catch (e) {
       toast((e as Error).message, 'danger')
@@ -136,19 +151,45 @@ export default function EkFaturalar() {
         <div className="space-y-3 text-[13px]">
           <p className="text-[12px] text-[var(--p-muted)]">
             Trendyol’da kabul ettiğiniz ve sitede ödemesi iade edilen siparişler, 8 Aralık 2026’dan itibaren. Siparişin tamamı iade edildiyse
-            asıl faturaya GİB’de iptal talebi açılır; bir kısmı iade edildiyse o kalemler için e-Arşiv İADE faturası taslağı açılır (imza
-            sizde). Sitenin GİB girişi açıkken her sabah kendiliğinden çalışır. Önce bakmak isterseniz “Göster”.
+            asıl faturaya GİB’de iptal talebi gönderilir; bir kısmı iade edildiyse o kalemler için e-Arşiv İADE faturası taslağı açılır (imza
+            sizde). Önce “Göster”e basın; iptal talebi listeyi görüp onayladıktan sonra gider.
           </p>
           <div className="flex flex-wrap gap-2">
-            <PButton variant="ghost" onClick={() => iadeCalistir('bak')} disabled={!!iadeCalisan}>
+            <PButton variant="ghost" onClick={() => iadeCalistir('goster')} disabled={kapali || !!iadeCalisan}>
               <Eye size={14} />
-              {iadeCalisan === 'bak' ? 'Bakılıyor… (~30 sn)' : 'Göster'}
+              {iadeCalisan === 'goster' ? 'Bakılıyor… (~30 sn)' : 'Göster'}
             </PButton>
-            <PButton onClick={() => iadeCalistir('kes')} disabled={!!iadeCalisan}>
-              <RotateCcw size={14} />
-              {iadeCalisan === 'kes' ? 'Kesiliyor… (~40 sn)' : 'Bekleyen iadeleri işle'}
+            <PButton onClick={() => iadeCalistir('taslak')} disabled={kapali || !!iadeCalisan}>
+              <FileText size={14} />
+              {iadeCalisan === 'taslak' ? 'Kesiliyor… (~40 sn)' : 'İade belgelerini kes'}
             </PButton>
+            {iptalBekleyen.length > 0 && !iptalSor && (
+              <PButton onClick={() => setIptalSor(true)} disabled={kapali || !!iadeCalisan}>
+                <RotateCcw size={14} />
+                İptal talebi gönder ({iptalBekleyen.length})
+              </PButton>
+            )}
           </div>
+          {iptalSor && iptalBekleyen.length > 0 && (
+            <div className="space-y-2 rounded-[6px] border border-[var(--p-line)] p-3">
+              <p className="font-medium text-[var(--p-ink)]">Şu faturalar için GİB’e iptal talebi gönderilecek. Bu bir taslak değildir.</p>
+              <ul className="space-y-1 text-[12px]">
+                {iptalBekleyen.map((k) => (
+                  <li key={k.siparis}>
+                    Sipariş {k.siparis} · fatura {k.asilBelge} · {tl(k.tutar)} TL
+                  </li>
+                ))}
+              </ul>
+              <div className="flex flex-wrap gap-2">
+                <PButton onClick={() => iadeCalistir('iptal')} disabled={!!iadeCalisan}>
+                  {iadeCalisan === 'iptal' ? 'Gönderiliyor… (~40 sn)' : 'Evet, iptal talebini gönder'}
+                </PButton>
+                <PButton variant="ghost" onClick={() => setIptalSor(false)} disabled={!!iadeCalisan}>
+                  Vazgeç
+                </PButton>
+              </div>
+            </div>
+          )}
           {iade && (
             <ul className="space-y-1 text-[12px] text-[var(--p-muted)]">
               {iade.kesilecek.map((k) => (
@@ -156,7 +197,7 @@ export default function EkFaturalar() {
                   <PBadge tone="warning">kesilecek</PBadge> {k.siparis} · asıl {k.asilBelge} · {k.kalemler.map((x) => `${x.ad} ×${x.adet}`).join(', ')} · {tl(k.tutar)} TL
                 </li>
               ))}
-              {(iade.iptalEdilecek ?? []).map((k) => (
+              {iptalBekleyen.map((k) => (
                 <li key={`ip-${k.siparis}`}>
                   <PBadge tone="warning">iptal edilecek</PBadge> {k.siparis} · fatura {k.asilBelge} · {tl(k.tutar)} TL
                 </li>
@@ -209,11 +250,11 @@ export default function EkFaturalar() {
                   </span>
                 </div>
                 <div className="mt-2 flex flex-wrap gap-2">
-                  <PButton variant="ghost" onClick={() => onizle(t.kod, 'kes')} disabled={!!calisan}>
+                  <PButton variant="ghost" onClick={() => onizle(t.kod, 'kes')} disabled={kapali || !!calisan}>
                     <FileText size={14} />
                     {calisan === t.kod ? 'Bakılıyor…' : 'Önizle ve kes'}
                   </PButton>
-                  <PButton variant="ghost" onClick={() => onizle(t.kod, 'gonder')} disabled={!!calisan}>
+                  <PButton variant="ghost" onClick={() => onizle(t.kod, 'gonder')} disabled={kapali || !!calisan}>
                     <Send size={14} />
                     Trendyol’a gönder
                   </PButton>

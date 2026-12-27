@@ -4,6 +4,27 @@
 kesilsin; fatura başına yapay zekâ maliyeti sıfıra yakın olsun. Bu iş sunucuda
 çalışır, Claude'u hiç çağırmaz; maliyeti sıfırdır.
 
+## BUGÜNKÜ DÜZEN (27 Ara 2026) — aşağıdaki "sabah/akşam turu", "cron" ve "anahtar" anlatımları tarihçedir
+
+BB: "ben panelden ne zaman neye basarsam onu yapsın, sadece imza bana kalsın,
+otomatik hiçbir şey yapmasın, zamanlı olarak bir iş yapmasın."
+
+- GİB'e yalnız paneldeki düğmeyle girilir. Tek kapı `gibGiris()`; iki şart
+  (`gibAnahtari.ts`): düğmeler açık (`alert_state` `gib_giris` = `dugme`) VE iş
+  `dugmeyle()` içinde, yani yönetici oturumlu POST'tan geliyor. Cron, GET ve
+  sayfanın açılması GİB'e gidemez. Eski `acik` değeri hiçbir şey açmaz.
+- Her düğme yalnız kendi işini yapar ve çıkar:
+  `POST /api/fatura?islem=kes` (taslak) · `?islem=yukle` (imzalıları yükle) ·
+  `POST /api/fatura/iade?islem=goster | taslak | iptal` ·
+  `POST /api/fatura/trendyol?islem=onizle | kes | gonder`.
+- İptal talebi taslak değildir: ekranda fatura fatura listelenir, ikinci onay
+  istenir; sunucu yalnız onaylanan sipariş+belge çiftine yollar.
+- Zamanlanmış tek iş 07.10 ve 18.10 hatırlatması: Trendyol'da ve sitede faturası
+  görünmeyen siparişleri okur, liste değiştiyse posta atar. GİB'e girmez.
+- 07.25 (iade) ve 07.35 (Trendyol talepleri) işleri, otomatik yükleme anahtarı ve
+  `?pdf=` önizlemesi kaldırıldı. Yükleme denetimlerinin hepsi aynen duruyor.
+- Test: `src/lib/fatura/__testler__/gibKapisi.test.mts` (sahte ağ).
+
 ## Ne yapar
 
 Her gün iki kez (vercel.json: 04:10 UTC = 07:10 TR ve 15:10 UTC = 18:10 TR; akşam turu 14 Kas 2026'da, imzadan sonra yükleme beklemesin diye eklendi) `/api/fatura`:
@@ -83,18 +104,6 @@ Vercel → nb-steelora → Settings → Environment Variables (Production):
 Şifre yalnız sunucuda durur; hiçbir yere yazılmaz, loglanmaz. Vercel hesabına
 erişen herkes bu bilgiyle fatura kesebilir; Vercel hesabının iki adımlı
 doğrulaması açık olmalı.
-
-## GİB girişi anahtarı (27 Ara 2026)
-
-BB'nin kararı: e-Arşiv Portal'a girişi kendisi yapıyor; "aç" diyene kadar site
-girmez. Tek kapı `gibGiris()` (gib.ts → `gibAnahtari.ts`): `alert_state`
-satırı `gib_giris` = `acik` değilse giriş denenmez (satır yoksa da kapalı).
-
-- Kapalıyken 07.10 ve 18.10 turu GİB'e gitmez; Trendyol'da ve sitede faturası
-  görünmeyen siparişleri okur, liste değişince "Faturası kesilecek sipariş"
-  özetini yollar. 07.25 (iade) ve 07.35 (Trendyol talepleri) hemen biter.
-- Açma/kapama: panel → Fatura, ya da `POST /api/fatura?gib=ac|kapat`. Yayın
-  gerekmez. Kayıtlı giriş bilgisi silinmez; kaldırma kararı BB'nin.
 
 ## Deneme
 

@@ -24,16 +24,13 @@ export function faturaOzetEposta(s: FaturaIsiSonucu): { subject: string; html: s
   const p: string[] = []
   if (s.durduruldu) {
     p.push(
-      '<p style="color:#a00000"><strong>Otomatik yükleme durduruldu.</strong> Trendyol\'a yüklenen bir faturanın ' +
-        'Trendyol\'daki dosyası doğrulanamadı (ayrıntı aşağıda, Hatalar bölümünde). Bu turda başka fatura yüklenmedi; ' +
-        'kontrol edilip sorun giderilene kadar faturalar Trendyol\'a otomatik yüklenmez. Yüklenen dosyayı geri alan ' +
+      '<p style="color:#a00000"><strong>Yükleme durduruldu.</strong> Trendyol\'a yüklenen bir faturanın ' +
+        'Trendyol\'daki dosyası doğrulanamadı (ayrıntı aşağıda, Hatalar bölümünde). Başka fatura yüklenmedi; ' +
+        'sorun anlaşılmadan "Yükle ve gönder" düğmesine yeniden basmayın. Yüklenen dosyayı geri alan ' +
         'bir yol yok; dosya yanlışsa Trendyol satıcı desteğine başvurulur.</p>'
     )
   }
-  const sonrasi =
-    s.yukleme === 'açık'
-      ? 'İmzaladığınızda sistem her birini denetleyip Trendyol\'da kendi siparişine kendisi yükler.'
-      : 'Sonra her birini Trendyol\'da kendi siparişine yükleyin.'
+  const sonrasi = 'İmzaladıktan sonra panelde Fatura sayfasındaki "Yükle ve gönder" düğmesine basın.'
   if (s.yuklendi.length) {
     p.push(`<p>${s.yuklendi.length} imzalı fatura Trendyol'da kendi siparişine yüklendi:</p>`)
     p.push(
@@ -81,8 +78,8 @@ export function faturaOzetEposta(s: FaturaIsiSonucu): { subject: string; html: s
   const elleKesilecek = s.gib === 'kapalı' ? s.kesilecek : []
   if (elleKesilecek.length) {
     p.push(
-      `<p>Faturası Trendyol'da ya da sitede görünmeyen ${elleKesilecek.length} sipariş var. Site GİB'e girmiyor; ` +
-        'faturaları e-Arşiv Portal\'da siz hazırlayıp imzalayın, sonra Trendyol\'da kendi siparişine yükleyin. ' +
+      `<p>Faturası Trendyol'da ya da sitede görünmeyen ${elleKesilecek.length} sipariş var. Taslaklarını ` +
+        'panelde Fatura sayfasındaki "Faturaları kes" düğmesiyle açabilir ya da e-Arşiv Portal\'da kendiniz hazırlayabilirsiniz. ' +
         'Kestiğiniz ama henüz yüklemediğiniz faturanın siparişi de bu listede görünür:</p>'
     )
     p.push(
@@ -142,7 +139,7 @@ function parmakIzi(s: FaturaIsiSonucu): string {
     s.elle.map((e) => `${e.siparis}:${e.neden}`).sort(),
     s.uyari.map((u) => `${u.siparis}:${u.belge}:${u.onay}`).sort(),
     s.hatalar.map((h) => h.replace(/\d{8,}/g, '#')).sort(),
-    // Yalnız GİB girişi kapalıyken eklenir; açıkken iz eskisiyle aynı kalır.
+    // GİB'e girilmeyen günlük bakışta faturasız siparişler de ize girer.
     ...(s.gib === 'kapalı' ? [s.kesilecek.map((k) => k.siparis).sort()] : []),
   ])
   return createHash('sha256').update(icerik).digest('hex').slice(0, 32)

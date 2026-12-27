@@ -8,19 +8,18 @@ import EkFaturalar from './EkFaturalar'
 
 /**
  * Üç adım: 1) Kes (taslak açar) 2) GİB'de imzala (BB, tek SMS) 3) Trendyol'a yükle.
+ * Kendiliğinden çalışan iş yok (27 Ara 2026): her düğme yalnız kendi işini yapar,
+ * sayfanın açılması GİB'e girmez.
  * Sunucudaki denetimler aynen geçerli: şüphede yüklemez, "elle" diye yazar.
  * Ekranda kişi adı gösterilmez; yalnız sipariş numarası ve tutar.
  */
 
 type Durum = {
   kesilecek: number
-  imzaBekleyen: number
-  yuklenecek: number
   elle: { siparis: string; neden: string }[]
   hatalar: string[]
   durduruldu: boolean
-  otomatikYukleme?: string
-  gib?: string
+  dugmeler?: string
   zaman?: string
 }
 
@@ -47,13 +46,10 @@ export default function FaturaClient() {
       const j = await r.json()
       setDurum({
         kesilecek: j.kesilecek?.length ?? 0,
-        imzaBekleyen: j.imzaBekleyen ?? 0,
-        yuklenecek: (j.yuklenecek?.length ?? 0) + (j.musteriyeGonderilecek?.length ?? 0),
         elle: j.elle ?? [],
         hatalar: j.hatalar ?? [],
         durduruldu: !!j.durduruldu,
-        otomatikYukleme: j.otomatikYukleme,
-        gib: j.gib,
+        dugmeler: j.dugmeler,
         zaman: j.zaman,
       })
     } catch (e) {
@@ -73,7 +69,7 @@ export default function FaturaClient() {
       const r = await fetch(`/api/fatura?gib=${is}`, { method: 'POST' })
       if (!r.ok) throw new Error(r.status === 401 ? 'Panel oturumu kapanmış; yeniden giriş yapın.' : 'Ayar kaydedilemedi.')
       const j = await r.json()
-      toast(j.gib === 'açık' ? 'Site yeniden GİB’e girecek.' : 'Site artık GİB’e girmiyor.', 'success')
+      toast(j.dugmeler === 'açık' ? 'Düğmeler açıldı.' : 'Düğmeler kapandı; site GİB’e giremez.', 'success')
       setAcSor(false)
       await oku()
     } catch (e) {
@@ -87,7 +83,7 @@ export default function FaturaClient() {
     setCalisan(is)
     setSonuc(null)
     try {
-      const r = await fetch(is === 'yukle' ? '/api/fatura?yukle=evet' : '/api/fatura', { method: 'POST' })
+      const r = await fetch(`/api/fatura?islem=${is}`, { method: 'POST' })
       if (r.status === 401) throw new Error('Panel oturumu kapanmış; yeniden giriş yapın.')
       const j = await r.json()
       const satirlar: string[] = []
@@ -125,7 +121,7 @@ export default function FaturaClient() {
   // Trendyol ya da GİB yanıt vermediyse "0" yanıltır: faturası kesilmemiş sipariş
   // yokmuş gibi görünür. Hata varken 0 yerine "?" basılır.
   const okunamadi = !durum || durum.hatalar.length > 0
-  const gibKapali = durum?.gib === 'kapalı'
+  const gibKapali = durum?.dugmeler !== 'açık'
   const sayi = (n: number | undefined) => (okunuyor && !durum ? '…' : okunamadi && !n ? '?' : String(n ?? 0))
 
   return (
@@ -134,28 +130,30 @@ export default function FaturaClient() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0 flex-1 space-y-1">
             <p className="text-[13px] font-medium text-[var(--p-ink)]">
-              Sitenin GİB’e girişi: {durum ? (gibKapali ? 'kapalı' : 'açık') : '…'}
+              Fatura düğmeleri: {durum ? (gibKapali ? 'kapalı' : 'açık') : '…'}
             </p>
             <p className="text-[12px] text-[var(--p-muted)]">
               {gibKapali
-                ? 'Site GİB’e girmez, taslak açmaz, fatura yüklemez. Faturaları GİB’de siz hazırlayıp imzalar, Trendyol’a siz yüklersiniz. Faturasız siparişler burada görünür, yenisi olunca e-posta gelir.'
-                : 'Site her gün GİB’e kayıtlı bilgilerle kendisi girer ve taslakları hazırlar.'}
+                ? 'Site GİB’e giremez. Faturaları GİB’de siz hazırlar, Trendyol’a siz yüklersiniz.'
+                : 'Bir düğmeye bastığınızda site GİB’e kayıtlı bilgilerinizle girer, yalnız o işi yapar ve çıkar. İmza sizde.'}{' '}
+              Kendiliğinden hiçbir fatura kesilmez, iptal edilmez ya da yüklenmez. Faturasız siparişler burada görünür, yenisi olunca
+              e-posta gelir.
             </p>
           </div>
           {durum && !gibKapali && (
             <PButton variant="ghost" onClick={() => gibAyarla('kapat')} disabled={gibCalisan}>
-              Girişi kapat
+              Düğmeleri kapat
             </PButton>
           )}
           {gibKapali && !acSor && (
             <PButton variant="ghost" onClick={() => setAcSor(true)} disabled={gibCalisan}>
-              Girişi aç
+              Düğmeleri aç
             </PButton>
           )}
           {gibKapali && acSor && (
             <div className="flex flex-wrap gap-2">
               <PButton onClick={() => gibAyarla('ac')} disabled={gibCalisan}>
-                Evet, site GİB’e girsin
+                Evet, bastığımda GİB’e girsin
               </PButton>
               <PButton variant="ghost" onClick={() => setAcSor(false)} disabled={gibCalisan}>
                 Vazgeç
@@ -166,9 +164,8 @@ export default function FaturaClient() {
       </PCard>
 
       {!gibKapali && <PSayfaNotu>
-        Trendyol ve nbsteelora.com siparişlerinin faturaları her gün 07.10 ve 18.10’da kendiliğinden kesilir; imzadan sonra Trendyol
-        siparişininki Trendyol’a yüklenir, site siparişininki müşterinin e-postasına PDF olarak gider. Beklemek istemediğinizde üç adım:
-        kes, GİB’de imzala, yükle ve gönder. Bu sayfayı telefonunuzun ana ekranına ya da Dock’a ekleyebilirsiniz.
+        Üç adım: kes, GİB’de imzala, yükle ve gönder. Trendyol siparişinin faturası Trendyol’a yüklenir, site siparişininki müşterinin
+        e-postasına PDF olarak gider. Bu sayfayı telefonunuzun ana ekranına ya da Dock’a ekleyebilirsiniz.
       </PSayfaNotu>}
 
       <div className="grid gap-3 sm:grid-cols-3">
@@ -179,7 +176,7 @@ export default function FaturaClient() {
               KES
             </div>
             <p className="text-[28px] font-semibold leading-none text-[var(--p-ink)]">{sayi(durum?.kesilecek)}</p>
-            <p className="text-[12px] text-[var(--p-muted)]">{gibKapali ? 'faturası henüz yüklenmemiş sipariş' : 'faturası kesilmemiş sipariş'}</p>
+            <p className="text-[12px] text-[var(--p-muted)]">faturası henüz yüklenmemiş sipariş</p>
             <PButton className="mt-auto min-h-[52px] text-[15px]" onClick={() => calistir('kes')} disabled={!!calisan || !durum || gibKapali}>
               <FileText size={16} />
               {calisan === 'kes' ? 'Kesiliyor… (~30 sn)' : 'Faturaları kes'}
@@ -193,8 +190,7 @@ export default function FaturaClient() {
               <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--p-ink)] text-[12px] text-white">2</span>
               İMZALA
             </div>
-            <p className="text-[28px] font-semibold leading-none text-[var(--p-ink)]">{gibKapali ? '–' : sayi(durum?.imzaBekleyen)}</p>
-            <p className="text-[12px] text-[var(--p-muted)]">imza bekleyen taslak (GİB’de, tek SMS)</p>
+            <p className="text-[12px] text-[var(--p-muted)]">Açılan taslakları GİB’de siz imzalarsınız (tek SMS).</p>
             <a
               href={GIB}
               target="_blank"
@@ -213,8 +209,7 @@ export default function FaturaClient() {
               <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--p-ink)] text-[12px] text-white">3</span>
               YÜKLE
             </div>
-            <p className="text-[28px] font-semibold leading-none text-[var(--p-ink)]">{gibKapali ? '–' : sayi(durum?.yuklenecek)}</p>
-            <p className="text-[12px] text-[var(--p-muted)]">imzalı, gitmeye hazır (Trendyol’a; site siparişi müşterinin e-postasına)</p>
+            <p className="text-[12px] text-[var(--p-muted)]">Yalnız imzaladıklarınız gider: Trendyol’a, site siparişinde müşterinin e-postasına.</p>
             <PButton className="mt-auto min-h-[52px] text-[15px]" onClick={() => calistir('yukle')} disabled={!!calisan || !durum || gibKapali}>
               <Upload size={16} />
               {calisan === 'yukle' ? 'Yükleniyor… (~40 sn)' : 'Yükle ve gönder'}
@@ -245,7 +240,7 @@ export default function FaturaClient() {
       {durum && (durum.durduruldu || durum.elle.length > 0 || durum.hatalar.length > 0) && (
         <PCard title="Dikkat">
           <ul className="space-y-1 text-[12px] text-[var(--p-muted)]">
-            {durum.durduruldu && <li>Otomatik yükleme bir kontrolden geçmediği için durduruldu; e-postadaki açıklamaya bakın.</li>}
+            {durum.durduruldu && <li>Yükleme bir kontrolden geçmediği için durduruldu; e-postadaki açıklamaya bakın.</li>}
             {durum.elle.map((e, i) => (
               <li key={`e${i}`}>Elle bakılacak: {e.siparis} · {e.neden}</li>
             ))}
@@ -256,7 +251,7 @@ export default function FaturaClient() {
         </PCard>
       )}
 
-      <EkFaturalar />
+      <EkFaturalar kapali={gibKapali} />
 
       <div className="flex items-center gap-3 text-[12px] text-[var(--p-muted)]">
         <PButton variant="ghost" onClick={oku} disabled={okunuyor || !!calisan}>
@@ -264,7 +259,6 @@ export default function FaturaClient() {
           Durumu yenile
         </PButton>
         {durum?.zaman && <span>Son bakış: {durum.zaman}</span>}
-        {durum?.otomatikYukleme && <span>· Otomatik yükleme {durum.otomatikYukleme}</span>}
       </div>
     </div>
   )

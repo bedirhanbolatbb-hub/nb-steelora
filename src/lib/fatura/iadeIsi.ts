@@ -1,7 +1,11 @@
 /**
  * İade belgeleri — bulma ve e-Arşiv İADE taslağı açma (7 Ara 2026).
- * Saf kısım: iadeFatura.ts. Çağıran: /api/fatura/iade (cron günde bir kez,
- * panelde önizleme ve "İade belgelerini kes" düğmesi).
+ * Saf kısım: iadeFatura.ts. Çağıran: /api/fatura/iade — yalnız paneldeki düğmeler
+ * (27 Ara 2026; zamanlanmış iş yok). Her düğme yalnız kendi işini yapar:
+ *  'onizleme' bakar, yazmaz · 'taslak' kısmi iade taslaklarını açar ·
+ *  'iptal' yalnız ekranda gösterilip onaylanan faturalara iptal talebi yollar.
+ * İptal talebi taslak değildir, GİB'e gider; bu yüzden onaylanan liste ayrıca istenir
+ * ve o an yeniden hesaplanan listeyle karşılaştırılır.
  *
  * Kaynaklar:
  *  - Trendyol: satıcının KABUL ettiği iade talepleri (claims, claimItemStatus
@@ -53,8 +57,10 @@ export interface IadeAdayi {
   kalemler: IadeKalemi[] | 'tamami'
 }
 
+export type IadeKipi = 'onizleme' | 'taslak' | 'iptal'
+
 export interface IadeIsiSonucu {
-  kip: 'onizleme' | 'kes'
+  kip: IadeKipi
   zaman: string
   aday: number
   kesilecek: { siparis: string; asilBelge: string; kalemler: { ad: string; adet: number; tutar: number }[]; tutar: number }[]
@@ -174,7 +180,10 @@ async function sinirli<T, R>(ogeler: T[], f: (x: T) => Promise<R>): Promise<R[]>
   return sonuc
 }
 
-export async function iadeIsi(kip: 'onizleme' | 'kes'): Promise<IadeIsiSonucu> {
+/** Ekranda onaylanan iptal: sipariş ve asıl fatura birlikte. */
+export const iptalOnayi = (x: { siparis: string; asilBelge: string }) => `${x.siparis}|${x.asilBelge}`
+
+export async function iadeIsi(kip: IadeKipi, onaylanan: string[] = []): Promise<IadeIsiSonucu> {
   const an = istanbulSimdi()
   const s: IadeIsiSonucu = { kip, zaman: `${an.tarih} ${an.saat}`, aday: 0, kesilecek: [], kesildi: [], iptalEdilecek: [], iptalEdildi: [], mevcut: [], elle: [], hatalar: [] }
 
@@ -272,9 +281,10 @@ export async function iadeIsi(kip: 'onizleme' | 'kes'): Promise<IadeIsiSonucu> {
       isler.push({ aday: a, jp: t.jp, toplam: t.toplam })
     }
 
-    if (kip === 'kes') {
+    if (kip === 'iptal') {
       const db = createServiceClient()
-      for (const ip of iptaller.slice(0, TUR_BASINA_EN_FAZLA)) {
+      const secilen = iptaller.filter((ip) => onaylanan.includes(iptalOnayi({ siparis: ip.aday.siparis, asilBelge: ip.belge })))
+      for (const ip of secilen.slice(0, TUR_BASINA_EN_FAZLA)) {
         // Önce işaret (çift talep olmasın); GİB reddederse geri alınır.
         const simdi = new Date().toISOString()
         const { error } = await db.from('alert_state').insert({
@@ -298,6 +308,9 @@ export async function iadeIsi(kip: 'onizleme' | 'kes'): Promise<IadeIsiSonucu> {
         }
         await bekle(400)
       }
+      if (secilen.length > TUR_BASINA_EN_FAZLA) s.hatalar.push(`${secilen.length - TUR_BASINA_EN_FAZLA} iptal bir sonraki basışa kaldı`)
+    }
+    if (kip === 'taslak') {
       for (const is of isler.slice(0, TUR_BASINA_EN_FAZLA)) {
         try {
           await faturaOlustur(oturum, is.jp)
@@ -307,7 +320,7 @@ export async function iadeIsi(kip: 'onizleme' | 'kes'): Promise<IadeIsiSonucu> {
         }
         await bekle(400)
       }
-      if (isler.length > TUR_BASINA_EN_FAZLA) s.hatalar.push(`${isler.length - TUR_BASINA_EN_FAZLA} iade bir sonraki tura kaldı`)
+      if (isler.length > TUR_BASINA_EN_FAZLA) s.hatalar.push(`${isler.length - TUR_BASINA_EN_FAZLA} iade bir sonraki basışa kaldı`)
     }
     return s
   } catch (e) {

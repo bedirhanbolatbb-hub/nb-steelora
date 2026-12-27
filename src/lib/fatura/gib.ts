@@ -16,7 +16,7 @@
  * okunur (14 Kas 2026; komut ve yanıt biçimi GİB test portalında denendi).
  */
 import { randomUUID } from 'crypto'
-import { GIB_KAPALI, gibAcikMi } from './gibAnahtari'
+import { dugmelerAcikMi, dugmeMi, GIB_DUGMESIZ, GIB_KAPALI } from './gibAnahtari'
 
 const KOK = 'https://earsivportal.efatura.gov.tr'
 const ZAMAN_ASIMI_MS = 20_000
@@ -83,7 +83,8 @@ async function gonder(yol: string, alanlar: Record<string, string>): Promise<Gib
 }
 
 export async function gibGiris(kullanici: string, sifre: string): Promise<GibOturum> {
-  if (!(await gibAcikMi())) throw new GibHatasi(GIB_KAPALI)
+  if (!dugmeMi()) throw new GibHatasi(GIB_DUGMESIZ)
+  if (!(await dugmelerAcikMi())) throw new GibHatasi(GIB_KAPALI)
   const veri = await gonder('/earsiv-services/assos-login', {
     assoscmd: 'anologin',
     rtype: 'json',

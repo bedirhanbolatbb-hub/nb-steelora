@@ -30,14 +30,6 @@
     {
       "path": "/api/cron/vitrin-tazele",
       "schedule": "5 21 * * *"
-    },
-    {
-      "path": "/api/fatura/iade",
-      "schedule": "25 4 * * *"
-    },
-    {
-      "path": "/api/fatura/trendyol",
-      "schedule": "35 4 * * *"
     }
   ]
 }
