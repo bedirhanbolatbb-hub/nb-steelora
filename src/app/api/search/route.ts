@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createPublicClient } from '@/lib/supabase/public'
 import { createServiceClient } from '@/lib/supabase/service'
-import { aramaYap, dizinKur, type AramaDizini, type AramaEki, type AramaSatiri } from '@/lib/catalog/aramaMotoru'
+import { aramaYap, dizinKur, onerilenler, type AramaDizini, type AramaEki, type AramaSatiri } from '@/lib/catalog/aramaMotoru'
 import { LISTING_COLUMNS, kartAlanlari } from '@/lib/catalog/listing'
 
 /**
@@ -12,6 +12,7 @@ import { LISTING_COLUMNS, kartAlanlari } from '@/lib/catalog/listing'
  */
 const PENCERE_SINIRI = 8
 const SAYFA_SINIRI = 48
+const ONERI_SAYISI = 8
 const DIZIN_OMRU_MS = 5 * 60 * 1000
 
 // Salt okunur katalog önbelleği (kişiye özel bir şey yok). Fonksiyon örneği
@@ -62,12 +63,18 @@ export async function GET(request: Request) {
   }
   const { kartlar, yakin, duzeltme } = sonucu
 
+  // Hiç karşılık yoksa öne çıkan ürünler, "sonuç değil" işaretiyle (27 Ara 2026).
+  // `yakin` de yazılır: yayın anında açık sekmedeki eski kod bunları sonuç saymasın.
+  const oneri = kartlar.length === 0 && q.length > 2
+  const gosterilen = oneri ? onerilenler(dizin, ONERI_SAYISI) : kartlar
+
   // Yanıt eskisi gibi dizi: yayın anında açık olan sekmeler eski kodla çalışmayı
   // sürdürür. Listenin bilgisi (gerçek toplam, yazım düzeltmesi) ilk satırda.
-  const sonuc = kartlar.slice(0, sayfaMi ? SAYFA_SINIRI : PENCERE_SINIRI).map(({ product, optionCount }, i) => ({
+  const sonuc = gosterilen.slice(0, sayfaMi ? SAYFA_SINIRI : PENCERE_SINIRI).map(({ product, optionCount }, i) => ({
     ...kartAlanlari(product),
     option_count: optionCount,
-    ...(yakin ? { yakin: true } : {}),
+    ...(yakin || oneri ? { yakin: true } : {}),
+    ...(oneri ? { oneri: true } : {}),
     ...(i === 0 ? { toplam: kartlar.length, ...(duzeltme ? { duzeltme } : {}) } : {}),
   }))
 

@@ -114,7 +114,9 @@ function Icerik() {
 
   // undefined = bekleniyor, null = yanıt alınamadı
   const liste = q.length < 2 ? [] : onbellek.get(anahtar)?.liste ?? (yanit.anahtar === anahtar ? yanit.liste : undefined)
-  const ilk = liste?.[0]
+  // Karşılığı olmayan aramada gelen satırlar sonuç değil, öne çıkan ürünlerdir.
+  const oneriler = liste?.[0]?.oneri ? liste : []
+  const ilk = oneriler.length ? undefined : liste?.[0]
   const toplam = ilk?.toplam ?? liste?.length ?? 0
   const sayfa = aramaSayfasi(q, oturum ? null : tesvik)
   const madenNotu = ilk ? metalNotu(q) : null
@@ -169,10 +171,22 @@ function Icerik() {
             <AramaKisayollari />
           </div>
         ) : !ilk ? (
-          <div className="max-w-xl space-y-6">
-            {!sayfa && <AramaSonucsuz metin={metin} />}
-            <AramaKisayollari />
-          </div>
+          <>
+            <div className="max-w-xl space-y-6">
+              {!sayfa && <AramaSonucsuz metin={metin} />}
+              <AramaKisayollari />
+            </div>
+            {oneriler.length > 0 && (
+              <section className="mt-10">
+                <h2 className="mb-5 font-heading text-[22px] font-medium text-ink">Öne çıkan ürünler</h2>
+                <div className="grid grid-cols-2 gap-x-3 gap-y-7 sm:gap-x-4 md:grid-cols-3 lg:grid-cols-4 lg:gap-x-6 lg:gap-y-10">
+                  {oneriler.map((urun) => (
+                    <ProductCardV2 key={urun.id} product={urun} morph={false} />
+                  ))}
+                </div>
+              </section>
+            )}
+          </>
         ) : (
           <>
             {madenNotu && <p className="mb-2 max-w-2xl font-body text-[14px] leading-relaxed text-ink-soft">{madenNotu}</p>}

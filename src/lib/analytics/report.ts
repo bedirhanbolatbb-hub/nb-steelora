@@ -436,7 +436,8 @@ export type Rapor = {
   sepetKaynaklari: { ad: string; adet: number }[]
   /** Dönemde en az bir kez sepete ekleyen farklı ziyaretçi. */
   sepeteEkleyenZiyaretci: number
-  aramalar: { sorgu: string; adet: number; sonucsuz: boolean }[]
+  /** sonucsuz: birebir karşılık yok; yakin: benzer ürün gösterildi; ayrilan: aramadan sonra başka sayfaya geçmeyen. */
+  aramalar: { sorgu: string; adet: number; sonucsuz: boolean; yakin: boolean; ayrilan: number }[]
   seri: { gun: string; ziyaretci: number; ciro: number }[]
   rizaOrani: number
   katmanBOlay: number
@@ -539,7 +540,12 @@ export async function raporUret(d: Donem): Promise<Rapor> {
   const uyeZiyaretciler = new Set<string>()
   const misafirZiyaretciler = new Set<string>()
   let uyeSiparis = 0
-  const aramalar = new Map<string, { adet: number; sonucsuz: number }>()
+  const aramalar = new Map<string, { adet: number; sonucsuz: number; yakin: number; ayrilan: number }>()
+  // Oturumun arama dışındaki son hareketi: aramadan sonra sitede kaldı mı?
+  const sonHareket = new Map<string, number>()
+  for (const o of olaylar) {
+    if (o.event !== 'search') sonHareket.set(o.session_id, Math.max(sonHareket.get(o.session_id) ?? 0, new Date(o.occurred_at).getTime()))
+  }
   const sepetKaynak = new Map<string, number>()
   const sepeteEkleyenler = new Set<string>()
   const gunluk = new Map<string, { oturumlar: Set<string>; ciro: number }>()
@@ -586,10 +592,12 @@ export async function raporUret(d: Donem): Promise<Rapor> {
     if (o.user_id) uyeZiyaretciler.add(o.session_id)
     else if (!siparisSatiriMi(o)) misafirZiyaretciler.add(o.session_id)
     if (o.event === 'search' && o.search_query) {
-      const mevcut = aramalar.get(o.search_query) || { adet: 0, sonucsuz: 0 }
+      const mevcut = aramalar.get(o.search_query) || { adet: 0, sonucsuz: 0, yakin: 0, ayrilan: 0 }
       mevcut.adet++
       // meta.sonuc = 0 ise sonuçsuz arama (fırsat: eksik ürün/eşleşme).
       if (Number(o.meta?.sonuc) === 0) mevcut.sonucsuz++
+      if (Number(o.meta?.yakin) > 0) mevcut.yakin++
+      if ((sonHareket.get(o.session_id) ?? 0) <= new Date(o.occurred_at).getTime()) mevcut.ayrilan++
       aramalar.set(o.search_query, mevcut)
     }
 
@@ -689,7 +697,7 @@ export async function raporUret(d: Donem): Promise<Rapor> {
       .sort((a, b) => b.adet - a.adet),
     sepeteEkleyenZiyaretci: sepeteEkleyenler.size,
     aramalar: [...aramalar.entries()]
-      .map(([sorgu, v]) => ({ sorgu, adet: v.adet, sonucsuz: v.sonucsuz > 0 }))
+      .map(([sorgu, v]) => ({ sorgu, adet: v.adet, sonucsuz: v.sonucsuz > 0, yakin: v.yakin > 0, ayrilan: v.ayrilan }))
       // Bulunamayan sözcük önce: 15 satırın dışında kalırsa kimse görmez.
       .sort((a, b) => Number(b.sonucsuz) - Number(a.sonucsuz) || b.adet - a.adet)
       .slice(0, 15),

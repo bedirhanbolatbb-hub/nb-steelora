@@ -14,7 +14,7 @@
 import { strict as assert } from 'node:assert'
 import { readFileSync } from 'node:fs'
 import { aramaNormalize, kelimeEslesir, yazimFarki } from '@/lib/catalog/aramaMetni'
-import { aramaYap, dizinKur, type AramaSatiri } from '@/lib/catalog/aramaMotoru'
+import { aramaYap, dizinKur, onerilenler, type AramaSatiri } from '@/lib/catalog/aramaMotoru'
 import { renkGrubu } from '@/lib/catalog/renk'
 import { groupProducts } from '@/lib/catalog/variants'
 import { BAGIMSIZ, DENETIM, SON_KONTROL, type Kart } from './aramaSorgulari.mts'
@@ -177,5 +177,13 @@ const isaretli = kur(urunler.map((u) => ({ ...u, is_featured: u.trendyol_barcode
 assert.equal(aramaYap(isaretli, 'kolye').kartlar[0].product.trendyol_barcode, 'NBK105', 'öne çıkan başta')
 const tukenen = kur(urunler.map((u) => ({ ...u, trendyol_stock: u.trendyol_barcode === 'NBK105' ? 0 : u.trendyol_stock })))
 assert.equal(aramaYap(tukenen, 'kolye').kartlar.at(-1)!.product.trendyol_barcode, 'NBK105', 'tükenen sonda')
+
+// 27 Ara 2026: "güve", "moth" boş dönmüştü.
+for (const q of ['güve', 'moth', 'pervane']) assert.ok(ara(q).yakin && ara(q).kartlar.slice(0, 4).every((k) => /kelebek/i.test(`${k.product.display_title} ${k.product.trendyol_title}`)), q)
+for (const q of ['butterfly', 'necklace', 'snake', 'kartanesi', 'kar tanesi']) assert.ok(ara(q).kartlar.length > 0 && !ara(q).yakin, q)
+// Karşılığı olmayan arama boş kalır; öneri ayrı listedir, stoğu tek kalan ve erkek ürün girmez.
+assert.equal(ara('ejderha').kartlar.length, 0)
+const oneriler = onerilenler(dizin, 8)
+assert.ok(oneriler.length === 8 && oneriler.every((k) => Number(k.product.trendyol_stock) > 1 && k.product.gender !== 'men'), 'öneriler')
 
 console.log('✓ arama motoru')

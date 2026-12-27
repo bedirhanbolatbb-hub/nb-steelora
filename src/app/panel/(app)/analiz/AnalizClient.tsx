@@ -574,14 +574,17 @@ export default function AnalizClient({
           )}
         </PCard>
         <PCard title="Aramalar">
-          <p className="px-4 pb-2 text-[11px] text-[var(--p-muted)]">Sonuç bulunamayan aramalar önce gelir.</p>
+          <p className="px-4 pb-2 text-[11px] text-[var(--p-muted)]">Tam karşılığı bulunmayan aramalar önce gelir. “Çıktı”: aramadan sonra başka sayfaya geçmeyen; “kaldı”: siteyi gezmeye devam eden.</p>
           <ul className="divide-y divide-[var(--p-line)] text-[12px]">
             {rapor.aramalar.length === 0 && <li className="px-4 py-6 text-center text-[var(--p-muted)]">Veri yok.</li>}
             {rapor.aramalar.map((a) => (
               <li key={a.sorgu} className="flex items-center justify-between gap-2 px-4 py-2">
                 <span className="truncate text-[var(--p-ink)]">{a.sorgu}</span>
                 <span className="flex shrink-0 items-center gap-1.5">
-                  {a.sonucsuz && <PBadge tone="warning">sonuçsuz</PBadge>}
+                  {a.sonucsuz && <PBadge tone={a.yakin ? 'neutral' : 'warning'}>{a.yakin ? 'benzeri gösterildi' : 'sonuçsuz'}</PBadge>}
+                  <span className="text-[var(--p-muted)]">
+                    {a.ayrilan === 0 ? 'kaldı' : a.ayrilan === a.adet ? 'çıktı' : `${a.ayrilan} çıktı, ${a.adet - a.ayrilan} kaldı`}
+                  </span>
                   <span className="tabular-nums">{sayi(a.adet)}</span>
                 </span>
               </li>

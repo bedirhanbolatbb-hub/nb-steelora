@@ -129,7 +129,9 @@ function AramaPenceresi({ onClose }: { onClose: () => void }) {
   const bekliyor = yaziyor && yanit.q !== q
   // Yeni yanıt gelene kadar önceki satırlar yerinde durur, liste titremez.
   const liste = yaziyor ? yanit.liste : []
-  const ilk = liste?.[0]
+  // Karşılığı olmayan aramada gelen satırlar sonuç değil, öne çıkan ürünlerdir.
+  const oneri = Boolean(liste?.[0]?.oneri)
+  const ilk = oneri ? undefined : liste?.[0]
   const sayfa = yaziyor ? aramaSayfasi(q, oturum ? null : tesvik) : null
   const madenNotu = ilk ? metalNotu(yanit.q) : null
   const tumu = `/arama?q=${encodeURIComponent(metin.trim())}`
@@ -243,6 +245,7 @@ function AramaPenceresi({ onClose }: { onClose: () => void }) {
             <div className="space-y-5 p-5">
               <AramaSonucsuz metin={metin.trim()} />
               <AramaKisayollari kapat={onClose} />
+              {oneri && <p className="font-body text-[12px] font-semibold uppercase tracking-[0.1em] text-ink">Öne çıkan ürünler</p>}
             </div>
           )}
 
@@ -256,7 +259,7 @@ function AramaPenceresi({ onClose }: { onClose: () => void }) {
           )}
           {madenNotu && <p className={NOT}>{madenNotu}</p>}
 
-          {liste?.map((product) => (
+          {(!oneri || !sayfa) && liste?.map((product) => (
             <KatmanBaglantisi
               key={product.id}
               href={`/urun/${product.slug}`}

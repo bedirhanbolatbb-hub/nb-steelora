@@ -93,6 +93,7 @@ const NITELIK = new Set([
 const BITISIK: [RegExp, string][] = [
   [/\btek tas/g, 'tektas'],
   [/\bsu yolu/g, 'suyolu'],
+  [/\bkar tane/g, 'kartane'],
   [/\bhal hal/g, 'halhal'],
   [/\bay (?:& |ve )?yildiz/g, 'ayyildiz'],
   [/\bdeniz (?=yildiz|kiz|kabu)/g, 'deniz'],
@@ -124,6 +125,11 @@ const AYNI: Record<string, string[]> = {
   isim: ['harf'], takim: ['set'], kombin: ['set'], gerdanlik: ['kolye'], bilezik: ['kelepce'],
   sarm: ['charm'], goz: ['nazar'], kurdele: ['fiyonk'], kirmizi: ['bordo'],
   minik: ['kucuk', 'minimal'], ufak: ['kucuk', 'minimal'], iri: ['buyuk', 'oversize'], sallanan: ['sallantili'], sarkan: ['sallantili'],
+  // 27 Ara 2026: yabancı dilde yazılan ("moth") aramalar boş dönüyordu.
+  necklace: ['kolye'], earring: ['kupe'], earrings: ['kupe'], bracelet: ['bileklik'], ring: ['yuzuk'], rings: ['yuzuk'], anklet: ['halhal'],
+  butterfly: ['kelebek'], moon: ['ay'], star: ['yildiz'], sun: ['gunes'], heart: ['kalp'], snake: ['yilan'], flower: ['cicek'], clover: ['yonca'],
+  swan: ['kugu'], cat: ['kedi'], pearl: ['inci'], leaf: ['yaprak'], feather: ['tuy'], snowflake: ['kartanesi'], angel: ['melek'], bee: ['ari'],
+  steel: ['celik'], chain: ['zincir'], hoop: ['halka'], letter: ['harf'],
 }
 
 /**
@@ -141,6 +147,9 @@ const YAKIN: Record<string, string[]> = {
   // 1 Ara 2026 ölçümü: "lil", "lily", "lilyum", "lülyum" ve "badem" sonuçsuzdu.
   lily: ['cicek'], lilyum: ['cicek'], lulyum: ['cicek'], zambak: ['cicek'], lale: ['cicek'], gul: ['cicek'], orkide: ['cicek'], manolya: ['cicek'],
   menekse: ['cicek'], lotus: ['cicek'], badem: ['damla'],
+  // 27 Ara 2026: "güve" ve "moth" boş döndü; katalogda en yakın figür kelebek.
+  guve: ['kelebek'], moth: ['kelebek'], pervane: ['kelebek'],
+  kus: ['tuy', 'kugu', 'kanatli'], baykus: ['tuy', 'kugu', 'kanatli'], kartal: ['tuy', 'kugu', 'kanatli'],
   yilbasi: ['hediye'], noel: ['hediye'], yil: ['hediye'], dogum: ['hediye'], anne: ['hediye'], subat: ['hediye', 'sevgili'], bayram: ['hediye'],
   ogretmen: ['hediye'], kutu: ['hediye'], paket: ['hediye'],
 }
@@ -435,6 +444,24 @@ function kartla<T extends AramaSatiri>(belgeler: Belge<T>[], secenek = ''): List
     // Seçenek sayısı basılan kartta harf gizlenir; harfi aranan takının kartı harfini yazar.
     return { product: bulunan ?? g.cover, optionCount: bulunan && adHarfi(bulunan.display_title) ? 0 : g.optionCount }
   })
+}
+
+/**
+ * Hiçbir karşılığı bulunmayan aramada gösterilen ürünler (27 Ara 2026): ekran boş
+ * kalmasın. Sonuç DEĞİLDİR, pencere de öyle söyler ("öne çıkan ürünler"). Panelden
+ * öne çıkarılanlar, sonra yeniler; stoğu tek kalan, erkek ve set ürünler girmez.
+ */
+export function onerilenler<T extends AramaSatiri>(dizin: AramaDizini<T>, adet: number): ListingCard<T>[] {
+  return kartla(
+    dizin.belgeler
+      .filter(({ satir }) => Number(satir.trendyol_stock) > 1 && satir.gender !== 'men' && !setMi(satir))
+      .sort(
+        (a, b) =>
+          Number(Boolean(b.satir.is_featured)) - Number(Boolean(a.satir.is_featured)) ||
+          zaman(b.satir) - zaman(a.satir) ||
+          a.satir.id.localeCompare(b.satir.id)
+      )
+  ).slice(0, adet)
 }
 
 /**

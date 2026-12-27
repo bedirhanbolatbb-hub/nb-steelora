@@ -12,6 +12,8 @@ import { aramaNormalize } from './aramaMetni'
 export type AramaKarti = Product & {
   /** Birebir karşılık yok; liste en yakınlardan oluşuyor. */
   yakin?: boolean
+  /** Hiç karşılık yok; satırlar sonuç değil, öne çıkan ürünler. */
+  oneri?: boolean
   /** Yalnız ilk satırda: bulunan bütün kartların sayısı, düzeltilmiş yazım. */
   toplam?: number
   duzeltme?: string
@@ -75,10 +77,11 @@ let sonYazilan = ''
 export function aramaYaz(q: string, liste: AramaKarti[]): void {
   if (q === sonYazilan) return
   sonYazilan = q
-  const adet = liste[0]?.toplam ?? liste.length
+  const oneri = Boolean(liste[0]?.oneri)
+  const adet = oneri ? 0 : liste[0]?.toplam ?? liste.length
   const sayfa = adet === 0 ? aramaSayfasi(q, null) : null
   izle('search', {
     searchQuery: q,
-    meta: sayfa ? { sayfa: sayfa.href } : liste[0]?.yakin ? { sonuc: 0, yakin: adet } : { sonuc: adet },
+    meta: sayfa ? { sayfa: sayfa.href } : liste[0]?.yakin && !oneri ? { sonuc: 0, yakin: adet } : { sonuc: adet },
   })
 }
