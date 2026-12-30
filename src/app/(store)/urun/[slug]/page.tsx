@@ -544,6 +544,9 @@ export default async function UrunDetayPage({
                 ? [
                     {
                       title: 'Ürün açıklaması',
+                      // Ürüne özel yazılmış anlatım açık gelir (31 Ara 2026): 397 üründe
+                      // artık ürünü, ölçüsünü ve kardeşlerini anlatıyor; kapalıyken okunmuyordu.
+                      acik: Boolean(elleAciklama),
                       content: (
                         <div className={cokKare ? 'space-y-4' : 'gap-6 sm:flex'}>
                           {/* Kare fotoğraf 512–1500 px; bu boyda her telefonda net. */}

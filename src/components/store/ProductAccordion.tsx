@@ -6,17 +6,21 @@ import { ChevronDown } from 'lucide-react'
 type Section = {
   title: string
   content: React.ReactNode
+  /** Sayfa açıldığında açık gelsin. İlk bölüm her zaman açıktır. */
+  acik?: boolean
 }
 
 /**
- * Bilgi bölümleri; ilki açık gelir.
+ * Bilgi bölümleri; ilki ve `acik` işaretli olanlar açık gelir.
  *
  * 22 Ara 2026: bölümler BİRBİRİNİ KAPATMAZ. Eskiden tek bölüm açık kalıyordu;
  * üstteki uzun bölüm kapanınca sayfa kısalıyor, basılan başlık ekranın 200–620
  * px yukarısına kaçıyor, müşteri açtığı içeriği göremiyordu.
  */
 export default function ProductAccordion({ sections }: { sections: Section[] }) {
-  const [acik, setAcik] = useState<ReadonlySet<string>>(() => new Set(sections.slice(0, 1).map((s) => s.title)))
+  const [acik, setAcik] = useState<ReadonlySet<string>>(
+    () => new Set(sections.filter((s, i) => i === 0 || s.acik).map((s) => s.title))
+  )
 
   const degistir = (baslik: string) =>
     setAcik((onceki) => {
