@@ -83,6 +83,17 @@ export default async function HakkimizdaPage() {
             Her ürünün malzemesi kendi sayfasında yazar: 316L paslanmaz çelik, kaplama pirinç
             ya da boncuk. Gelen her parçayı kontrol eder, kusurlu olanı göndermeyiz.
           </p>
+          {/* 30 Ara 2026: tek cümle, yalnız bu sayfada (ürün sayfasına ve alt bilgiye konmaz). */}
+          <p>
+            Trendyol mağazamızın siparişlerini ve stoklarını, yine kendi geliştirdiğimiz{' '}
+            <a
+              href="https://karpanel.app"
+              className="text-accent-deep underline underline-offset-4 hover:text-ink transition-colors"
+            >
+              KarPanel
+            </a>{' '}
+            yazılımıyla takip ediyoruz.
+          </p>
         </div>
 
         {atolyeGorseli && (
