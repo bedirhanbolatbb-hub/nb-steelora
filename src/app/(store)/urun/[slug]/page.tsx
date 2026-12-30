@@ -22,7 +22,7 @@ import { odemeGuvenceKisa } from '@/lib/metin/guven'
 import { kartOdemesiAcikMi } from '@/lib/tosla/client'
 import { saticiPuaniOku } from '@/lib/metin/saticiPuani'
 import { SaticiPuaniKarti } from '@/components/store/SaticiPuani'
-import { aciklamaBloklari, iddiaTemizle } from '@/lib/catalog/description'
+import { aciklamaBloklari, iddiaTemizle, ilgiliSiz } from '@/lib/catalog/description'
 import { materialLabel, materialNote, materialShort } from '@/lib/catalog/material'
 import { bakimBolumu, urunKunyesi, yuzukOlcusu } from '@/lib/catalog/urunBilgisi'
 import { ONERI_KOLONLARI, satistaOlanlar, urunOnerileri } from '@/lib/catalog/oneriVerisi'
@@ -290,7 +290,7 @@ export default async function UrunDetayPage({
   // gerçek onaylı yorum varsa basılır.
   const seoDescription = plainText(
     [
-      ...(elleAciklama ? [elleAciklama] : bloklar.giris),
+      ...(elleAciklama ? [ilgiliSiz(elleAciklama)] : bloklar.giris),
       ...bloklar.icerik,
       ...kunye.tablo.map(([ad, deger]) => `${ad}: ${deger}.`),
       ...kunye.ek,

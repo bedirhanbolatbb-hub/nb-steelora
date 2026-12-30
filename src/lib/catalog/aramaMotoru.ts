@@ -180,7 +180,7 @@ export function dizinKur<T extends AramaSatiri>(satirlar: T[], ekler?: ReadonlyM
 
   const belgeler = satirlar.map((satir): Belge<T> => {
     const ek = ekler?.get(satir.id)
-    const renk = renkGrubu(ek?.renk, satir.trendyol_title)
+    const renk = renkGrubu(ek?.renk, satir.trendyol_title, satir.display_title)
     const metalRengi = renk === 'altin' || renk === 'gumus'
     const malzeme = MALZEME_ADI[satir.material_type ?? '']
     const kelimeler = new Map<string, number>()

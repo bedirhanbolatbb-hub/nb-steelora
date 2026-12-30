@@ -1,4 +1,4 @@
-import { aciklamaBloklari, iddiaTemizle } from '@/lib/catalog/description'
+import { aciklamaBloklari, iddiaTemizle, ilgiliSiz } from '@/lib/catalog/description'
 import { materialCare } from '@/lib/catalog/material'
 import { plainText, truncate } from '@/lib/seo'
 
@@ -108,7 +108,7 @@ export function beslemeAciklamasi(u: AciklamaGirdisi): string {
 
   // Panelde yazılmış açıklama tek başına yeter; Trendyol metniyle karıştırılmaz.
   const panel = u.panelAciklamasi
-    ? cumleler(iddiaTemizle(plainText(u.panelAciklamasi)).replace(/(^|\s)Premium\s+/gi, '$1'))
+    ? cumleler(iddiaTemizle(plainText(ilgiliSiz(u.panelAciklamasi))).replace(/(^|\s)Premium\s+/gi, '$1'))
         // "316L Paslanmaz Çelik küpe." — malzeme cümlesi aşağıda zaten var.
         .filter((c) => uygun(c) && !/^(316L Paslanmaz Çelik|Kaplama Pirinç) \p{L}+\.$/iu.test(c))
     : []

@@ -1,10 +1,9 @@
 import {
-  addakiMetalRengi,
-  alandakiMetalRengi,
   aramaBasligi,
   digerRenk,
   setParcaSayisi,
   sinirda,
+  urunMetalRengi,
   type AramaBasligi,
 } from '@/lib/catalog/aramaBasligi'
 import { yuzdeIndirimli } from '@/lib/campaigns/vitrinFiyat'
@@ -145,9 +144,11 @@ const TAS_RENKLERI = ['Siyah', 'Beyaz', 'Pembe', 'Mor', 'Mavi', 'Yeşil', 'Kırm
  * etmediği genel bir değer; adda yazan renklere çevrilir, yoksa alan boş kalır.
  * Maden değil RENK: "Altın rengi / Gümüş rengi" (site süzgeciyle aynı sözcük).
  */
-export function renkDegeri(u: Pick<BeslemeUrunu, 'trendyol_title' | 'trendyol_color'>): string | null {
+export function renkDegeri(
+  u: Pick<BeslemeUrunu, 'trendyol_title' | 'trendyol_color'> & { display_title?: string | null; override_title?: string | null }
+): string | null {
   const ad = String(u.trendyol_title ?? '')
-  const metal = addakiMetalRengi(ad) ?? alandakiMetalRengi(u.trendyol_color)
+  const metal = urunMetalRengi({ gorunenAd: u.display_title ?? u.override_title, trendyolAdi: ad, renk: u.trendyol_color })
   const diger = digerRenk(u.trendyol_color)
   const addaki = TAS_RENKLERI.filter((r) => new RegExp(`(?<!\\p{L})${r}(?!\\p{L})`, 'u').test(ad))
   const metalAdi = metal === 'Gold Renk' ? 'Altın rengi' : metal === 'Gümüş Renk' ? 'Gümüş rengi' : null
@@ -189,7 +190,7 @@ export const adiBekliyorMu = (u: Pick<BeslemeUrunu, 'trendyol_barcode' | 'displa
 
 /** Aynı vitrin adı + aynı metal rengi: "erkek örgü zincir kolye|Gümüş Renk". */
 const adAnahtari = (u: BeslemeUrunu) =>
-  `${normalizeTitle(u.display_title)}|${addakiMetalRengi(u.trendyol_title) ?? alandakiMetalRengi(u.trendyol_color) ?? ''}`
+  `${normalizeTitle(u.display_title)}|${urunMetalRengi({ gorunenAd: u.display_title, trendyolAdi: u.trendyol_title, renk: u.trendyol_color }) ?? ''}`
 
 /**
  * Birkaç AYRI ürünün paylaştığı vitrin adları. Ad, kartın kapağına bakılarak bir

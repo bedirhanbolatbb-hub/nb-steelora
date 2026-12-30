@@ -131,6 +131,16 @@ export function iddiaTemizle(line: string): string {
   return text.replace(/(^|[.!?…]\s+)([a-zçğıöşü])/g, (_, once: string, harf: string) => once + harf.toLocaleUpperCase('tr-TR'))
 }
 
+/**
+ * Panelde yazılan ürün anlatımının son paragrafı başka sayfalara bağlantı verir
+ * (`<p data-ilgili="1">`, 31 Ara 2026). Müşteri sayfada görür; ürün beslemesi,
+ * yapısal veri ve ölçü okuması ALMAZ: o cümleler başka ürünleri anlatıyor.
+ * NBKP004'te büyük boyun "6 cm"i küçük küpenin ölçüsü diye basılmıştı.
+ */
+export function ilgiliSiz(html: string | null | undefined): string {
+  return String(html ?? '').replace(/<p\b[^>]*\bdata-ilgili\b[^>]*>[\s\S]*?<\/p>/gi, ' ')
+}
+
 /** Kargo & İade sekmesinin zaten kapsadığı pazaryeri cümleleri. */
 const POLICY_SENTENCES = [
   /hijyenik nedenlerle/i,

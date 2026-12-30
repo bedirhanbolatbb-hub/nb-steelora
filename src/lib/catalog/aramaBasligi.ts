@@ -200,6 +200,20 @@ export function alandakiMetalRengi(renk: string | null | undefined): MetalRengi 
   return null
 }
 
+/**
+ * Ürünün metal rengi — başlık, açıklama, yapısal veri ve besleme için TEK SIRA
+ * (31 Ara 2026). Mağaza adında açıkça yazan renk kazanır: o ad fotoğrafla
+ * denetlendi. NBKP088 altın rengi olduğu hâlde Trendyol'un "Renk" alanı "Gümüş";
+ * adı "— Altın Rengi" derken Google'a "Gümüş Renk" gidiyordu.
+ */
+export function urunMetalRengi(u: {
+  gorunenAd?: string | null
+  trendyolAdi?: string | null
+  renk?: string | null
+}): MetalRengi | null {
+  return addakiMetalRengi(u.gorunenAd) ?? addakiMetalRengi(u.trendyolAdi) ?? alandakiMetalRengi(u.renk)
+}
+
 /** Trendyol "Renk" alanındaki taş/mine/boncuk rengi ("Bordo"); maden rengi, harf ve boşta null. */
 export function digerRenk(renk: string | null | undefined): string | null {
   const r = String(renk ?? '').trim()
@@ -347,7 +361,7 @@ export function aramaBasligi(u: BaslikGirdisi): AramaBasligi {
   const tamAd = duzelt(u.trendyolAdi) || duzelt(u.gorunenAd)
   const ty = u.harf ? tamAd.replace(BASTAKI_HARF, '') : tamAd
   const vitrin = duzelt(u.gorunenAd).replace(/\s+[—–-]\s+.*$|\s*·.*$/u, '')
-  const metal = addakiMetalRengi(ty) ?? alandakiMetalRengi(u.renk)
+  const metal = urunMetalRengi({ gorunenAd: u.gorunenAd, trendyolAdi: ty, renk: u.renk })
   const diger = digerRenk(u.renk)
   const malzeme = MALZEME_ADI[String(u.malzeme ?? '')] ?? null
   const cins = CINSIYET_ADI[String(u.cinsiyet ?? '')] ?? ''

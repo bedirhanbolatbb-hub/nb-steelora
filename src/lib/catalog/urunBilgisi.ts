@@ -87,7 +87,7 @@ export function urunRengi(urun: KunyeUrunu, yazilan?: string | null): { metin: s
     }
     return { metin: renkMetni(yazilan), grup }
   }
-  const grup = addaki ?? metalRengi(urun.trendyol_title) ?? renkGrubu(urun.trendyol_color, urun.trendyol_title)
+  const grup = addaki ?? metalRengi(urun.trendyol_title) ?? renkGrubu(urun.trendyol_color, urun.trendyol_title, urun.override_title)
   if (!grup) return null
   return { grup, metin: grup === 'diger' ? buyukBaslat(String(urun.trendyol_color).toLocaleLowerCase('tr-TR')) : RENK_ADI[grup] }
 }

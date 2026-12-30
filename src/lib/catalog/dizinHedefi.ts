@@ -1,4 +1,4 @@
-import { addakiMetalRengi, alandakiMetalRengi, digerRenk } from './aramaBasligi'
+import { digerRenk, urunMetalRengi } from './aramaBasligi'
 import { adHarfi, pickCover, type GroupableProduct } from './variants'
 
 /**
@@ -23,7 +23,10 @@ export type DizinUrunu = GroupableProduct & {
 
 /** Addaki açık beyan önce gelir; harf ürününde renk alanı harfi taşır, sayılmaz. */
 export function ayiranRenk(u: DizinUrunu): string | null {
-  return addakiMetalRengi(u.trendyol_title) ?? alandakiMetalRengi(u.trendyol_color) ?? digerRenk(u.trendyol_color)
+  return (
+    urunMetalRengi({ gorunenAd: u.display_title, trendyolAdi: u.trendyol_title, renk: u.trendyol_color }) ??
+    digerRenk(u.trendyol_color)
+  )
 }
 
 /** Sayfayı kardeşlerinden ayıran renk ve harf; ikisi de yoksa null. */

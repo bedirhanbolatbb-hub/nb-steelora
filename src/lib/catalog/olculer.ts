@@ -15,6 +15,8 @@
  * sayı ölçü sayılmaz, bulunamazsa satır BASILMAZ.
  */
 
+import { ilgiliSiz } from './description'
+
 /** "45 cm", "6,5 cm", "60cm", "12 mm" — birim ZORUNLU. */
 const OLCU = /(?<![\d.,])(\d{1,3}(?:[.,]\d)?)\s?(cm|mm)(?![\wçğıöşü])/i
 
@@ -55,7 +57,7 @@ export function urunOlcusu(urun: {
     ayikla(urun.variant_label) ??
     ayikla(urun.override_title ?? urun.display_title) ??
     ayikla(urun.trendyol_title) ??
-    ayikla(urun.override_description) ??
+    ayikla(ilgiliSiz(urun.override_description)) ??
     ayikla(urun.trendyol_description)
   )
 }

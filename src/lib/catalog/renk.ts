@@ -57,8 +57,8 @@ export function renkOzelligi(ozellikler: { attributeName?: string; attributeValu
  */
 function addanRenk(ad: string | null | undefined): RenkGrubu | null {
   const a = kucuk(ad ?? '')
-  if (/(^|\s)(gold|altın)\s+(renk|kadın)/.test(a)) return 'altin'
-  if (/(^|\s)(gümüş|silver)\s+(renk|kadın)/.test(a)) return 'gumus'
+  if (/(^|\s)(gold|altın)\s+(renk|rengi|kadın)/.test(a)) return 'altin'
+  if (/(^|\s)(gümüş|silver)\s+(renk|rengi|kadın)/.test(a)) return 'gumus'
   return null
 }
 
@@ -67,17 +67,23 @@ function addanRenk(ad: string | null | undefined): RenkGrubu | null {
  * yazmıyorsa null döner: ürün hiçbir renk seçeneğinde görünmez, yanlış gruba
  * da düşmez.
  */
-export function renkGrubu(trendyolRengi: string | null | undefined, trendyolAdi?: string | null): RenkGrubu | null {
+export function renkGrubu(
+  trendyolRengi: string | null | undefined,
+  trendyolAdi?: string | null,
+  /** Vitrin adı: "— Altın Rengi" yazıyorsa alanı ve Trendyol adını yener (31 Ara 2026, NBKP088). */
+  magazaAdi?: string | null
+): RenkGrubu | null {
   const r = kucuk(trendyolRengi ?? '')
   if (!r) return null
+  const addaki = () => addanRenk(magazaAdi) ?? addanRenk(trendyolAdi)
   // 22 Ara 2026: beş üründe alan ile başlık çelişiyor (NBP003, NBP004, NBP006
   // altın renkli ama alan "Gümüş"; NBK069 ve NBB136 tersi) ve fotoğraf başlığı
   // doğruluyor. İki metal rengi çelişirse başlık kazanır; "Bordo" gibi başka
   // bir renk yazıyorsa alan kalır, çünkü taşın rengini söylüyor.
-  if (r === 'altın' || r === 'gold') return addanRenk(trendyolAdi) ?? 'altin'
-  if (r === 'gümüş' || r === 'silver') return addanRenk(trendyolAdi) ?? 'gumus'
+  if (r === 'altın' || r === 'gold') return addaki() ?? 'altin'
+  if (r === 'gümüş' || r === 'silver') return addaki() ?? 'gumus'
   // Tek ya da iki karakter: harf seçeneği (A, B, Ç…), renk değil.
-  if (r.length <= 2) return addanRenk(trendyolAdi)
+  if (r.length <= 2) return addaki()
   return 'diger'
 }
 
