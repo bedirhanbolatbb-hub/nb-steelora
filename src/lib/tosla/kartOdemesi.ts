@@ -99,7 +99,8 @@ export type TamamlaSonucu =
   | { sonuc: 'bekliyor' }
   | { sonuc: 'basarisiz'; neden: string | null; bankaKodu?: string | null }
   | { sonuc: 'inceleme'; neden: string }
-  | { sonuc: 'kapali' }
+  /** Sipariş iptal edilmiş, para da alınmamış. `kart`: o denemenin maskeli kartı (panel tanısı). */
+  | { sonuc: 'kapali'; kart?: string | null }
   | { sonuc: 'bulunamadi' }
   | { sonuc: 'hata'; neden: string; gecici: boolean }
 
@@ -165,8 +166,10 @@ export async function kartOdemesiniTamamla(
       // ayrı uyarı gider (iade Tosla panelinden yapılır) ve müşteriye
       // "kontrol ediliyor" denir; para alınmadıysa sipariş kapalıdır.
       if (kart.ortam !== a.kimlik.ortam) return { sonuc: 'kapali' }
+      let denenenKart: string | null = null
       try {
         const q = await odemeyiSorgula(a.kimlik, siparisNo, a.fetchImpl)
+        denenenKart = q.kartMaskeli
         if (q.durum === 'odendi') {
           const neden = 'sipariş iptal edilmişken ödeme alındı — tutarı Tosla İşim panelinden müşteriye iade edin'
           await incelemeBildir('İptal edilmiş siparişe ödeme geldi', siparisNo, neden, q)
@@ -175,7 +178,7 @@ export async function kartOdemesiniTamamla(
       } catch (e) {
         return { sonuc: 'hata', neden: kisalt(e), gecici: e instanceof ToslaHatasi ? e.gecici : true }
       }
-      return { sonuc: 'kapali' }
+      return { sonuc: 'kapali', kart: denenenKart }
     }
     return { sonuc: 'hata', neden: `beklenmeyen sipariş durumu: ${siparis.status}`, gecici: false }
   }

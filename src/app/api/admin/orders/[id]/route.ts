@@ -65,7 +65,13 @@ export async function PATCH(
         await stokKuyrugunuIsle('[panel-tosla-sor]')
       })
     }
-    return NextResponse.json({ success: true, sonuc: r.sonuc, neden: 'neden' in r ? (r.neden ?? null) : null })
+    return NextResponse.json({
+      success: true,
+      sonuc: r.sonuc,
+      neden: 'neden' in r ? (r.neden ?? null) : null,
+      // İptal edilmiş denemede hangi bankanın kartı kullanılmış (31 Ara 2026).
+      kart: 'kart' in r ? (r.kart ?? null) : null,
+    })
   }
 
   if (hedef === 'cancelled') {
