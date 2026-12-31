@@ -151,6 +151,24 @@ const panel = await dene('/panel/siparisler', CHROME)
 esit('panel, oturumsuz → giriş sayfasına', { tur: panel.tur, hedef: panel.hedef, yazim: panel.yazim }, { tur: 'yonlendirme:307', hedef: '/panel/login', yazim: 0 })
 const giris = await dene('/panel/login', CHROME)
 esit('panel girişi: nonce politikası + önbellek yok', { tur: giris.tur, csp: giris.csp, onbellek: giris.onbellek }, { tur: 'gecir', csp: true, onbellek: 'no-store, max-age=0, must-revalidate' })
+// 31 Ara 2026: politika isteğe de yazılmalı. Next betiklere nonce'u İSTEKTEKİ
+// başlıktan basar; yalnız yanıtta kalınca panelin bütün betikleri engellenmişti.
+const nonceUyumu = async (yol: string, cerez?: string) => {
+  const olay = { waitUntil: () => {} } as unknown as Parameters<typeof proxy>[1]
+  const yanit = await proxy(
+    new NextRequest(`https://www.nbsteelora.com${yol}`, { headers: { 'user-agent': CHROME, ...(cerez ? { cookie: cerez } : {}) } }),
+    olay
+  )
+  const politika = yanit.headers.get('content-security-policy')
+  const istekte = yanit.headers.get('x-middleware-request-content-security-policy')
+  const nonce = yanit.headers.get('x-middleware-request-x-nonce')
+  return Boolean(politika && nonce && istekte === politika && politika.includes(`'nonce-${nonce}'`))
+}
+esit('panel girişi: nonce isteğe de yazılır', await nonceUyumu('/panel/login'), true)
+esit('ödeme: nonce isteğe de yazılır', await nonceUyumu('/odeme'), true)
+const { panelCerezDegeri } = await import('../../admin/panelOturumu.ts')
+process.env.ADMIN_SECRET_TOKEN = 'deneme-anahtari'
+esit('panel (oturumlu): nonce isteğe de yazılır', await nonceUyumu('/panel/siparisler', `admin_token=${await panelCerezDegeri('deneme-anahtari')}`), true)
 const odeme = await dene('/odeme', IPHONE)
 esit('ödeme: nonce politikası + önbellek yok, sayım yok', { tur: odeme.tur, csp: odeme.csp, onbellek: odeme.onbellek, yazim: odeme.yazim, isaret: odeme.isaret }, { tur: 'gecir', csp: true, onbellek: 'no-store, max-age=0, must-revalidate', yazim: 0, isaret: null })
 const girisSayfasi = await dene('/giris', CHROME)

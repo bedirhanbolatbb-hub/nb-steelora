@@ -175,14 +175,22 @@ export async function proxy(request: NextRequest, event: NextFetchEvent) {
       request.cookies.get('admin_token')?.value,
       process.env.ADMIN_SECRET_TOKEN
     )
+    // 31 Ara 2026: politika İSTEĞE de yazılır, müşteri yollarındaki gibi. Next
+    // betiklere nonce'u istekteki başlıktan basar; yalnız yanıta yazılınca
+    // panelin bütün betikleri engelleniyor, hiçbir düğme çalışmıyordu.
+    const panelBasliklari = new Headers(request.headers)
+    panelBasliklari.set('x-nonce', nonce)
+    panelBasliklari.set('Content-Security-Policy', csp)
+    const panelYaniti = () =>
+      guvenlikEkle(NextResponse.next({ request: { headers: panelBasliklari } }), csp, true)
     if (pathname === '/panel/login') {
       if (authed) return NextResponse.redirect(new URL('/panel', request.url))
-      return guvenlikEkle(NextResponse.next(), csp, true)
+      return panelYaniti()
     }
     if (!authed) {
       return NextResponse.redirect(new URL('/panel/login', request.url))
     }
-    return guvenlikEkle(NextResponse.next(), csp, true)
+    return panelYaniti()
   }
 
   if (!KAPILI_SAYFALAR.has(pathname)) return guvenlikEkle(NextResponse.next(), cspSabit(false), true)
