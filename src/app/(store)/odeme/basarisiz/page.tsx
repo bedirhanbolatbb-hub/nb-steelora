@@ -4,9 +4,10 @@ import KartDenemesiniSil from '@/components/store/odeme/KartDenemesiniSil'
 import { dugmeSinifi } from '@/components/ui/Button'
 import { Clock, XCircle } from 'lucide-react'
 import { whatsappUrl } from '@/lib/contact'
+import { TRENDYOL_MAGAZA_URL } from '@/lib/kanallar'
 import type { SiparisSatiri } from '@/lib/orders/siparisTipi'
 import { createServiceClient } from '@/lib/supabase/service'
-import { bankaYanitiAciklamasi } from '@/lib/tosla/bankaYaniti'
+import { bankaYanitiAciklamasi, kartSistemindenOlabilir } from '@/lib/tosla/bankaYaniti'
 import { KART_SIPARIS_DESENI } from '@/lib/tosla/ortak'
 
 export const dynamic = 'force-dynamic'
@@ -108,6 +109,27 @@ export default async function BasarisizPage({
   const bankaKodu = kart?.banka_kodu ?? null
   const aciklama = bankaYanitiAciklamasi(bankaKodu, bankaNedeni)
 
+  // 31 Ara 2026: ret bizim tarafımızdan da kaynaklanıyor olabilir (kod 12, 3D
+  // yanıtı okunamadı). İki ayrı müşteri üçer kez denedi, hiçbiri geçmedi:
+  // burada "tekrar dene" değil, siparişi bitiren yol öne çıkar.
+  const sistemden = reddedildi && kartSistemindenOlabilir(bankaKodu, bankaNedeni)
+  const tekrarDene = (
+    <Link prefetch={false} href="/odeme" className={dugmeSinifi(sistemden ? 'outline' : 'primary', 'md')}>
+      {sistemden ? 'Kartla yeniden dene' : 'Tekrar Dene'}
+    </Link>
+  )
+  /* 21 Kas 2026: kartı reddedilen müşteriye ikinci yol tek tıkla —
+     ödeme adımı havale/EFT seçili açılır (sepet aynı kalır). */
+  const havaleIleOde = (
+    <Link
+      prefetch={false}
+      href="/odeme?yontem=havale"
+      className={dugmeSinifi(sistemden ? 'primary' : 'outline', 'md')}
+    >
+      Havale / EFT ile öde
+    </Link>
+  )
+
   return (
     <div className="max-w-lg mx-auto px-4 py-20 text-center">
       {(reddedildi || order?.status === 'cancelled') && <KartDenemesiniSil />}
@@ -115,11 +137,14 @@ export default async function BasarisizPage({
         <XCircle size={32} className="text-red-600" />
       </div>
       <h1 className="font-heading text-[32px] text-ink mb-3">
-        Ödeme Başarısız
+        {sistemden ? 'Kartla ödeme tamamlanamadı' : 'Ödeme Başarısız'}
       </h1>
       <p className="text-[15px] font-body text-ink-soft mb-3 leading-relaxed">
-        Ödeme işlemi tamamlanamadı{reddedildi ? '; kartınızdan çekim yapılmadı' : ''}. Kart bilgilerinizi kontrol
-        edip tekrar deneyebilir, farklı bir kart kullanabilir ya da havale/EFT ile ödeyebilirsiniz.
+        {sistemden
+          ? 'Kartınızdan çekim yapılmadı; sepetiniz ve indiriminiz duruyor. Siparişinizi beklemeden tamamlamak için havale/EFT ile ödeyebilirsiniz.'
+          : `Ödeme işlemi tamamlanamadı${
+              reddedildi ? '; kartınızdan çekim yapılmadı' : ''
+            }. Kart bilgilerinizi kontrol edip tekrar deneyebilir, farklı bir kart kullanabilir ya da havale/EFT ile ödeyebilirsiniz.`}
       </p>
       {aciklama && (
         <p className="text-[15px] font-body text-ink mb-3 leading-relaxed">{aciklama}</p>
@@ -131,22 +156,17 @@ export default async function BasarisizPage({
         </p>
       )}
       <div className={`mx-auto flex max-w-[340px] flex-col items-stretch gap-3 ${bankaNedeni ? '' : 'mt-5'}`}>
-        <Link
-          prefetch={false}
-          href="/odeme"
-          className={dugmeSinifi('primary', 'md')}
-        >
-          Tekrar Dene
-        </Link>
-        {/* 21 Kas 2026: kartı reddedilen müşteriye ikinci yol tek tıkla —
-            ödeme adımı havale/EFT seçili açılır (sepet aynı kalır). */}
-        <Link
-          prefetch={false}
-          href="/odeme?yontem=havale"
-          className={dugmeSinifi('outline', 'md')}
-        >
-          Havale / EFT ile öde
-        </Link>
+        {sistemden ? (
+          <>
+            {havaleIleOde}
+            {tekrarDene}
+          </>
+        ) : (
+          <>
+            {tekrarDene}
+            {havaleIleOde}
+          </>
+        )}
         <a
           href={whatsappUrl(
             siparisNo
@@ -167,6 +187,20 @@ export default async function BasarisizPage({
           Alışverişe devam et
         </Link>
       </div>
+      {sistemden && (
+        <p className="mt-6 text-[13px] font-body text-ink-soft leading-relaxed">
+          Kartla ödemek isterseniz ürünlerimiz{' '}
+          <a
+            href={TRENDYOL_MAGAZA_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline underline-offset-4 hover:text-ink"
+          >
+            Trendyol mağazamızda
+          </a>{' '}
+          da satışta.
+        </p>
+      )}
     </div>
   )
 }

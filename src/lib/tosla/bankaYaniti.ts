@@ -16,8 +16,11 @@
 const KODLAR: Record<string, string> = {
   '05':
     'Bankanız işlemi onaylamadı. Kartın internet alışverişine açık olduğunu bankanızın uygulamasından kontrol edebilir ya da başka bir kartla deneyebilirsiniz.',
+  // 31 Ara 2026: birbirinden bağımsız iki müşterinin denemeleri bu kodla
+  // reddedildi; "bankanızdan internet alışverişini açın" demek sebebi kesinmiş
+  // gibi karta yüklüyordu. İki olasılık da yazılır (bkz. kartSistemindenOlabilir).
   '12':
-    'Bankanız işlemi geçersiz saydı. Bu çoğunlukla kartın internet alışverişine kapalı olmasından ya da kart türünün bu ödemeye izin vermemesinden kaynaklanır; bankanızın uygulamasından internet alışverişini açabilir ya da başka bir kartla deneyebilirsiniz.',
+    'Banka bu işlemi geçersiz saydı. Sebep kartın internet alışverişine kapalı olması olabileceği gibi kart ödeme sistemimizdeki bir aksaklık da olabilir.',
   '14': 'Kart numarası bankada bulunamadı. Numarayı kontrol edip yeniden deneyin.',
   '51': 'Kartınızın kullanılabilir limiti ya da bakiyesi bu tutar için yetersiz.',
   '54': 'Kartınızın son kullanma tarihi geçmiş görünüyor. Başka bir kartla deneyebilirsiniz.',
@@ -34,19 +37,41 @@ const KODLAR: Record<string, string> = {
 const UC_D =
   '3D Secure doğrulaması tamamlanamadı (bankanızın gönderdiği tek kullanımlık şifre adımı). Yeniden deneyebilir ya da başka bir kartla ödeyebilirsiniz.'
 
+/** Küçük harf + noktasız ı → i: "Insufficient" Türkçe kurala göre "ınsufficient" oluyor, desen tutmuyordu. */
+const duz = (mesaj: string | null | undefined): string =>
+  typeof mesaj === 'string' ? mesaj.toLocaleLowerCase('tr-TR').replace(/ı/g, 'i') : ''
+
 export function bankaYanitiAciklamasi(
   kod: string | null | undefined,
   mesaj: string | null | undefined
 ): string | null {
   const k = typeof kod === 'string' ? kod.trim() : ''
   if (k && KODLAR[k]) return KODLAR[k]
-  const m = typeof mesaj === 'string' ? mesaj.toLocaleLowerCase('tr-TR') : ''
+  const m = duz(mesaj)
   if (!m) return null
   if (/3d|3-d|secure|notenrolled/.test(m)) return UC_D
   if (/not valid|invalid transaction|geçersiz işlem|gecersiz islem/.test(m)) return KODLAR['12']
   if (/do not honou?r|onaylanmad/.test(m)) return KODLAR['05']
   if (/insufficient|yetersiz/.test(m)) return KODLAR['51']
   if (/expired|süresi dolmuş|son kullanma/.test(m)) return KODLAR['54']
-  if (/not permitted|izin verilmeyen|kapalı/.test(m)) return KODLAR['57']
+  if (/not permitted|izin verilmeyen|kapali/.test(m)) return KODLAR['57']
   return null
+}
+
+/**
+ * Ret müşterinin kartından değil, üye işyeri tanımımızdan ya da ödeme
+ * kuruluşundan da kaynaklanıyor olabilir mi? (31 Ara 2026)
+ *
+ * Kod 12 ("Transaction is not valid"), 3D kaydı bulunamadı (NotEnrolled; 16
+ * Kas'ta tanım eksikliğinden çıkmıştı) ve 3D yanıtı okunamadı (Parse Hatası).
+ * Bu yanıtlarda aynı kartla yeniden denemek müşteriyi oyalıyor: iki müşteri üçer
+ * kez denedi, hiçbiri geçmedi. Sonuç sayfası bu durumda önce havale/EFT'yi
+ * gösterir. Bakiye, limit, süresi dolmuş kart gibi yanıtlar buraya girmez.
+ */
+export function kartSistemindenOlabilir(
+  kod: string | null | undefined,
+  mesaj: string | null | undefined
+): boolean {
+  if (typeof kod === 'string' && kod.trim() === '12') return true
+  return /not valid|invalid transaction|geçersiz işlem|gecersiz islem|parse|notenrolled/.test(duz(mesaj))
 }

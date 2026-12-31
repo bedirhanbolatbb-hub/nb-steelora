@@ -66,5 +66,12 @@ sorulan.length = 0
 await bekleyenKartOdemeleriniSupur(sahteDb([satir('NBS-3', iz({ durum: 'bekliyor' }), 3)]).db, { kimlik, fetchImpl, simdi, azamiMs: -1 })
 esit('süre dolduysa yeni sipariş sorulmaz', sorulan, [])
 
+console.log('reddedilen denemenin izi')
+const maskeliYanit = async () =>
+  new Response(JSON.stringify({ Code: 0, OrderId: 'NBS-4', RequestStatus: 0, BankResponseCode: '12', BankResponseMessage: 'Transaction is not valid.', CardNo: '41111111****1111', Amount: 10000, Currency: 949 }))
+const dort = sahteDb([satir('NBS-4', iz({ durum: 'bekliyor', islem_no: '7' }), 3)])
+await bekleyenKartOdemeleriniSupur(dort.db, { kimlik, fetchImpl: maskeliYanit, simdi })
+esit('maskeli kart reddedilen denemede de saklanır', [dort.yazilan['NBS-4']?.durum, dort.yazilan['NBS-4']?.kart, dort.yazilan['NBS-4']?.islem_no], ['basarisiz', '41111111****1111', '7'])
+
 console.log(`\n  ${gecti} geçti, ${kaldi} kaldı`)
 process.exit(kaldi ? 1 : 0)

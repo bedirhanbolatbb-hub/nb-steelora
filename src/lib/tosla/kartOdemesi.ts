@@ -196,7 +196,14 @@ export async function kartOdemesiniTamamla(
   }
 
   const k = kararVer(Number(siparis.total) || 0, q)
-  const banka = { banka_kodu: q.bankaKodu, banka_mesaji: q.bankaMesaji, ...(q.islemNo ? { islem_no: q.islemNo } : {}) }
+  // Maskeli kart reddedilen denemede de saklanır (31 Ara 2026): hangi bankaların
+  // kartlarının geçmediği ancak ilk altı haneden görülür, Tosla'ya da o sorulur.
+  const banka = {
+    banka_kodu: q.bankaKodu,
+    banka_mesaji: q.bankaMesaji,
+    ...(q.islemNo ? { islem_no: q.islemNo } : {}),
+    ...(q.kartMaskeli ? { kart: q.kartMaskeli } : {}),
+  }
 
   if (k.tur === 'bekle') return { sonuc: 'bekliyor' }
 
