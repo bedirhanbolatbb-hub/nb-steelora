@@ -5,6 +5,8 @@ import { dugmeSinifi } from '@/components/ui/Button'
 import { Clock, XCircle } from 'lucide-react'
 import { whatsappUrl } from '@/lib/contact'
 import { TRENDYOL_MAGAZA_URL } from '@/lib/kanallar'
+import { havaleHazirMi, havaleIndirimiAktifMi } from '@/lib/odeme/havale'
+import { havaleAyariOku } from '@/lib/odeme/havaleAyari'
 import type { SiparisSatiri } from '@/lib/orders/siparisTipi'
 import { createServiceClient } from '@/lib/supabase/service'
 import { bankaYanitiAciklamasi, kartSistemindenOlabilir } from '@/lib/tosla/bankaYaniti'
@@ -113,6 +115,12 @@ export default async function BasarisizPage({
   // yanıtı okunamadı). İki ayrı müşteri üçer kez denedi, hiçbiri geçmedi:
   // burada "tekrar dene" değil, siparişi bitiren yol öne çıkar.
   const sistemden = reddedildi && kartSistemindenOlabilir(bankaKodu, bankaNedeni)
+  // Panelde açık bir havale indirimi varsa burada da söylenir: kartı geçmeyen
+  // müşteri ikinci yolun daha uygun olduğunu ödeme adımına dönmeden görsün.
+  const havaleAyari = reddedildi ? await havaleAyariOku() : null
+  const havaleOrani =
+    havaleHazirMi(havaleAyari) && havaleIndirimiAktifMi(havaleAyari, new Date()) ? havaleAyari.indirimOrani : 0
+  const havaleNotu = havaleOrani > 0 ? ` Havale/EFT ile ödemede %${havaleOrani} ek indirim uygulanır.` : ''
   const tekrarDene = (
     <Link prefetch={false} href="/odeme" className={dugmeSinifi(sistemden ? 'outline' : 'primary', 'md')}>
       {sistemden ? 'Kartla yeniden dene' : 'Tekrar Dene'}
@@ -141,10 +149,10 @@ export default async function BasarisizPage({
       </h1>
       <p className="text-[15px] font-body text-ink-soft mb-3 leading-relaxed">
         {sistemden
-          ? 'Kartınızdan çekim yapılmadı; sepetiniz ve indiriminiz duruyor. Siparişinizi beklemeden tamamlamak için havale/EFT ile ödeyebilirsiniz.'
+          ? `Kartınızdan çekim yapılmadı; sepetiniz ve indiriminiz duruyor. Siparişinizi beklemeden tamamlamak için havale/EFT ile ödeyebilirsiniz.${havaleNotu}`
           : `Ödeme işlemi tamamlanamadı${
               reddedildi ? '; kartınızdan çekim yapılmadı' : ''
-            }. Kart bilgilerinizi kontrol edip tekrar deneyebilir, farklı bir kart kullanabilir ya da havale/EFT ile ödeyebilirsiniz.`}
+            }. Kart bilgilerinizi kontrol edip tekrar deneyebilir, farklı bir kart kullanabilir ya da havale/EFT ile ödeyebilirsiniz.${havaleNotu}`}
       </p>
       {aciklama && (
         <p className="text-[15px] font-body text-ink mb-3 leading-relaxed">{aciklama}</p>
