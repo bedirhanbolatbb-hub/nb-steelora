@@ -164,7 +164,9 @@ export async function POST(request: Request) {
       odemeOturumu = await odemeOturumuAc(kimlik, {
         siparisNo: orderNumber,
         tutarKurus: kurusa(total),
-        aciklama: `NB Steelora siparişi ${orderNumber}`,
+        // Türkçe harf taşımaz (1 Oca 2027): Tosla'ya giden alanlar içinde harf
+        // kodlamasına bağlı olan tek alan buydu, bankaya kadar gidebiliyor.
+        aciklama: `NB Steelora ${orderNumber}`,
         donusAdresi: donusAdresi(),
       })
     } catch (e: any) {

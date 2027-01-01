@@ -51,6 +51,12 @@ export interface KartIzi {
   yetki_kodu?:   string | null
   /** Tosla'nın maskeli kart gösterimi (ilk 6 + son 4) — destek için. */
   kart?:         string | null
+  /**
+   * Bankanın doğrulama adımı (dönüşteki MdStatus; 1 Oca 2027): '1' ise müşteri
+   * bankasının şifresini doğru girdi. Ret buna rağmen geldiyse kart internete
+   * açıktır, sebep kartta aranmaz.
+   */
+  uc_d?:         string | null
   odendi_at?:    string | null
   sonuc_at?:     string | null
   neden?:        string | null
@@ -147,7 +153,7 @@ export async function incelemeBildir(baslik: string, siparisNo: string, neden: s
 export async function kartOdemesiniTamamla(
   db: SupabaseClient,
   siparisNo: string,
-  a: { kimlik: ToslaKimlik; fetchImpl?: FetchImpl; etiket?: string },
+  a: { kimlik: ToslaKimlik; fetchImpl?: FetchImpl; etiket?: string; ucD?: string | null },
 ): Promise<TamamlaSonucu> {
   const etiket = a.etiket ?? '[kart]'
   const { data: siparis, error } = await db.from('orders').select('*').eq('order_number', siparisNo).maybeSingle()
@@ -206,6 +212,7 @@ export async function kartOdemesiniTamamla(
     banka_mesaji: q.bankaMesaji,
     ...(q.islemNo ? { islem_no: q.islemNo } : {}),
     ...(q.kartMaskeli ? { kart: q.kartMaskeli } : {}),
+    ...(a.ucD ? { uc_d: a.ucD } : {}),
   }
 
   if (k.tur === 'bekle') return { sonuc: 'bekliyor' }

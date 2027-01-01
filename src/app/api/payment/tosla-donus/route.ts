@@ -3,6 +3,7 @@ import { createServiceClient } from '@/lib/supabase/service'
 import { odemeBildirimleriniGonder, stokKuyrugunuIsle } from '@/lib/odeme/odemeSonrasi'
 import { alan, donusImzasiDogru, toslaKimligi } from '@/lib/tosla/client'
 import { KART_SIPARIS_DESENI, kartOdemesiniTamamla } from '@/lib/tosla/kartOdemesi'
+import { ucDSonucu } from '@/lib/tosla/tani'
 
 /**
  * Tosla ödeme dönüşü (12 Kasım 2026).
@@ -68,7 +69,13 @@ async function isle(request: Request): Promise<NextResponse> {
   }
 
   const db = createServiceClient()
-  const r = await kartOdemesiniTamamla(db, siparisNo, { kimlik, etiket: '[tosla-donus]' })
+  // MdStatus karara girmez, yalnız iz bırakır: ret bankanın doğrulamasından
+  // önce mi sonra mı geldi, sonradan ancak buradan anlaşılır.
+  const r = await kartOdemesiniTamamla(db, siparisNo, {
+    kimlik,
+    etiket: '[tosla-donus]',
+    ucD: ucDSonucu(alan(alanlar, 'MdStatus')),
+  })
   // `odeme=kart`: teşekkür sayfası ödemeyi yeniden doğrular ve sepeti boşaltır.
   const tamam = `/siparis-tamamlandi?siparis=${encodeURIComponent(siparisNo)}&odeme=kart`
   switch (r.sonuc) {

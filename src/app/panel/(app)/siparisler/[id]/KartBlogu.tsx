@@ -17,6 +17,8 @@ export type KartBilgisi = {
   bankaMesaji: string | null
   /** Bankanın yanıt kodu (ISO 8583, ör. 05, 12, 51) — 21 Kas 2026'dan beri gösterilir. */
   bankaKodu: string | null
+  /** Bankanın doğrulama adımı ('1' = müşteri şifreyi doğru girdi) — 1 Oca 2027'den beri saklanır. */
+  ucD: string | null
   neden: string | null
   oturum: string | null
   odendi: string | null
@@ -111,6 +113,7 @@ export default function KartBlogu({ k, siparisId, odenmedi }: { k: KartBilgisi; 
         {k.odendi && satir('Ödendi', ts(k.odendi))}
         {sebep && k.durum !== 'odendi' && satir('Sebep', sebep)}
         {k.bankaKodu && k.durum !== 'odendi' && satir('Banka yanıt kodu', k.bankaKodu)}
+        {k.ucD && k.durum !== 'odendi' && satir('Bankanın şifre adımı', k.ucD === '1' ? 'Geçildi' : 'Geçilmedi')}
       </dl>
       {aciklama && <p className="mt-3 text-[12px]">{aciklama}</p>}
       {d.aciklama && <p className="mt-3 text-[12px] text-[var(--p-muted)]">{d.aciklama}</p>}
