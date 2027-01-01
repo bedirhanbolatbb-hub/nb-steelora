@@ -37,7 +37,10 @@
 // (MSY m.5/1-g). (3) Üye olmadan cayma yolu (kargo takip sayfası) eklendi.
 // (4) "Görseller temsilidir" yerine yapay zekâ görsellerinin işaretlendiği yazıldı.
 // Onaylanan her sürümün değişmeyen kopyası public/sozlesme/<sürüm>.html dosyasıdır.
-export const SOZLESME_SURUMU = '2026-12-22.1'
+// 01.01.2027 — tüketici hakem heyeti sınırı (237.000 TL, 2027). Yasal sınırın yıllık
+// güncellemesi; tarafların hak ve borçları değişmedi. Metindeki sayı değiştiği için
+// onaylanan kopya da yenilendi.
+export const SOZLESME_SURUMU = '2027-01-01.1'
 
 /**
  * Yasal süreler ve eşikler — TEK KAYNAK (Faz 20'de mevzuattan doğrulandı).
@@ -88,13 +91,13 @@ export const BANKA_YANSIMA_LABEL = `${BANKA_YANSIMA_IS_GUNU.min}–${BANKA_YANSI
 export const ONARIM_DEGISIM_IS_GUNU = 30
 
 /**
- * Tüketici hakem heyeti parasal sınırı — 2026 yılı.
- * RG 23/12/2025-33116 sayılı Tebliğ m.3. İl/ilçe ayrımı 7392 sayılı Kanunla
+ * Tüketici hakem heyeti parasal sınırı — 2027 yılı.
+ * RG 25/12/2026-33471 sayılı Tebliğ m.3 (yürürlük 1/1/2027; başvuru günü esas). İl/ilçe ayrımı 7392 sayılı Kanunla
  * kaldırıldı: TEK eşik. Her yıl yeniden değerleme oranında artar — yıl
  * başında güncelleyin.
  */
-export const HAKEM_HEYETI_SINIRI_TL = 186_000
-export const HAKEM_HEYETI_YILI = 2026
+export const HAKEM_HEYETI_SINIRI_TL = 237_000
+export const HAKEM_HEYETI_YILI = 2027
 
 /**
  * Onaylanan metnin değişmeyen kopyası (22 Ara 2026). Sayfalar her zaman GÜNCEL

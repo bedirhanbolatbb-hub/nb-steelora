@@ -25,6 +25,36 @@ export type InstagramPaylasimi = {
 
 export const INSTAGRAM_PAYLASIMLARI: InstagramPaylasimi[] = [
   {
+    yayin: '2027-01-10T19:30:00+03:00',
+    baslik: 'Leopar küpe, mektup kolye',
+    barkodlar: ['NBKP107', 'NBK200'],
+  },
+  {
+    yayin: '2027-01-07T13:15:00+03:00',
+    baslik: 'Bir bordo, üç küpe',
+    barkodlar: ['NBKP092-1', 'NBKP091-', 'NBKP088'],
+  },
+  {
+    yayin: '2027-01-06T19:30:00+03:00',
+    baslik: 'Kruvasan model bombeli küpe',
+    barkodlar: ['NBKP055'],
+  },
+  {
+    yayin: '2027-01-04T19:30:00+03:00',
+    baslik: 'Vintage küpe neyle takılır?',
+    barkodlar: ['NBKP055', 'NBKP098', 'NBKP092-1'],
+  },
+  {
+    yayin: '2027-01-02T19:30:00+03:00',
+    baslik: 'Kulağın haritası',
+    barkodlar: ['NBKP013'],
+  },
+  {
+    yayin: '2027-01-01T19:30:00+03:00',
+    baslik: 'Bahar en çok kışın özlenir',
+    barkodlar: ['NBK083'],
+  },
+  {
     yayin: '2026-12-29T13:15:00+03:00',
     baslik: 'Yeni yıl için kendinize bir hediye',
     barkodlar: ['NBKP107', 'NBK195', 'NBKP092-1', 'NBB131'],

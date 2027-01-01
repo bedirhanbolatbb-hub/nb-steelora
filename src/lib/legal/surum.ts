@@ -62,7 +62,8 @@ export const MESAFELI_SURUMU: MetinSurumu = {
   // bendi çıkarıldı (mühür kullanılmıyor); tek istisna kişiye özel ürünler.
   // 22 Ara 2026: iade taşıyıcısı, üye olmadan cayma yolu, fiyat değişikliği
   // cümlesinin kalkması, yapay zekâ görselleri (bkz. lib/legal/sozlesme.ts).
-  yururluk: '2026-12-22',
+  // 1 Oca 2027: hakem heyeti sınırının yıllık güncellemesi.
+  yururluk: '2027-01-01',
 }
 
 /** ISO tarihi GG.AA.YYYY biçimine çevirir. Geçersizse olduğu gibi döner. */

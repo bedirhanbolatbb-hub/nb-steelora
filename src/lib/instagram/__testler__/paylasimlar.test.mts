@@ -19,8 +19,8 @@ assert.ok(liste.every((p) => an(p.yayin) <= an('2026-12-22T12:00:00+03:00')))
 
 // En yeni gönderi 10 günden eskiyse seçki kapanır; hiç gönderi yoksa da.
 assert.equal(paylasimSeckisiTaze(an('2026-12-22T12:00:00+03:00')), true)
-assert.equal(paylasimSeckisiTaze(an('2027-01-08T12:00:00+03:00')), true)
-assert.equal(paylasimSeckisiTaze(an('2027-01-08T13:16:00+03:00')), false)
+assert.equal(paylasimSeckisiTaze(an('2027-01-20T19:00:00+03:00')), true)
+assert.equal(paylasimSeckisiTaze(an('2027-01-20T19:31:00+03:00')), false)
 assert.equal(paylasimSeckisiTaze(an('2026-11-01T00:00:00+03:00')), false)
 
 console.log(`✓ Instagram seçkisi (${INSTAGRAM_PAYLASIMLARI.length} gönderi)`)
