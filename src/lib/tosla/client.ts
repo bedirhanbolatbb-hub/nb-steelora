@@ -179,7 +179,13 @@ export async function toslaIstegi(
     if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error('nesne değil')
     return v as Kayit
   } catch {
-    throw new ToslaHatasi(`Tosla yanıtı okunamadı (${yontem}, HTTP ${yanit.status})`, undefined, yanit.status >= 500)
+    // 429: Tosla art arda gelen istekleri kısa süre geri çeviriyor (ölçüldü, 1 Oca
+    // 2027). Kesin hata sayılırsa iptal isteği hiç işlenmeden iadeye geçilirdi.
+    throw new ToslaHatasi(
+      `Tosla yanıtı okunamadı (${yontem}, HTTP ${yanit.status})`,
+      undefined,
+      yanit.status >= 500 || yanit.status === 429,
+    )
   }
 }
 

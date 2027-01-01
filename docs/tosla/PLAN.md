@@ -104,3 +104,28 @@ eklenebilir mi, yoksa ayrı başvuru mu (12 Kas 20.22'de soruldu).
 - Canlı: alt bilgi "Visa, Mastercard ve Troy kartlarla ödeme alınır.", llms.txt kartı anıyor.
 - Tripwire (deneme öncesi): Aktif 412 / Pasif 108 / Tümü 520 · /urunler 24 kart · NBH008 stok 10.
 - Sıradaki: BB'nin deneme alışverişi (NBH008 ₺299,92) → "Ödendi" → panelden iptal → tripwire.
+
+## 1 Ocak 2027 — bizim taraf baştan sona incelendi (kart reddi bizden mi?)
+Sonuç: HAYIR. Dayanaklar, her biri canlı kayıttan:
+- Tosla'ya giden istek 17 Kas'taki başarılı ödemeden beri aynı (client.ts'te fark yok):
+  sipariş no, tutar, 949, taksit 0, dönüş adresi, açıklama. Kart bilgisi bize hiç gelmez,
+  istek gönderilirken kartın hangi bankanın olduğunu bilmeyiz.
+- Taksit 0 = tek çekim; iki bağımsız açık kaynak kitaplık (npm: typescript-pos 0.14.0,
+  @voxyfy/anadolupay 1.4.3) aynı alanları aynı değerlerle gönderiyor.
+- Tosla'nın kendi kaydı (history) geçen ve geçmeyen dokuz denemede aynı: satış, TL,
+  taksit 0, doğru tutar. Fark yalnız kartın bankası: VakıfBank geçti, Akbank ve Garanti
+  geçmedi.
+- Kod 12'li beş denemenin beşinde de bankanın şifre adımı geçilmiş ve işlem bankanın
+  onay sistemine ulaşıp referans numarası almış; ret oradan dönmüş. Şifre adımında
+  düşen denemelerde kod "MD:…" biçiminde ve referans numarası yok.
+Yani kart internet alışverişine açık, istek doğru; ret Tosla ile o bankalar arasında.
+
+Bunun için eklenenler:
+- `GET /api/admin/tosla-tani?siparis=NBS-…` ya da `?bin=404308` (panel oturumu, yalnız
+  okuma; lib/tosla/tani.ts). Tosla art arda istekte 429 veriyor: az ve sırayla sorulur.
+- Şifre adımının sonucu (MdStatus) her denemede `metadata.kart.uc_d`'de saklanır, panelde
+  "Bankanın şifre adımı" satırı.
+- Panel → Ayarlar → "Kartla ödeme notu": geçmeyen kartlar müşteriye denemeden önce
+  söylenir. Tosla düzeltip o bankanın kartıyla bir ödeme GEÇTİĞİNDE boşaltılır.
+- 429 geçici hata sayılır (iptal işlenmeden iadeye geçilmesin).
+- Açıklama alanı Türkçe harf taşımaz.

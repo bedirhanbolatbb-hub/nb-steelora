@@ -10,8 +10,8 @@ const esit = (ad: string, bulunan: unknown, beklenen: unknown) => {
 }
 const basla = (s: string | null, on: string) => (s ?? '').startsWith(on)
 
-esit('müşterinin gördüğü mesaj (kod yok)', basla(a(null, 'Transaction is not valid.'), 'Banka bu işlemi geçersiz saydı'), true)
-esit('kod 12', basla(a('12', null), 'Banka bu işlemi geçersiz saydı'), true)
+esit('müşterinin gördüğü mesaj (kod yok)', basla(a(null, 'Transaction is not valid.'), 'Bankanızın doğrulama adımı tamamlandı'), true)
+esit('kod 12', basla(a('12', null), 'Bankanızın doğrulama adımı tamamlandı'), true)
 esit('kod 12 suçu yalnız karta yüklemez', a('12', null)?.includes('kart ödeme sistemimizdeki'), true)
 esit('kod mesajdan önce gelir', basla(a('51', 'Transaction is not valid.'), 'Kartınızın kullanılabilir limiti'), true)
 esit('3D mesajı', basla(a(null, '3D Secure doğrulama esnasında bir problem ile karşılaşıldı .NotEnrolled.T2'), '3D Secure doğrulaması'), true)

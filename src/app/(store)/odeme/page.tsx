@@ -62,7 +62,7 @@ const ALAN_ADLARI: Record<OdemeAlani, string> = {
 }
 
 type Yontem = 'kart' | 'havale'
-type HavaleBilgisi = { hazir: boolean; banka?: string; alici?: string; iban?: string }
+type HavaleBilgisi = { hazir: boolean; banka?: string; alici?: string; iban?: string; kartNotu?: string }
 
 /** 32 haneli rastgele numara: aynı siparişin iki kez açılmasını önler. */
 const yeniIstekNo = () =>
@@ -736,6 +736,13 @@ export default function OdemePage() {
                       <div className="mb-2">
                         <KartLogolari />
                       </div>
+                    )}
+                    {/* 1 Oca 2027: panelden yazılan not (Ayarlar → Kartla ödeme notu).
+                        Geçmeyen kartı müşteri denemeden önce bilsin. */}
+                    {havaleBilgi?.kartNotu && (
+                      <p className="mb-2 rounded-[4px] border border-line bg-bg px-3 py-2 text-ink">
+                        {havaleBilgi.kartNotu}
+                      </p>
                     )}
                     <p>
                       Kartınızı Tosla&apos;nın güvenli sayfasında girersiniz; bankanız 3D Secure ile onaylar, kart

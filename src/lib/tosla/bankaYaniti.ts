@@ -16,11 +16,12 @@
 const KODLAR: Record<string, string> = {
   '05':
     'Bankanız işlemi onaylamadı. Kartın internet alışverişine açık olduğunu bankanızın uygulamasından kontrol edebilir ya da başka bir kartla deneyebilirsiniz.',
-  // 31 Ara 2026: birbirinden bağımsız iki müşterinin denemeleri bu kodla
-  // reddedildi; "bankanızdan internet alışverişini açın" demek sebebi kesinmiş
-  // gibi karta yüklüyordu. İki olasılık da yazılır (bkz. kartSistemindenOlabilir).
+  // 1 Oca 2027: Tosla'nın hareket dökümü okundu. Bu kodla dönen beş denemenin
+  // beşinde de müşteri bankasının şifre adımını geçmiş (geçemeseydi kod "MD:…"
+  // olurdu), ret ondan sonra gelmiş: kart internet alışverişine açık. Müşteriyi
+  // bankasına göndermek onu oyalar (bkz. kartSistemindenOlabilir).
   '12':
-    'Banka bu işlemi geçersiz saydı. Sebep kartın internet alışverişine kapalı olması olabileceği gibi kart ödeme sistemimizdeki bir aksaklık da olabilir.',
+    'Bankanızın doğrulama adımı tamamlandı, ödeme ondan sonra onaylanmadı. Sebep büyük olasılıkla kartınız değil, kart ödeme sistemimizdeki bir aksaklık.',
   '14': 'Kart numarası bankada bulunamadı. Numarayı kontrol edip yeniden deneyin.',
   '51': 'Kartınızın kullanılabilir limiti ya da bakiyesi bu tutar için yetersiz.',
   '54': 'Kartınızın son kullanma tarihi geçmiş görünüyor. Başka bir kartla deneyebilirsiniz.',

@@ -7,7 +7,9 @@ import { PCard, PSayfaNotu } from '../_components/ui'
 import KopyalanabilirAlan from './KopyalanabilirAlan'
 import KvkkBlogu from './KvkkBlogu'
 import HavaleAyarKarti from './HavaleAyarKarti'
+import KartNotuKarti from './KartNotuKarti'
 import { havaleAyariOku } from '@/lib/odeme/havaleAyari'
+import { KART_NOTU_SINIRI, kartNotuOku } from '@/lib/odeme/kartNotu'
 
 export const metadata: Metadata = { title: 'Ayarlar' }
 export const dynamic = 'force-dynamic'
@@ -15,10 +17,11 @@ export const dynamic = 'force-dynamic'
 export default async function PanelAyarlarPage() {
   const supabase = createServiceClient()
 
-  const [aktifSonuc, siparisSonuc, havaleAyari] = await Promise.all([
+  const [aktifSonuc, siparisSonuc, havaleAyari, kartNotu] = await Promise.all([
     supabase.from('products').select('id', { count: 'exact', head: true }).eq('is_active', true),
     supabase.from('orders').select('id', { count: 'exact', head: true }),
     havaleAyariOku(),
+    kartNotuOku(),
   ])
 
   okunmusOlmali(aktifSonuc, siparisSonuc)
@@ -44,6 +47,7 @@ export default async function PanelAyarlarPage() {
         Kargo, iade ve sistem bilgilerinin özeti; buradaki değerler başka ekranlardan yönetilir, bu sayfa kontrol içindir.
       </PSayfaNotu>
       <HavaleAyarKarti ayar={havaleAyari} />
+      <KartNotuKarti not={kartNotu} sinir={KART_NOTU_SINIRI} />
 
       <PCard title="Sistem özeti">
         <dl className="grid grid-cols-1 gap-x-6 gap-y-2 text-[13px] sm:grid-cols-2">

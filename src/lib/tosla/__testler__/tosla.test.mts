@@ -216,6 +216,16 @@ const ertesiGun = new Date('2026-11-13T15:00:00Z')
   await hataVerir('iptalde ağ hatası → iade denenmez, hata yukarı çıkar', () => kartOdemesiniGeriVer(K, siparis(240), { simdi: ayniGun, fetchImpl }), 'ulaşılamadı')
   esit('ağ hatasında iade isteği gitmedi', t.cagrilar.map((c) => c.yontem), ['inquiry'])
 }
+{
+  // Tosla "çok sık soruldu" dedi: iptal hiç işlenmedi, iade istenmez, sonra yeniden denenir.
+  const t = sahteTosla({ RequestStatus: 1, BankResponseCode: '00', Amount: 24000, RefundedAmount: 0 })
+  const fetchImpl = async (url: string, init: RequestInit) => {
+    if (url.endsWith('void')) return new Response('Too Many Requests', { status: 429 })
+    return t.fetchImpl(url, init)
+  }
+  await hataVerir('iptalde istek sınırı → hata yukarı çıkar', () => kartOdemesiniGeriVer(K, siparis(240), { simdi: ayniGun, fetchImpl }), 'HTTP 429')
+  esit('istek sınırında iade isteği gitmedi', t.cagrilar.map((c) => c.yontem), ['inquiry'])
+}
 
 console.log('site metinleri')
 esit('Tosla dönüşü trafik kaynağı sayılmaz', kaynakGrubu('entegrasyon.tosla.com'), 'ic')

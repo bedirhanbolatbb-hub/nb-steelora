@@ -3,7 +3,7 @@ import { isAdminRequest } from '@/lib/admin/requireAdmin'
 import { createServiceClient } from '@/lib/supabase/service'
 import { toslaKimligi, toslaZamani } from '@/lib/tosla/client'
 import { KART_SIPARIS_DESENI, type KartIzi } from '@/lib/tosla/kartOdemesi'
-import { bankaTanimi, kartTanisi } from '@/lib/tosla/tani'
+import { type BankaTanimi, bankaTanimi, kartTanisi } from '@/lib/tosla/tani'
 
 /**
  * Kart tanısı (1 Ocak 2027) — yalnız panel oturumu, yalnız okuma.
@@ -16,7 +16,9 @@ import { bankaTanimi, kartTanisi } from '@/lib/tosla/tani'
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
 
-const AZAMI_BIN = 20
+/** Sırayla sorulur ve az tutulur: Tosla art arda gelen istekleri geri çeviriyor (HTTP
+ * 429), müşterinin o andaki ödemesi bu sınıra takılmamalı. */
+const AZAMI_BIN = 5
 
 export async function GET(request: Request) {
   if (!(await isAdminRequest())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
@@ -26,7 +28,8 @@ export async function GET(request: Request) {
   const q = new URL(request.url).searchParams
   const binler = (q.get('bin') ?? '').split(',').map((s) => s.trim()).filter((s) => /^\d{6}$/.test(s))
   if (binler.length > 0) {
-    const bankalar = await Promise.all([...new Set(binler)].slice(0, AZAMI_BIN).map((b) => bankaTanimi(kimlik, b)))
+    const bankalar: BankaTanimi[] = []
+    for (const b of [...new Set(binler)].slice(0, AZAMI_BIN)) bankalar.push(await bankaTanimi(kimlik, b))
     return NextResponse.json({ ortam: kimlik.ortam, bankalar })
   }
 

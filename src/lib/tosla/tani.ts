@@ -24,7 +24,7 @@ const ACIK_ALANLAR = new Set([
   'amount', 'currency', 'installmentcount', 'refundedamount', 'postauthedamount',
   'cardbankid', 'cardtypeid', 'commissionstatus', 'merchantcommissionrate', 'transactiondate',
   'bankid', 'bankcode', 'bankname', 'cardname', 'cardclass', 'cardtype', 'country', 'cardprefix',
-  'count',
+  'count', 'hostreferencenumber',
 ])
 
 export interface ToslaKaydi {
